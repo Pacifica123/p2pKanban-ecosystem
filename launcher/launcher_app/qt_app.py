@@ -146,6 +146,9 @@ class Card(QFrame):
             line.addWidget(chip(view.installed_text(row), INSTALL_KIND.get(row["status"]["state"]), row["installed"]["detail"]))
             line.addStretch(1)
             box.addLayout(line)
+        if row.get("managementRoute") in ("runtime", "package"):
+            route = "Постоянный runtime" if row["managementRoute"] == "runtime" else "Системный пакет pacman"
+            box.addWidget(label(f"Управление: {route}", "muted", wrap=True))
         if row.get("actionBlock"):
             box.addWidget(label(row["actionBlock"], "muted", wrap=True))
 
@@ -550,7 +553,7 @@ class Window(QMainWindow):
     def act(self, row: dict, action_id: str) -> None:
         from . import qt_dialogs
 
-        root = Path(self.last_state["ecosystem"]["root"] or ".")
+        root = Path(self.last_state["ecosystem"]["root"]) if self.last_state["ecosystem"]["root"] else None
         registry = paths.registry_file()
         entry = row.get("entry") or {}
         values = entries.clean_values(entry, local.saved_values(registry, row["id"]))
@@ -581,7 +584,7 @@ class Window(QMainWindow):
             return
         self.run_action(root, row, entry, action_id, values)
 
-    def run_action(self, root: Path, row: dict, entry: dict, action_id: str, values: dict, title: str | None = None) -> None:
+    def run_action(self, root: Path | None, row: dict, entry: dict, action_id: str, values: dict, title: str | None = None) -> None:
         from . import qt_dialogs
 
         dialog = qt_dialogs.RunDialog(self, root, entry, action_id, values, paths.registry_file(), title)

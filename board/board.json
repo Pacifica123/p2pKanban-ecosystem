@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 110,
-        "comments": 201,
+        "cards": 111,
+        "comments": 202,
         "checklists": 40,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-01T05:29:22Z",
+    "generatedAt": "2026-12-01T05:44:29Z",
     "selfHosted": true,
-    "boardRevision": 80,
-    "lastPatchId": "2026-12-01-web-l-r3-control-autostart",
+    "boardRevision": 81,
+    "lastPatchId": "2026-12-01-launcher-l-r4-installed-management",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1217,6 +1217,16 @@
         "description": "Linux/systemd user supervisor из постоянного runtime L-R2, явное enable + linger, восстановление loopback control plane при готовом штатном deployment без Docker-мутаций и зависимости от checkout. A: 21 изолированный тест (в том числе реальный loopback), полный web unittest, синтаксис unit. B/D: включить на Manjaro, проверить новый boot ID, прежние containers/images/volumes, active/enabled, health и прежнюю доску. L-R4/L-R5 отдельно.",
         "priority": "high",
         "position": 47104,
+        "archivedAt": null
+      },
+      {
+        "id": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R4: управление установленными приложениями из любого launcher",
+        "description": "Web L-R2 runtime: start/stop/update/rollback/diagnostics/reset независимо от checkout, повторная проверка marker/Docker/state. ABL pacman: launch/status/remove без исходников, update из checkout. CLI/Qt/doctor используют общий маршрут. A: 85 PASS, 1 Qt skip; B/D: проверить на Manjaro, не удалять рабочий deployment. L-R5 отдельно.",
+        "priority": "high",
+        "position": 48128,
         "archivedAt": null
       }
     ],
@@ -2490,6 +2500,14 @@
       },
       {
         "cardId": "7a262133-6efd-5b6c-bc05-e0f4133f2147",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
+        "labelId": "01a15878-5ff4-745f-bf7f-c892478000fa"
+      },
+      {
+        "cardId": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
         "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
       }
     ],
@@ -5343,6 +5361,12 @@
         "cardId": "7a262133-6efd-5b6c-bc05-e0f4133f2147",
         "body": "patch 2026-12-01-web-l-r3-control-autostart: L-R3 — systemd user unit с явным enable/linger, проверкой Docker daemon/health, восстановлением только control plane. A: 114 Python-тестов PASS (21 L-R3), unit syntax PASS; B/D: реальный systemd/Docker/reboot не подтверждён. L-R1/L-R2 приняты за базу по предположению владельца, без новых хостовых доказательств. См. web/docs/deployment/control-autostart-l-r3.md.",
         "createdAt": "2026-12-01T05:29:22Z"
+      },
+      {
+        "id": "07da1bea-395a-54a7-a081-b221cbecbea8",
+        "cardId": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
+        "body": "patch 2026-12-01-launcher-l-r4-installed-management: L-R4 — общий управляющий маршрут для CLI/Qt/doctor, подтверждённый runtime web и системный пакет ABL. A: 85 PASS, 1 Qt skip, реальный Python child fixture; B/D: живые Docker/pacman/Qt не проверены. L-R1–L-R3 приняты по условию, не как новый хостовый отчёт. См. launcher/docs/L-R.md.",
+        "createdAt": "2026-12-01T05:44:29Z"
       }
     ],
     "boardAppearanceSettings": [],

@@ -14,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import apk, discovery, entry as entries, local, paths, probes, remote, runner, selfupdate, state
+from . import apk, discovery, entry as entries, local, paths, probes, remote, runner, selfupdate, state, management
 
 SCHEMA = "p2p-kanban-launcher-doctor/1"
 ALL_REQUIRES = ("python3.11", "docker", "git", "pacman", "webkit2gtk-4.1")
@@ -75,6 +75,12 @@ def collect(root: Path | None = None, fetch: remote.Fetch = remote.http_get, off
         if fit["fit"] == "yes" and status_run is not None and (info["available"] or component["id"] in ("web", "abl")):
             value = (getattr(discovery, component["id"])(host_run) if component["id"] in ("web", "abl") else
                      runner.status(root, info["entry"], entries.clean_values(info["entry"], row["savedValues"]), status_run))
+            if component['id'] in ('web', 'abl'):
+                info = management.select(root, component['dir'], value, host_run)
+                row.update(entry=info['available'], entryError=info['error'], managementRoute=info['route'],
+                           managementTarget=info['target'], actionBlock=info['block'])
+                if info['block']:
+                    problems.append(f"{component['id']}: {info['block']}")
             row["status"] = {key: value.get(key) for key in ("state", "version", "revision", "url", "detail", "problems", "source", "composeConfig", "imageTag", "localEngine", "values")}
             if value["state"] in ("broken", "unknown"):
                 problems.append(f"{component['id']}: status — {value['detail']}")

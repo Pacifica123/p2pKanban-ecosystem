@@ -66,7 +66,10 @@ def docker_run(*, mode="running", config="/deleted/UserTestSpace/old/web/deploy/
 
 class DiscoveryTest(unittest.TestCase):
     def setUp(self):
-        self.env = patch.dict(os.environ, {"DOCKER_HOST": "", "DOCKER_CONTEXT": ""})
+        self.data = tempfile.TemporaryDirectory()
+        self.addCleanup(self.data.cleanup)
+        self.env = patch.dict(os.environ, {"DOCKER_HOST": "", "DOCKER_CONTEXT": "",
+                                           "XDG_DATA_HOME": self.data.name, "LOCALAPPDATA": self.data.name})
         self.env.start()
         self.addCleanup(self.env.stop)
 

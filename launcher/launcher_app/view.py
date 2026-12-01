@@ -31,14 +31,15 @@ def card_actions(row: dict) -> dict:
             return {"buttons": [{"id": "@page", "label": "Сборки на expo.dev ↗", "main": False}], "menu": [], "blocked": None}
         return {"buttons": [], "menu": [], "blocked": None}
     status = row.get("status") or {}
-    if row.get("actionBlock") or (row.get("canGet") and status.get("state") == "running"):
+    independent = row.get("managementRoute") in ("runtime", "package")
+    if row.get("actionBlock") or (not independent and row.get("canGet") and status.get("state") == "running"):
         buttons = []
         if status.get("state") == "running" and status.get("url"):
             buttons.append({"id": "open", "label": "Открыть", "main": True})
         # Download sources is distinct from installation; keep it available.
         menu = [{"id": "@get", "label": "Скачать с GitHub"}] if row.get("canGet") else []
         return {"buttons": buttons, "menu": menu, "blocked": None, "settings": False}
-    if row.get("canGet"):
+    if row.get("canGet") and not independent:
         return {"buttons": [{"id": "@get", "label": "Скачать с GitHub", "main": True}], "menu": [], "blocked": None}
     entry = row.get("entry")
     if not entry or row["fit"]["fit"] != "yes":
@@ -66,6 +67,8 @@ def card_actions(row: dict) -> dict:
     shown = set(buttons)
     menu = [{"id": a["id"], "label": a["label"]} for a in entry["actions"]
             if a["id"] not in shown and a["id"] not in SKIP_IN_MENU]
+    if independent and row.get("canGet"):
+        menu.append({"id": "@get", "label": "Скачать исходники с GitHub"})
     # «Настройки» — отдельной кнопкой, пока она влезает рядом; при двух кнопках — первой в «Ещё».
     tunable = bool(entry.get("settings") or entry.get("profiles"))
     settings_button = tunable and len(buttons) < 2

@@ -163,9 +163,13 @@ def parse_sets(pairs: list[str], entry: dict) -> dict:
     return out
 
 
-def load_entry(component: str) -> tuple[Path, dict] | None:
+def load_entry(component: str) -> tuple[Path | None, dict] | None:
     root = paths.ecosystem_root()
-    info = entries.load(root, component)
+    from launcher_app import discovery, management
+    observed = getattr(discovery, component)() if component in ('web', 'abl') else None
+    info = management.select(root, component, observed)
+    if info.get('block') and not info['available']:
+        print(info['block'], file=sys.stderr)
     if not info["available"]:
         print(info["error"] or f"{component}: направление не объявило launcher.json — только инструкция в README",
               file=sys.stderr)
@@ -237,7 +241,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             if missing:
                 raise entries.Rejected("bad-value", f"для варианта нужно задать {', '.join(missing)} (--set)")
             action_id = profile["action"]
-        command = runner.resolve(root, entries.command(entry, action_id, given, args.dry_run))
+        command = runner.action_command(root, entry, action_id, given, args.dry_run)
     except entries.Rejected as error:
         print(f"Не запущено: {error}", file=sys.stderr)
         return 2
@@ -262,7 +266,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     code = runner.stream(command)
     parsed = runner.status(root, entry, given) if not args.dry_run and action_id != "status" else None
     source_commit = state.source_commit(root, args.component) \
-        if not args.dry_run and code == 0 and action_id in runner.SOURCE_ACTIONS else None
+        if not args.dry_run and code == 0 and action_id in runner.SOURCE_ACTIONS and command.get("route") == "checkout" else None
     runner.record(registry, command, code, args.dry_run, given, parsed, source_commit)
     print(f"\nКод выхода: {code}" + (f"; теперь: {state.INSTALL_LABELS[parsed['state']]}" if parsed else ""))
     return code

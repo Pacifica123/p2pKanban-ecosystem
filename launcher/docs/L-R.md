@@ -1,13 +1,13 @@
 # L-R: независимость установки от копии исходников
 
-2026-12-01. L-R1, версия launcher 0.5.1. Реализация A; приёмка B/D открыта.
+2026-12-01. L-R4, версия launcher 0.5.2. Реализация A; приёмка B/D открыта.
 
 | Этап | Задача | Состояние |
 |---|---|---|
 | L-R1 | Обнаружение фактических установок web и ABL независимо от checkout | A: реализовано; B/D: ждёт хоста |
-| L-R2 | Постоянный runtime web и безопасный перенос существующего deployment | не начат |
-| L-R3 | Автоматическое восстановление control plane после перезагрузки | не начат |
-| L-R4 | Управление установленными приложениями из любого экземпляра launcher | не начат |
+| L-R2 | Постоянный runtime web и безопасный перенос существующего deployment | реализовано, успех принят по условию |
+| L-R3 | Автоматическое восстановление control plane после перезагрузки | реализовано, успех принят по условию |
+| L-R4 | Управление установленными приложениями из любого экземпляра launcher | A: реализовано; B/D: ждёт хоста |
 | L-R5 | Приёмка после смены и удаления UserTestSpace-копий, перезагрузки ОС | не начат |
 
 ## Воспроизведённая причина на уровне кода
@@ -33,3 +33,64 @@ ABL: `pacman -Q p2pkanban` (LC_ALL=C), установленная версия �
 2. Из двух свежих копий, включая UTS, и из standalone launcher (скопировать только `launcher/` во временное место, при проверке standalone задать отдельный `P2PKANBAN_LAUNCHER_HOME`) выполнить `python -B launcher/launcher.py status --json --offline` (для standalone `python -B launcher.py status --json --offline`). Сопоставить строки web/abl: `status.state`, `version`, `url`, `values`; `checkout` вправе отличаться. Сохранить JSON. Не удалять старый deployment root до L-R2.
 3. Проверить окно: web «работает» с реальным портом (при healthy stack), ABL «установлено» с pacman-версией, нет предложения повторно установить web из чужой копии. `doctor --offline --json` должен давать те же наблюдения. При выключенном Docker/ошибке доступа — unknown, не absent. Не выключать Docker работающего узла специально ради L-R1.
 4. Фактический цикл reboot/delete — только L-R5 после L-R2/L-R3/L-R4. Никакого удаления данных, томов, checkout или нового runtime в этом патче.
+
+
+## L-R4: управляющий маршрут (2026-12-01)
+
+L-R1 описывает наблюдение, L-R2 — источник управления web, L-R3 — восстановление
+control plane. L-R4 разделяет источник и цель в CLI, Qt, status и doctor:
+
+| Приложение / состояние | Цель | Действия |
+|---|---|---|
+| Web, runtime ready + подтверждённый локальный Docker | `$XDG_DATA_HOME/p2pkanban/web` (fallback `~/.local/share/p2pkanban/web`; Windows `LOCALAPPDATA`) | start --no-build, stop, update из main, rollback, status, doctor, logs, reset с подтверждением |
+| Web, после подтверждённого reset, runtime сохранён | тот же runtime | install, status, doctor |
+| Web, runtime отсутствует | checkout (L-R1 fence) | первый install при подтверждённом отсутствии; legacy только по L-R1; чужой deployment требует L-R2 |
+| Web, runtime pending/повреждён/не совпадает Docker | нет управляющего маршрута | host discovery, открытие подтверждённого healthy URL, диагностика причины |
+| ABL, pacman подтверждает пакет | системный пакет | launch, status, remove с подтверждением; update из checkout, если исходники доступны |
+| ABL, пакет отсутствует | checkout | install из исходников |
+| ABL, pacman неизвестен | нет управляющего маршрута | диагностика, не переустановка |
+
+`managementRoute`, `managementTarget`, `actionBlock` — поля внутреннего launcher-state/1
+и doctor. `management.select` строит представление, `runner.action_command` собирает
+команду, `guard_action` повторно проверяет маршрут перед CLI/QProcess (и для dry-run).
+Команда запускается без shell. Для web marker обязан быть ready, root — каноническим
+локальным каталогом с правами L-R2, Docker ID, imageTag, bind и port совпадают со state.
+Исторические Docker Compose labels никогда не дают путь для исполнения; они могут
+указывать на уже удалённый UTS. Bootstrap runtime сохраняет свой operation lock и
+проверки engine/active source. Проверка launcher не является общей транзакцией с Docker;
+внешние параллельные мутации Docker не поддерживаются. Для частичного stack или
+расхождения state — fail closed. Не удалять lock автоматически.
+
+Встроенные `assets/{web,abl}-entry.json` — снимки известных команд launcher-entry/1;
+при изменении направлений синхронизировать их. Они не читаются из произвольного
+Docker label, сети или registry. Для web installed убран install; для ABL установленного
+нет повторного install. Qt показывает управление независимо от исходников; скачивание
+исходников — отдельное действие. Для web update нет требования checkout; для ABL update
+остается существующая сборка makepkg из checkout. Независимый ABL adapter проверяет
+pacman DB, точный путь `/usr/bin/p2pkanban` в списке файлов пакета, запускает без shell;
+remove использует `sudo` (TTY) или `pkexec` и `pacman -R --noconfirm p2pkanban`, не удаляет
+профиль. Квитанция прежнего user_install удаляется после успешного remove. AppImage не покрыт.
+Это ограниченное расширение E-ADR-004: launcher теперь делегирует жизненный цикл
+установленного ABL системному менеджеру пакетов, но не владеет сборкой/развёрткой.
+Версия 0.5.2 необходима во всех копиях launcher; уже существующие бинарники/копии
+0.5.1 не получают новый код автоматически. Порядок: L-R2 → L-R3 → L-R4.
+
+### B/D: приёмка L-R4 без удаления данных
+
+1. Из полной копии, свежего UTS и standalone-копии launcher 0.5.2 выполнить
+   `python -B launcher.py status --offline --json` (путь относительно каталога launcher).
+   Для web одинаковый `managementTarget`, `managementRoute=runtime`, `actionBlock=null`;
+   для ABL `managementRoute=package`. Отдельные checkout-вердикты могут различаться.
+2. Выполнить `python -B launcher.py actions web --json`, `python -B launcher.py actions abl --json`.
+   Web не предлагает install для установленного узла, ABL без исходников не предлагает update.
+3. Из каждой копии `python -B launcher.py run web stop --dry-run` и
+   `python -B launcher.py run web rollback --dry-run`: preview cwd — постоянный runtime,
+   не UTS. `python -B launcher.py run abl remove --dry-run`: только план, без sudo/pkexec.
+4. В Qt открыть web, ABL; проверить, что stop/start/update/rollback/logs/doctor доступны
+   по состоянию web, а ABL launch и remove доступны без checkout. Реальный stop/start
+   допустим только в согласованное окно; сверить доску и volumes до/после. Реальный
+   remove/reset не нужен для приёмки. Не выполнять его на рабочей БД.
+5. Удаление прежних UTS и reboot — L-R5; старые checkout сохранить до завершения приёмки.
+
+A: изолированные тесты (fake Docker/pacman, настоящий Python child из fixture runtime),
+полный unittest launcher, проверка доски и архива. B/D не подтверждены этим патчем.

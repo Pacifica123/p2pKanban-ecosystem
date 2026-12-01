@@ -4,10 +4,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import apk, discovery, entry as entries, local, paths, probes, remote, runner as runs, source
+from . import apk, discovery, entry as entries, local, paths, probes, remote, runner as runs, source, management
 
 STATE_SCHEMA = "p2p-kanban-launcher-state/1"
-STAGE = "L-R1"
+STAGE = "L-R4"
 
 VERDICTS = {
     "current": "актуально",
@@ -258,7 +258,7 @@ def build_state(root: Path | None = None, global_state: remote.GlobalState | Non
         docs = component.get("docs")
         entry_info = entries.load(root, directory)
         given = registry["settings"].get(component["id"]) or {}
-        if entry_info["available"]:
+        if entry_info["available"] and component["id"] not in ("web", "abl"):
             given = entries.clean_values(entry_info["entry"], given)
         status_value = None
         if status_run is not None and fit["fit"] == "yes":
@@ -266,8 +266,10 @@ def build_state(root: Path | None = None, global_state: remote.GlobalState | Non
                 status_value = getattr(discovery, component["id"])(host_run)
             elif entry_info["available"]:
                 status_value = runs.status(root, entry_info["entry"], given, status_run)
-        action_block = (discovery.web_action_block(status_value, root)
-                        if component["id"] == "web" and status_value is not None else None)
+        if component['id'] in ('web', 'abl') and status_value is not None:
+            entry_info = management.select(root, directory, status_value, host_run)
+            given = entries.clean_values(entry_info['entry'], given) if entry_info['available'] else {}
+        action_block = entry_info.get('block')
         rows.append({
             "id": component["id"],
             "dir": directory,
@@ -289,6 +291,8 @@ def build_state(root: Path | None = None, global_state: remote.GlobalState | Non
             and component["id"] != "launcher",
             "installed": installed_state(component, registry, entry_info, status_value),
             "actionBlock": action_block,
+            "managementRoute": entry_info.get("route", "checkout"),
+            "managementTarget": entry_info.get("target"),
             "status": status_value,
             "apk": apk.verdict(feed_value or {}, remote_commit, component.get("eas"))
             if component.get("distribution") == "apk" else None,

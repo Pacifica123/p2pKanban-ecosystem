@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from . import discovery, entry as entries, local, paths
+from . import discovery, entry as entries, local, paths, management
 
 StatusRun = Callable[[list[str], Path, dict, float], tuple[int, str]]
 
@@ -39,6 +39,18 @@ def resolve(root: Path, command: dict, python: str | None = None) -> dict:
     return {**command, "argv": argv, "cwd": str((root / command["cwd"]).resolve())}
 
 
+def action_command(root: Path | None, entry: dict, action_id: str, given=None, dry_run=False) -> dict:
+    command = entries.command(entry, action_id, given, dry_run)
+    route = entry.get('_route', 'checkout')
+    if route == 'runtime' or (route == 'package' and action_id in management.ABL_NATIVE):
+        target = Path(entry['_target'])
+        return {**command, 'argv': [child_python(), '-B', *command['argv'][1:]],
+                'cwd': str(target), 'route': route}
+    if root is None:
+        raise entries.Rejected('no-checkout', 'Нужны исходники направления.')
+    return {**resolve(root, command), 'route': 'checkout'}
+
+
 def display(argv: list[str]) -> str:
     """Командная строка для показа человеку (не для выполнения)."""
     if sys.platform == "win32":
@@ -59,10 +71,10 @@ def capture(argv: list[str], cwd: Path, env: dict, timeout: float) -> tuple[int,
     return done.returncode, done.stdout
 
 
-def status(root: Path, entry: dict, given: dict | None = None, run: StatusRun = capture) -> dict:
+def status(root: Path | None, entry: dict, given: dict | None = None, run: StatusRun = capture) -> dict:
     """Спросить направление, что установлено. Ничего не меняет."""
     try:
-        command = resolve(root, entries.command(entry, "status", given))
+        command = action_command(root, entry, "status", given)
     except entries.Rejected as error:
         return {**entries.parse_status(entry, 1, ""), "detail": f"настройки не по объявлению: {error}"}
     code, out = run(command["argv"], Path(command["cwd"]), child_env(), float(command["timeoutSeconds"]))
@@ -75,6 +87,32 @@ def status(root: Path, entry: dict, given: dict | None = None, run: StatusRun = 
 
 def guard_action(command: dict, dry_run: bool, host_run: discovery.Run = discovery.capture) -> str | None:
     """Recheck before executing; never route commands using Docker-provided paths."""
+    route = command.get('route', 'checkout')
+    if command['component'] == 'web' and route == 'runtime':
+        observed = discovery.web(host_run)
+        target, block = management.runtime_check(observed, host_run)
+        if block or target is None or str(target) != command['cwd']:
+            return block or 'Runtime target изменился; обновите состояние.'
+        if command['action'] == 'install' and observed['state'] != 'absent':
+            return 'Web уже установлен.'
+        if command['action'] not in ('install', 'status', 'doctor') and observed['state'] == 'absent':
+            return 'Web deployment отсутствует.'
+        return None
+    if command['component'] == 'web' and command.get('route') == 'checkout':
+        observed = discovery.web(host_run)
+        target, block = management.runtime_check(observed, host_run)
+        if target is not None or block:
+            return block or 'Появился постоянный runtime; обновите состояние launcher.'
+        return discovery.web_action_block(observed, Path(command['cwd']).parent)
+    if command['component'] == 'abl' and route == 'package':
+        if discovery.abl(host_run)['state'] != 'installed' or command['cwd'] != str(paths.LAUNCHER_DIR):
+            return 'Пакет или маршрут ABL изменился; обновите состояние.'
+        return None
+    if command['component'] == 'abl' and command.get('route') == 'checkout' and command['action'] in ('install', 'update'):
+        observed = discovery.abl(host_run)['state']
+        expected = 'absent' if command['action'] == 'install' else 'installed'
+        if observed != expected:
+            return 'Состояние пакета ABL изменилось; обновите состояние.'
     if dry_run or command["action"] in ("status", "doctor", "logs", "get"):
         return None
     if command["component"] == "web":
@@ -101,7 +139,8 @@ def record(registry_file: Path, command: dict, exit_code: int, dry_run: bool, gi
     if dry_run or command["action"] in ("status", "get"):
         return
     item = {"action": command["action"], "at": now_iso(), "exitCode": exit_code, "argv": command["argv"]}
-    fields = {"lastAction": item, "values": dict(given or {}), "root": str(Path(command["cwd"]).parent)}
+    fields = {"lastAction": item, "values": dict(given or {}), "root": str(Path(command["cwd"]).parent) if command.get("route") == "checkout" or not command.get("route") else None,
+              "managementRoute": command.get("route", "checkout")}
     if command["action"] in SOURCE_ACTIONS and exit_code == 0:
         fields["sourceCommit"] = source_commit
     if parsed_status and parsed_status.get("state") not in (None, "broken"):

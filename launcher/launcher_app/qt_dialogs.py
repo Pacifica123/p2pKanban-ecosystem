@@ -44,7 +44,7 @@ class RunDialog(QDialog):
 
     ran = Signal(str, int)  # id действия, код выхода
 
-    def __init__(self, parent: QWidget | None, root: Path, entry: dict, action_id: str, values: dict,
+    def __init__(self, parent: QWidget | None, root: Path | None, entry: dict, action_id: str, values: dict,
                  registry_file: Path, title: str | None = None, factory=None, action: dict | None = None):
         super().__init__(parent)
         self.root, self.entry, self.action_id = root, entry, action_id
@@ -97,7 +97,7 @@ class RunDialog(QDialog):
     def command(self, dry_run: bool) -> dict:
         if self.factory is not None:
             return self.factory(dry_run)
-        return runner.resolve(self.root, entries.command(self.entry, self.action_id, self.values, dry_run))
+        return runner.action_command(self.root, self.entry, self.action_id, self.values, dry_run)
 
     def show_command(self, dry_run: bool) -> None:
         try:
@@ -127,7 +127,7 @@ class RunDialog(QDialog):
         if block:
             self.state.setText(block)
             return
-        self.show_command(dry_run)
+        self.preview.setPlainText(f"{runner.display(command['argv'])}\n# в {command['cwd']}")
         self.current = {**command, "dryRun": dry_run}
         self.output.appendPlainText(f"$ {runner.display(command['argv'])}{'   # пробный прогон' if dry_run else ''}")
         program, arguments = command["argv"][0], command["argv"][1:]
@@ -201,7 +201,7 @@ class RunDialog(QDialog):
             self.process = None
         self.busy(False)
         source_commit = None
-        if not dry_run and code == 0 and command["action"] in runner.SOURCE_ACTIONS:
+        if not dry_run and code == 0 and command["action"] in runner.SOURCE_ACTIONS and command.get("route") == "checkout":
             from . import state
             source_commit = state.source_commit(self.root, Path(command["cwd"]).name)
         runner.record(self.registry_file, command, code, dry_run, self.values, source_commit=source_commit)
