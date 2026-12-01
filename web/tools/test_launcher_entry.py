@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -91,10 +92,12 @@ class StatusJsonTests(unittest.TestCase):
 
     def test_cli_prints_one_json_object(self) -> None:
         # Как его вызывает лаунчер: из каталога web/, stdout — ровно один JSON-объект.
-        done = subprocess.run(
-            [sys.executable, "-B", "bootstrap.py", "status", "--json"],
-            cwd=WEB, capture_output=True, text=True, encoding="utf-8", timeout=90,
-        )
+        with tempfile.TemporaryDirectory(prefix="p2pkanban-launcher-status-test-") as temporary:
+            env = dict(os.environ, XDG_DATA_HOME=temporary, LOCALAPPDATA=temporary)
+            done = subprocess.run(
+                [sys.executable, "-B", "bootstrap.py", "status", "--json"],
+                cwd=WEB, env=env, capture_output=True, text=True, encoding="utf-8", timeout=90,
+            )
         self.assertEqual(done.returncode, 0, done.stderr)
         value = json.loads(done.stdout)
         self.assertEqual((value["schema"], value["component"]), ("p2p-kanban-launcher-status/1", "web"))

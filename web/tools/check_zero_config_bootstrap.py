@@ -39,10 +39,20 @@ def service_block(compose_text: str, service_name: str) -> str:
 
 
 def check_python() -> None:
+    # The self-check must never use the installed user's runtime, including
+    # when the new release is itself under that runtime's releases directory.
+    with tempfile.TemporaryDirectory(prefix="p2pkanban-bootstrap-check-") as temporary:
+        env = os.environ.copy()
+        env.update({"XDG_DATA_HOME": temporary, "LOCALAPPDATA": temporary})
+        _check_python(env)
+
+
+def _check_python(env: dict[str, str]) -> None:
     for relative in (
         "bootstrap.py",
         "tools/check_production_images.py",
         "tools/container_bootstrap.py",
+        "tools/persistent_runtime.py",
         "tools/update_control_plane.py",
     ):
         path = ROOT / relative
@@ -60,6 +70,7 @@ def check_python() -> None:
             "18088",
         ],
         cwd=ROOT,
+        env=env,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -72,6 +83,7 @@ def check_python() -> None:
     update_watch = subprocess.run(
         [sys.executable, "-B", "bootstrap.py", "watch-updates", "--dry-run"],
         cwd=ROOT,
+        env=env,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -91,6 +103,7 @@ def check_python() -> None:
             ".",
         ],
         cwd=ROOT,
+        env=env,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -103,6 +116,7 @@ def check_python() -> None:
     control_tests = subprocess.run(
         [sys.executable, "-B", "tools/test_update_control_plane.py"],
         cwd=ROOT,
+        env=env,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -113,6 +127,7 @@ def check_python() -> None:
     adoption_tests = subprocess.run(
         [sys.executable, "-B", "tools/test_runtime_adoption.py"],
         cwd=ROOT,
+        env=env,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -123,6 +138,7 @@ def check_python() -> None:
     windows_tests = subprocess.run(
         [sys.executable, "-B", "tools/test_windows_bootstrap.py"],
         cwd=ROOT,
+        env=env,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -256,8 +272,9 @@ def check_update_control_contract() -> None:
     require("origin in self.app.allowed_origins()" in control, "control plane must enforce exact web origins")
     require("Git HEAD is therefore not evidence" in control, "update identity must describe the running image")
     require('"adopt-running"' in bootstrap, "legacy Compose adoption command is missing")
-    require("registered_deployment_root" in bootstrap, "source/runtime delegation is missing")
-    require("postgres_data" in bootstrap and "bootstrap_secrets" in bootstrap, "adoption must pin both data volumes")
+    runtime = (ROOT / "tools/persistent_runtime.py").read_text(encoding="utf-8")
+    require("persistent.dispatch" in bootstrap and "persistent-runtime/1" in runtime, "source/runtime delegation is missing")
+    require("postgres_data" in runtime and "bootstrap_secrets" in runtime, "adoption must pin both data volumes")
     update_api = (
         ROOT / "frontend/src/features/system/api/updateControl.ts"
     ).read_text(encoding="utf-8")

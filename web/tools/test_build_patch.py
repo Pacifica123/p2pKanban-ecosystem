@@ -27,6 +27,7 @@ REQUIRED = (
     "frontend/package.json",
     "tools/container_bootstrap.py",
     "tools/resilient_bootstrap.py",
+    "tools/persistent_runtime.py",
     "tools/update_control_plane.py",
 )
 

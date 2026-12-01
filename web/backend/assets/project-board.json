@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 107,
-        "comments": 193,
+        "cards": 109,
+        "comments": 200,
         "checklists": 40,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-01T02:41:00Z",
+    "generatedAt": "2026-12-01T05:07:00Z",
     "selfHosted": true,
-    "boardRevision": 76,
-    "lastPatchId": "2026-12-01-ecosystem-v3-open",
+    "boardRevision": 79,
+    "lastPatchId": "2026-12-01-web-l-r2-persistent-runtime",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1052,21 +1052,21 @@
       {
         "id": "43b30228-2aa8-5b87-b83c-2e10b136825e",
         "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
-        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
         "title": "Фронт: комплекс мер (дебаг, разработка, диагностика, актуализация)",
         "description": "Зачем: устранить слепые зоны диагностики и ускорить цикл.\n\nГотово, когда: attempt_id, фазы и исходы связывают журнал, UTS, R0 и сборку; отдельно учитывать lifecycle/heartbeat, число полученных, проверенных и применённых событий. Повторить один сценарий по отчёту.",
         "priority": "high",
-        "position": 6144,
+        "position": 44032,
         "archivedAt": null
       },
       {
         "id": "a9861653-5ada-55d7-90dc-72518c9469cf",
         "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
-        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "columnId": "01a10f95-3881-7180-a590-42ae48360f07",
         "title": "Фронт: концептуально-философское",
         "description": "Зачем: определить логическое право состояния вне зависимости от транспорта.\n\nГотово, когда: формализованы локальная запись, допуск, доставка, достаточность хранения и восстановление; условный инвариант LAN/relay с предпосылками, контрпримерами и проверяемыми обязательствами.",
         "priority": "high",
-        "position": 7168,
+        "position": 22528,
         "archivedAt": null
       },
       {
@@ -1187,6 +1187,26 @@
         "description": "Зачем: открыть v3 как сессию, не как SemVer-релиз.\n\nГотово, когда: 18/18 адресов на доске, старые сущности сохранены, WIP ≤ 2, три копии совпадают, первый цикл описан. Приёмка самого переноса — детерминированная, не приёмка задач v3.",
         "priority": "medium",
         "position": 32768,
+        "archivedAt": null
+      },
+      {
+        "id": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R1: обнаружение установок web и ABL вне checkout",
+        "description": "Цель: состояние установки не зависит от checkout, UTS, реестра действий или отсутствия launcher.json. A: Docker labels/images/mounts/health + pacman -Q, unknown при недоступности; CLI/GUI/doctor. B/D: сравнить несколько копий на хосте, не перезапуская bootstrap и не изменяя тома. L-R2 — постоянный runtime и перенос; L-R3 — восстановление control plane; L-R4 — управление из любой копии; L-R5 — приёмка после смены/удаления UTS и перезагрузки.",
+        "priority": "high",
+        "position": 45056,
+        "archivedAt": null
+      },
+      {
+        "id": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R2: постоянный runtime web и безопасный перенос",
+        "description": "Runtime вне checkout/workspace/UTS; штатный здоровый legacy deployment переносит state, active source, историю и backup без изменения Docker containers/images/volumes. A: модельные отказы, pending/retry, копирование и делегирование. B/D: dry-run → adopt-running → runtime-status; сравнить container/image IDs, URL и прежние данные. L-R3 autostart, L-R4 launcher actions и L-R5 reboot/delete остаются открытыми.",
+        "priority": "high",
+        "position": 46080,
         "archivedAt": null
       }
     ],
@@ -2437,6 +2457,22 @@
       {
         "cardId": "f5dba5cf-93df-5cdd-9934-7f8a3573b426",
         "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      },
+      {
+        "cardId": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "labelId": "01a15878-5ff4-745f-bf7f-c892478000fa"
+      },
+      {
+        "cardId": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
+        "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      },
+      {
+        "cardId": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
       }
     ],
     "checklists": [
@@ -5241,6 +5277,48 @@
         "cardId": "ef3df82e-9f39-5b31-913f-aeca988e646c",
         "body": "patch 2026-12-01-ecosystem-v3-open: Изолированный probe исходного mobile reducer: clean S1=B, S0+S1=Snapshot card (FAIL), S0+D+S1=B, более новая применённая локальная правка=Local. Это не сетевой тест и не проверка очереди.",
         "createdAt": "2026-12-01T02:41:00Z"
+      },
+      {
+        "id": "669a324d-32ab-5efc-8def-aea053256366",
+        "cardId": "b2f668cd-92ef-5fd0-b41b-b798aed8fbde",
+        "body": "patch 2026-12-01-mobile-c1-pull-trace: C1: 120 Node proxy проб, синтетическое slicing-сравнение; паузы не локализованы. Следующий E1: trace code 32, WS/local одинаковые кадры, AB/BA, native/JS clocks; ABL A18 независимо. A partial, B/C/D OPEN. docs/ecosystem/v3/c1-decision.md.",
+        "createdAt": "2026-12-01T03:50:00Z"
+      },
+      {
+        "id": "aaa8b296-85a4-54ae-adea-2cb6aa27103d",
+        "cardId": "43b30228-2aa8-5b87-b83c-2e10b136825e",
+        "body": "patch 2026-12-01-mobile-c1-pull-trace: C1: интегрирован debug pull trace v1, проверка partial/EOSE, counts, export, cancel, debug off; изолированный A PASS, tsc/Jest обязательны при применении. APK code 32, B/C/D и R0/I3/overhead OPEN; не закрывать фронт. docs/ecosystem/v3/c1-decision.md.",
+        "createdAt": "2026-12-01T03:50:00Z"
+      },
+      {
+        "id": "9ef9f18d-0d5f-5b3c-bfcd-7ac3b87478da",
+        "cardId": "a9861653-5ada-55d7-90dc-72518c9469cf",
+        "body": "patch 2026-12-01-mobile-c1-pull-trace: C1: приняты условные I-route/I-conv/I-recovery как критерии, не реализация. Запланировано до oracle/review W1; 10 обязательств, реальная сеть/epoch OPEN. docs/ecosystem/v3/c1-decision.md.",
+        "createdAt": "2026-12-01T03:50:00Z"
+      },
+      {
+        "id": "16678802-9bd9-5979-94ea-e98bd0ecb491",
+        "cardId": "ef3df82e-9f39-5b31-913f-aeca988e646c",
+        "body": "patch 2026-12-01-mobile-c1-pull-trace: C1: эксперимент 22/47→47/47 повторён отдельно, journal serialization PASS; HOLD на выпуск reducer: producer value/stamp incoherence, web cached join/seq, nested/move/epoch. Матрица и не-гейтящий probe сохранены; W1 web-first, совместимость до mobile; WIP сохраняется. docs/ecosystem/v3/c1-decision.md.",
+        "createdAt": "2026-12-01T03:50:00Z"
+      },
+      {
+        "id": "2f7cdb30-613e-5049-a27b-e62d08de5d47",
+        "cardId": "ed0e0686-2a26-5134-ac1a-50de80465fec",
+        "body": "patch 2026-12-01-mobile-c1-pull-trace: C1: локальная схема pull trace v1 — вход будущего визуализатора. EOSE≠coverage; react_effect≠native paint; при отсутствии фаз unknown. Viewer пока не реализован; не закрывать задачу.",
+        "createdAt": "2026-12-01T03:50:00Z"
+      },
+      {
+        "id": "03164004-07cc-54c0-9c6a-570bf6aa7f0c",
+        "cardId": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "body": "patch 2026-12-01-launcher-l-r1-discovery: L-R1 — read-only host discovery для web и ABL; независимые CLI/GUI/doctor, отрицательное свидетельство отделено от ошибки, действия с чужим deployment блокированы. A: тесты на подменных ответах Docker/pacman. B/D: реальные установки, без перезапуска, подтверждение после смены копии; не считать L-R2–L-R5 выполненными.",
+        "createdAt": "2026-12-01T04:50:00Z"
+      },
+      {
+        "id": "001a20e7-dfa3-56b9-8b52-f2ab96a15498",
+        "cardId": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
+        "body": "patch 2026-12-01-web-l-r2-persistent-runtime: L-R2 — независимый пользовательский runtime, перенос штатного здорового deployment без Docker-мутаций; сохранены active source, история и backup, новый control plane только после проверок. A: 93 Python-теста PASS, Compose CLI отсутствует; B/D: фактическая миграция и данные на Manjaro не подтверждены. L-R1 принят за базу по предположению владельца, не как новый хостовый отчёт. docs/deployment/persistent-runtime-l-r2.md.",
+        "createdAt": "2026-12-01T05:07:00Z"
       }
     ],
     "boardAppearanceSettings": [],

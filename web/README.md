@@ -37,11 +37,18 @@ Bootstrap сам:
 
 [Сетевые сбои, безопасная замена старой версии и офлайн-установка](docs/deployment/resilient-bootstrap-v2.md).
 
+**L-R2:** новые установки используют постоянный пользовательский runtime вне checkout.
+Для уже работающего узла сначала выполните `python bootstrap.py adopt-running --dry-run`,
+затем `python bootstrap.py adopt-running`; не перезапускайте узел ради переноса.
+[Процедура, приёмка и ограничения](docs/deployment/persistent-runtime-l-r2.md).
+
 ## Обычные команды
 
 | Действие | Команда |
 |---|---|
-| Запустить stack | `python bootstrap.py` |
+| Запустить установленные images или выполнить первый запуск | `python bootstrap.py` |
+| Проверить постоянный runtime | `python bootstrap.py runtime-status` |
+| Привязать работающий старый узел к runtime | `python bootstrap.py adopt-running` |
 | Обновить из `main` | плашка в web либо `python bootstrap.py update` |
 | Запустить UI-установщик без рестарта stack | `python bootstrap.py watch-updates` |
 | Вернуть прошлую версию кода | `python bootstrap.py rollback` |
@@ -73,7 +80,9 @@ python bootstrap.py reset --yes
 Подробности: [`docs/deployment/zero-config-bootstrap-v1.md`](docs/deployment/zero-config-bootstrap-v1.md).
 Перенос Windows/Linux: [`portable-startup-v1.md`](docs/deployment/portable-startup-v1.md).
 Web на loopback сам проверяет новый коммит `main`, менявший `web/`, и показывает его сообщение;
-read-only проверка работает после перезапуска компьютера, а devctl после push автоматически будит локальный установщик.
+read-only проверка работает после перезапуска компьютера; после L-R2 devctl может будить
+установщик зарегистрированного runtime через `watch-updates`. Автовосстановление
+control plane без запуска bootstrap после перезагрузки — отдельный этап L-R3.
 Принятое обновление собирает images отдельно, создаёт PostgreSQL backup, затем
 переключает backend/web за стабильным gateway на прежние volumes. CLI
 `python bootstrap.py update` остаётся равноправным аварийным путём.

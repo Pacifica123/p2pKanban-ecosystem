@@ -97,6 +97,13 @@ class UpdateControlPlaneTest(unittest.TestCase):
             payload = json.loads(response.read().decode("utf-8"))
             return response.status, payload, dict(response.headers.items())
 
+    def test_pending_runtime_cannot_queue_update(self) -> None:
+        write_json(self.project_root / ".dev-bootstrap/persistent-runtime.json", {"phase": "pending"})
+        with mock.patch.object(self.application, "latest") as latest:
+            with self.assertRaisesRegex(RuntimeError, "Перенос runtime"):
+                self.application.start_update("b" * 40)
+            latest.assert_not_called()
+
     def test_status_requires_exact_loopback_origin_and_exposes_no_wildcard(self) -> None:
         status, _payload, _headers = self.request("/v1/status")
         self.assertEqual(status, 403)

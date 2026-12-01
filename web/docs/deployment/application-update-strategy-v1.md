@@ -111,20 +111,21 @@ Updater:
 
 ## Усыновление legacy deployment
 
-Если Compose stack исторически запущен из временной post/UserTestSpace-копии,
-beta.13 может перенести только управление в постоянный runtime root:
+Для старого здорового Compose stack L-R2 переносит управление в постоянный
+пользовательский runtime вне workspace. Старый вариант beta.13 с
+`<devctl-workspace>/runtime/p2pkanban-node` заменён: он не сохранял историю
+откатов и оставался зависимым от workspace.
 
 ```bash
+python bootstrap.py adopt-running --dry-run
 python bootstrap.py adopt-running
+python bootstrap.py runtime-status
 ```
 
-Команда сверяет Compose labels, опубликованный gateway-порт, одинаковый tag
-backend/web, healthz и точные имена обоих named volumes. Затем она копирует
-launcher/source без `.git`, `.env` и build-каталогов в
-`<devctl-workspace>/runtime/p2pkanban-node`, переносит несекретное состояние и
-перепривязывает updater. Контейнеры не перезапускаются, volumes не перемещаются
-и не переименовываются. Source checkout остаётся Git-чистым; дальнейшие
-bootstrap-команды делегируются зарегистрированному runtime root.
+Контейнеры и volumes не изменяются, активный source, history и имеющиеся backup
+копируются; новая управляющая программа получает собственную сессию. При
+неподтверждённой установке или сбое передачи — отказ/pending без переустановки.
+[Детальная процедура L-R2 и границы поддержки](persistent-runtime-l-r2.md).
 
 ## Отказ до переключения
 

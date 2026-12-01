@@ -94,29 +94,20 @@ GitHub API. Devctl будит установщик после push; вручну
 python bootstrap.py watch-updates
 ```
 
-`watch-updates` запускается из любой свежей копии UserTestSpace. Каталог
-работающего узла он берёт из меток Docker контейнеров web и backend: у узла,
-обновлённого на месте, это корень над `.dev-bootstrap/releases/<id>/source`.
-Метки gateway проверяются последними, потому что gateway пересоздаётся
-редко и может помнить копию многомесячной давности.
-
-Если порт 8765 держит установщик p2pKanban из другой копии или старой версии,
-`watch-updates` показывает его pid и корень и спрашивает `[y/N]`. После `y`
-прежний установщик останавливается и запускается установщик для того корня,
-из которого собран работающий узел. `--yes` делает то же без вопроса. Чужой
-процесс на этом порту bootstrap не трогает и называет его pid и команду.
-
-Legacy stack, запущенный из временной post/UserTestSpace-копии, сначала
-привязывается к постоянному runtime root без рестарта контейнеров:
+С L-R2 `watch-updates` делегируется постоянному пользовательскому runtime, а не
+каталогу из меток Docker. Для старого работающего стека нужна явная миграция:
 
 ```bash
+python bootstrap.py adopt-running --dry-run
 python bootstrap.py adopt-running
+python bootstrap.py runtime-status
 ```
 
-Команда проверяет работающие images, gateway `healthz` и оба named volume,
-создаёт `<devctl-workspace>/runtime/p2pkanban-node` и регистрирует его вне Git
-checkout. После этого `status`, `update`, `rollback`, `stop` и
-`watch-updates`, вызванные из source checkout, делегируются runtime root.
+Runtime создаётся в `${XDG_DATA_HOME:-$HOME/.local/share}/p2pkanban/web`
+(Windows: `%LOCALAPPDATA%/p2pkanban/web`). Переносятся управляющие файлы и
+история/backup, а контейнеры и volumes остаются на месте. Неизвестный
+процесс на 8765 не останавливается; автоматический control plane после reboot
+будет в L-R3. Подробности и приёмка: [L-R2](persistent-runtime-l-r2.md).
 
 Bootstrap собирает новые backend/web images рядом с работающими, создаёт
 `pg_dump`, переключает их на прежние volumes и автоматически возвращает старые

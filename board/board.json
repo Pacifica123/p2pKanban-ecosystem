@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 108,
-        "comments": 199,
+        "cards": 109,
+        "comments": 200,
         "checklists": 40,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-01T04:50:00Z",
+    "generatedAt": "2026-12-01T05:07:00Z",
     "selfHosted": true,
-    "boardRevision": 78,
-    "lastPatchId": "2026-12-01-launcher-l-r1-discovery",
+    "boardRevision": 79,
+    "lastPatchId": "2026-12-01-web-l-r2-persistent-runtime",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1197,6 +1197,16 @@
         "description": "Цель: состояние установки не зависит от checkout, UTS, реестра действий или отсутствия launcher.json. A: Docker labels/images/mounts/health + pacman -Q, unknown при недоступности; CLI/GUI/doctor. B/D: сравнить несколько копий на хосте, не перезапуская bootstrap и не изменяя тома. L-R2 — постоянный runtime и перенос; L-R3 — восстановление control plane; L-R4 — управление из любой копии; L-R5 — приёмка после смены/удаления UTS и перезагрузки.",
         "priority": "high",
         "position": 45056,
+        "archivedAt": null
+      },
+      {
+        "id": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R2: постоянный runtime web и безопасный перенос",
+        "description": "Runtime вне checkout/workspace/UTS; штатный здоровый legacy deployment переносит state, active source, историю и backup без изменения Docker containers/images/volumes. A: модельные отказы, pending/retry, копирование и делегирование. B/D: dry-run → adopt-running → runtime-status; сравнить container/image IDs, URL и прежние данные. L-R3 autostart, L-R4 launcher actions и L-R5 reboot/delete остаются открытыми.",
+        "priority": "high",
+        "position": 46080,
         "archivedAt": null
       }
     ],
@@ -2454,6 +2464,14 @@
       },
       {
         "cardId": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
+        "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      },
+      {
+        "cardId": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
         "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
       }
     ],
@@ -5295,6 +5313,12 @@
         "cardId": "e1589d32-d450-51eb-9824-2e17059fcc9a",
         "body": "patch 2026-12-01-launcher-l-r1-discovery: L-R1 — read-only host discovery для web и ABL; независимые CLI/GUI/doctor, отрицательное свидетельство отделено от ошибки, действия с чужим deployment блокированы. A: тесты на подменных ответах Docker/pacman. B/D: реальные установки, без перезапуска, подтверждение после смены копии; не считать L-R2–L-R5 выполненными.",
         "createdAt": "2026-12-01T04:50:00Z"
+      },
+      {
+        "id": "001a20e7-dfa3-56b9-8b52-f2ab96a15498",
+        "cardId": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
+        "body": "patch 2026-12-01-web-l-r2-persistent-runtime: L-R2 — независимый пользовательский runtime, перенос штатного здорового deployment без Docker-мутаций; сохранены active source, история и backup, новый control plane только после проверок. A: 93 Python-теста PASS, Compose CLI отсутствует; B/D: фактическая миграция и данные на Manjaro не подтверждены. L-R1 принят за базу по предположению владельца, не как новый хостовый отчёт. docs/deployment/persistent-runtime-l-r2.md.",
+        "createdAt": "2026-12-01T05:07:00Z"
       }
     ],
     "boardAppearanceSettings": [],

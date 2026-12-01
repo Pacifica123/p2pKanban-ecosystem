@@ -365,6 +365,9 @@ class ControlApplication:
 
     def start_update(self, target_sha: str) -> None:
         with self.lock:
+            runtime = read_object(self.project_root / ".dev-bootstrap/persistent-runtime.json")
+            if runtime and runtime.get("phase") != "ready":
+                raise RuntimeError("Перенос runtime ещё не завершён.")
             current = self.job()
             if current.get("status") in {"queued", "running"}:
                 raise RuntimeError("Обновление уже выполняется.")

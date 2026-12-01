@@ -27,20 +27,18 @@ import urllib.request
 import webbrowser
 import zipfile
 import resilient_bootstrap as resilient
+import persistent_runtime as persistent
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator, Sequence
 
 
-TOOL_VERSION = "1.6.0"
+TOOL_VERSION = "1.7.0"
 STATE_VERSION = 2
 COMPOSE_PROJECT = "p2pkanban-bootstrap"
 COMPOSE_RELATIVE_PATH = Path("deploy/bootstrap/compose.yaml")
 STATE_RELATIVE_PATH = Path(".dev-bootstrap/container-stack.json")
-ADOPTION_RELATIVE_PATH = Path(".dev-bootstrap/adoption.json")
-DEPLOYMENT_REGISTRY_FILENAME = "p2pkanban-deployment.json"
-DEFAULT_RUNTIME_RELATIVE_PATH = Path("runtime/p2pkanban-node")
 BUILD_INFO_FILENAME = "BUILD_INFO.json"
 # board/README.md «Номер патча в версии клиентов»: the patch a release was built from.
 BUILD_PATCH_FILENAME = "BUILD_PATCH.json"
@@ -132,32 +130,6 @@ def read_json_object(path: Path) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def deployment_registry_path(project_root: Path) -> Path:
-    return project_root.parent / ".devctl" / DEPLOYMENT_REGISTRY_FILENAME
-
-
-def registered_deployment_root(project_root: Path) -> Path | None:
-    registry = read_json_object(deployment_registry_path(project_root))
-    if registry.get("sourceProjectRoot") != str(project_root.resolve()):
-        return None
-    raw_root = registry.get("deploymentRoot")
-    if not isinstance(raw_root, str) or not raw_root.strip():
-        return None
-    candidate = Path(raw_root).expanduser().resolve()
-    workspace_root = project_root.parent.resolve()
-    try:
-        candidate.relative_to(workspace_root)
-    except ValueError:
-        return None
-    if candidate == project_root.resolve():
-        return None
-    if not (candidate / STATE_RELATIVE_PATH).is_file():
-        return None
-    if find_project_root(candidate) != candidate:
-        return None
-    return candidate
-
-
 def read_version(source_root: Path) -> str:
     try:
         value = (source_root / "VERSION").read_text(encoding="utf-8").strip()
@@ -216,6 +188,7 @@ def source_fingerprint(source_root: Path) -> str:
         Path("bootstrap.py"),
         Path("tools/container_bootstrap.py"),
         Path("tools/resilient_bootstrap.py"),
+        Path("tools/persistent_runtime.py"),
         UPDATE_CONTROL_RELATIVE_PATH,
         Path("backend/Cargo.toml"),
         Path("backend/Cargo.lock"),
@@ -273,6 +246,8 @@ def validate_update_source(source_root: Path) -> str:
     launcher = source_root / "tools/container_bootstrap.py"
     if launcher.is_file() and "import resilient_bootstrap" in launcher.read_text(encoding="utf-8") and not (source_root / "tools/resilient_bootstrap.py").is_file():
         missing.append("tools/resilient_bootstrap.py")
+    if launcher.is_file() and "import persistent_runtime" in launcher.read_text(encoding="utf-8") and not (source_root / "tools/persistent_runtime.py").is_file():
+        missing.append("tools/persistent_runtime.py")
     if missing:
         raise BootstrapError(
             "Полученный источник обновления неполный. Не хватает: "
@@ -778,100 +753,6 @@ def gateway_binding(container: dict[str, Any]) -> tuple[int, str]:
     return port, bind_address
 
 
-def named_volume_names(container: dict[str, Any]) -> set[str]:
-    mounts = container.get("Mounts") if isinstance(container.get("Mounts"), list) else []
-    return {
-        str(mount.get("Name"))
-        for mount in mounts
-        if isinstance(mount, dict)
-        and mount.get("Type") == "volume"
-        and isinstance(mount.get("Name"), str)
-    }
-
-
-def compose_working_project_root(container: dict[str, Any]) -> Path:
-    labels = container_labels(container)
-    config_files = labels.get("com.docker.compose.project.config_files", "")
-    candidates = [Path(item.strip()) for item in config_files.split(",") if item.strip()]
-    working_dir = labels.get("com.docker.compose.project.working_dir")
-    if working_dir:
-        candidates.append(Path(working_dir))
-    for candidate in candidates:
-        start = candidate.parent if candidate.is_file() or candidate.suffix else candidate
-        root = find_project_root(start)
-        if root:
-            return root
-    raise BootstrapError(
-        "Compose labels указывают на недоступный или неполный исходный каталог."
-    )
-
-
-def discover_running_deployment(project_root: Path) -> dict[str, Any]:
-    gateway = compose_service_container(project_root, "gateway")
-    backend = compose_service_container(project_root, "backend")
-    web = compose_service_container(project_root, "web")
-    postgres = compose_service_container(project_root, "postgres")
-
-    for service, container in (
-        ("gateway", gateway),
-        ("backend", backend),
-        ("web", web),
-        ("postgres", postgres),
-    ):
-        labels = container_labels(container)
-        if labels.get("com.docker.compose.project") != COMPOSE_PROJECT:
-            raise BootstrapError(f"Service {service} принадлежит другому Compose project.")
-
-    legacy_root = compose_working_project_root(gateway)
-    legacy_state = load_state(legacy_root)
-    if not legacy_state:
-        raise BootstrapError(
-            f"У работающего deployment не найден {STATE_RELATIVE_PATH}: {legacy_root}"
-        )
-
-    port, bind_address = gateway_binding(gateway)
-    backend_tag = image_tag(container_image(backend), "p2pkanban/backend")
-    web_tag = image_tag(container_image(web), "p2pkanban/web")
-    if backend_tag != web_tag:
-        raise BootstrapError("Backend и web запущены с разными image tags.")
-    version, short_revision = image_version_and_revision(web_tag)
-
-    state_version = legacy_state.get("appVersion")
-    if isinstance(state_version, str) and state_version and state_version != version:
-        raise BootstrapError(
-            f"State сообщает версию {state_version}, images сообщают {version}."
-        )
-    state_revision = legacy_state.get("activeRevision")
-    if isinstance(state_revision, str) and re.fullmatch(r"[0-9a-f]{7,40}", state_revision):
-        if not state_revision.startswith(short_revision) and not short_revision.startswith(state_revision):
-            raise BootstrapError("Revision в state не совпадает с работающими images.")
-        active_revision = state_revision
-    else:
-        active_revision = short_revision
-
-    expected_postgres = f"{COMPOSE_PROJECT}_postgres_data"
-    expected_secrets = f"{COMPOSE_PROJECT}_bootstrap_secrets"
-    postgres_volumes = named_volume_names(postgres)
-    backend_volumes = named_volume_names(backend)
-    if expected_postgres not in postgres_volumes:
-        raise BootstrapError("Работающий PostgreSQL не использует ожидаемый data volume.")
-    if expected_secrets not in backend_volumes:
-        raise BootstrapError("Работающий backend не использует ожидаемый secrets volume.")
-    if not http_ready(f"http://127.0.0.1:{port}/healthz"):
-        raise BootstrapError(f"Работающий gateway на порту {port} не прошёл healthz.")
-
-    return {
-        "legacyRoot": legacy_root,
-        "legacyState": legacy_state,
-        "webPort": port,
-        "bindAddress": bind_address,
-        "appVersion": version,
-        "activeRevision": active_revision,
-        "imageTag": web_tag,
-        "volumes": [expected_postgres, expected_secrets],
-    }
-
-
 def choose_web_port(
     requested: int | None,
     state: dict[str, Any],
@@ -920,6 +801,8 @@ def compose_environment(
 ) -> dict[str, str]:
     env = os.environ.copy()
     patch = patch or {}
+    env.setdefault("P2PKANBAN_NOSTR_RELAYS", "wss://relay.damus.io,wss://nos.lol,wss://relay.primal.net")
+    env.setdefault("P2PKANBAN_NOSTR_MIN_RELAY_ACKS", "2")
     env.update(
         {
             "P2PKANBAN_PATCH_ID": str(patch.get("patchId") or "unknown"),
@@ -1251,7 +1134,8 @@ def free_update_control_port(project_root: Path, *, assume_yes: bool = False) ->
     print(f"Прежний установщик остановлен: {described}.")
 
 
-def ensure_update_control_plane(project_root: Path, *, assume_yes: bool = False) -> None:
+def ensure_update_control_plane(project_root: Path, *, assume_yes: bool = False, strict: bool = False) -> None:
+    strict = strict or (project_root / persistent.MARKER).is_file()
     tool = project_root / UPDATE_CONTROL_RELATIVE_PATH
     if not tool.is_file():
         raise BootstrapError("Не найден локальный control plane обновлений.")
@@ -1265,6 +1149,8 @@ def ensure_update_control_plane(project_root: Path, *, assume_yes: bool = False)
         while time.monotonic() < deadline and not is_port_available(DEFAULT_UPDATE_CONTROL_PORT):
             time.sleep(0.1)
     if not is_port_available(DEFAULT_UPDATE_CONTROL_PORT):
+        if strict:
+            raise BootstrapError("Control port занят; автоматическая остановка чужих процессов запрещена.")
         free_update_control_port(project_root, assume_yes=assume_yes)
 
     log_path = project_root / ".dev-bootstrap/update-control.log"
@@ -1330,7 +1216,7 @@ def stop_update_control_plane(project_root: Path) -> None:
         pass
 
 
-def stop_any_p2p_update_control() -> None:
+def stop_any_p2p_update_control(*, expected_root: Path | None = None) -> None:
     health = any_update_control_health()
     raw_root = health.get("projectRoot")
     if not isinstance(raw_root, str) or not raw_root:
@@ -1340,6 +1226,8 @@ def stop_any_p2p_update_control() -> None:
             f"Порт {DEFAULT_UPDATE_CONTROL_PORT} занят нераспознанным процессом."
         )
     owner_root = Path(raw_root).resolve()
+    if expected_root is not None and owner_root != expected_root.resolve():
+        raise BootstrapError("Control plane сменил владельца; не останавливаю.")
     token_state = read_json_object(owner_root / UPDATE_CONTROL_STATE_RELATIVE_PATH)
     token = token_state.get("sessionToken")
     if not isinstance(token, str) or not token:
@@ -1367,147 +1255,8 @@ def stop_any_p2p_update_control() -> None:
     raise BootstrapError("Прежний updater не освободил control port.")
 
 
-def adoption_runtime_root(project_root: Path, explicit: str | None) -> Path:
-    workspace_root = project_root.parent.resolve()
-    candidate = (
-        Path(explicit).expanduser().resolve()
-        if explicit
-        else (workspace_root / DEFAULT_RUNTIME_RELATIVE_PATH).resolve()
-    )
-    try:
-        candidate.relative_to(workspace_root)
-    except ValueError as exc:
-        raise BootstrapError(
-            "Runtime root должен находиться внутри devctl workspace."
-        ) from exc
-    if candidate == project_root.resolve() or project_root.resolve() in candidate.parents:
-        raise BootstrapError("Runtime root не должен находиться внутри source checkout.")
-    if candidate == workspace_root:
-        raise BootstrapError("Корень devctl workspace нельзя использовать как runtime root.")
-    return candidate
-
-
-def provision_runtime_source(project_root: Path, runtime_root: Path) -> None:
-    if runtime_root.exists():
-        adoption = read_json_object(runtime_root / ADOPTION_RELATIVE_PATH)
-        if (
-            adoption.get("sourceProjectRoot") == str(project_root.resolve())
-            and (runtime_root / STATE_RELATIVE_PATH).is_file()
-            and find_project_root(runtime_root) == runtime_root
-        ):
-            return
-        raise BootstrapError(
-            f"Runtime root уже существует и не принадлежит этому deployment: {runtime_root}"
-        )
-
-    runtime_root.parent.mkdir(parents=True, exist_ok=True)
-    staging = Path(
-        tempfile.mkdtemp(
-            prefix=f".{runtime_root.name}-incoming-",
-            dir=runtime_root.parent,
-        )
-    )
-    try:
-        shutil.rmtree(staging)
-        copy_source_tree(project_root, staging)
-        validate_update_source(staging)
-        os.replace(staging, runtime_root)
-    except Exception:
-        shutil.rmtree(staging, ignore_errors=True)
-        raise
-
-
-def adopted_stack_state(discovered: dict[str, Any]) -> dict[str, Any]:
-    legacy = discovered.get("legacyState")
-    legacy_state = legacy if isinstance(legacy, dict) else {}
-    state = stack_state(
-        web_port=int(discovered["webPort"]),
-        bind_address=str(discovered["bindAddress"]),
-        status="running",
-        previous=None,
-    )
-    created_at = legacy_state.get("createdAt")
-    if isinstance(created_at, str) and created_at:
-        state["createdAt"] = created_at
-    state.update(
-        {
-            "appVersion": str(discovered["appVersion"]),
-            "activeRevision": str(discovered["activeRevision"]),
-            "imageTag": str(discovered["imageTag"]),
-            "updateRepository": (
-                legacy_state.get("updateRepository")
-                if isinstance(legacy_state.get("updateRepository"), str)
-                else DEFAULT_UPDATE_REPOSITORY
-            ),
-            "updateBranch": (
-                legacy_state.get("updateBranch")
-                if isinstance(legacy_state.get("updateBranch"), str)
-                else DEFAULT_UPDATE_BRANCH
-            ),
-            "releaseHistory": [],
-            "adoptedAt": iso_now(),
-            "adoptedFrom": {
-                "projectRoot": str(Path(discovered["legacyRoot"]).resolve()),
-                "composeProject": COMPOSE_PROJECT,
-                "volumes": list(discovered["volumes"]),
-            },
-        }
-    )
-    return state
-
-
-def write_deployment_registry(project_root: Path, runtime_root: Path) -> None:
-    write_json_object(
-        deployment_registry_path(project_root),
-        {
-            "schemaVersion": 1,
-            "sourceProjectRoot": str(project_root.resolve()),
-            "deploymentRoot": str(runtime_root.resolve()),
-            "composeProject": COMPOSE_PROJECT,
-            "registeredAt": iso_now(),
-        },
-        private=True,
-    )
-
-
 def command_adopt_running(args: argparse.Namespace, project_root: Path) -> int:
-    runtime_root = adoption_runtime_root(project_root, args.runtime_root)
-    ensure_docker_ready(project_root, os.environ.copy())
-    discovered = discover_running_deployment(project_root)
-    state = adopted_stack_state(discovered)
-
-    print("Найден работающий p2pKanban deployment:")
-    print(f"- Compose source: {discovered['legacyRoot']}")
-    print(f"- Web: http://127.0.0.1:{discovered['webPort']}")
-    print(f"- Версия: {discovered['appVersion']} ({discovered['activeRevision']})")
-    print(f"- Runtime root: {runtime_root}")
-    print("- PostgreSQL data и bootstrap secrets volumes остаются без изменений.")
-    if args.dry_run:
-        print("Dry-run: файлы, процессы и контейнеры не изменены.")
-        return 0
-
-    provision_runtime_source(project_root, runtime_root)
-    write_state(runtime_root, state)
-    write_json_object(
-        runtime_root / ADOPTION_RELATIVE_PATH,
-        {
-            "schemaVersion": 1,
-            "sourceProjectRoot": str(project_root.resolve()),
-            "legacyProjectRoot": str(Path(discovered["legacyRoot"]).resolve()),
-            "composeProject": COMPOSE_PROJECT,
-            "adoptedAt": iso_now(),
-        },
-    )
-    write_deployment_registry(project_root, runtime_root)
-    stop_any_p2p_update_control()
-    ensure_update_control_plane(runtime_root)
-    print("Deployment усыновлён без перезапуска Docker-контейнеров.")
-    print(
-        "Updater перепривязан к "
-        f"http://127.0.0.1:{DEFAULT_UPDATE_CONTROL_PORT}; разрешён web-порт "
-        f"{discovered['webPort']}."
-    )
-    return 0
+    return persistent.adopt(sys.modules[__name__], args, project_root)
 
 
 def compose_deployment_roots(container: dict[str, Any]) -> list[Path]:
@@ -1593,6 +1342,8 @@ def command_watch_updates(args: argparse.Namespace, project_root: Path) -> int:
     runtime_root = watch_updates_root(project_root)
     owner = any_update_control_health().get("projectRoot")
     if isinstance(owner, str) and owner and Path(owner).resolve() != runtime_root.resolve():
+        if (runtime_root / persistent.MARKER).is_file():
+            raise BootstrapError("Control plane принадлежит другому runtime. Не останавливаю.")
         print(f"Останавливаю установщик, запущенный для другого каталога: {owner}")
         try:
             stop_any_p2p_update_control()
@@ -1979,6 +1730,11 @@ def install_launcher_update(
         (project_root / UPDATE_CONTROL_RELATIVE_PATH, source_root / UPDATE_CONTROL_RELATIVE_PATH),
         (project_root / "bootstrap.py", source_root / "bootstrap.py"),
     )
+    runtime_helper = Path("tools/persistent_runtime.py")
+    if (project_root / persistent.MARKER).is_file() and not (source_root / runtime_helper).is_file():
+        return "Старый release не поддерживает L-R2; управление runtime оставлено без изменений."
+    if (source_root / runtime_helper).is_file():
+        pairs = ((project_root / runtime_helper, source_root / runtime_helper),) + pairs
     helper = Path("tools/resilient_bootstrap.py")
     if (source_root / helper).is_file():
         pairs = ((project_root / helper, source_root / helper),) + pairs
@@ -2320,6 +2076,8 @@ def command_start(args: argparse.Namespace, project_root: Path) -> int:
         running_state.pop("activeSourceRoot", None)
         running_state.pop("activeRevision", None)
         running_state.update({"imageTag": image_tag, "appVersion": offline_manifest["version"]})
+    if (project_root / persistent.MARKER).is_file():
+        running_state["relayEnvironment"] = {key: env[key] for key in persistent.RELAY_ENV.values() if key in env}
     write_state(project_root, running_state)
 
     print("\np2pKanban запущен.")
@@ -2544,6 +2302,18 @@ def command_update(args: argparse.Namespace, project_root: Path) -> int:
         ),
     )
 
+    if args.dry_run:
+        with tempfile.TemporaryDirectory(prefix="p2pkanban-update-plan-") as temporary:
+            _, metadata = prepare_update_source(args, project_root, state, Path(temporary))
+            print("План обновления p2pKanban:")
+            print(f"- Сейчас: {current_version}")
+            print(f"- Источник: {metadata['kind']}")
+            print(f"- Получено: {metadata['version']} ({str(metadata['revision'])[:12]})")
+            print("- Перед переключением будет создан PostgreSQL backup.")
+            print("- БД и секреты останутся в прежних Docker volumes.")
+            print("- При ошибке readiness вернутся старые backend/web images.")
+        return 0
+
     releases_root = project_root / UPDATE_RELEASES_RELATIVE_PATH
     releases_root.mkdir(parents=True, exist_ok=True)
     incoming = releases_root / f".incoming-{int(time.time())}-{os.getpid()}"
@@ -2606,23 +2376,6 @@ def command_update(args: argparse.Namespace, project_root: Path) -> int:
                 source_revision=target_revision,
                 patch=source_metadata.get("patch"),
             )
-
-            if args.dry_run:
-                print("План обновления p2pKanban:")
-                print(f"- Сейчас: {current_version}")
-                print(f"- Источник: {source_metadata['kind']}")
-                if source_metadata.get("repository"):
-                    print(
-                        f"- GitHub: {source_metadata['repository']} "
-                        f"({source_metadata['branch']})"
-                    )
-                print(f"- Получено: {target_version} ({revision_short})")
-                print("- Работающий stack не меняется до окончания новой сборки.")
-                print("- Перед переключением будет создан PostgreSQL backup.")
-                print("- БД и секреты останутся в прежних Docker volumes.")
-                print("- При ошибке readiness вернутся старые backend/web images.")
-                shutil.rmtree(final_base, ignore_errors=True)
-                return 0
 
             ensure_docker_ready(current_source, current_env)
             require_free_space(project_root)
@@ -2928,17 +2681,17 @@ def command_rollback(args: argparse.Namespace, project_root: Path) -> int:
     )
     rollback_id = f"rollback-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
 
-    with update_lock(project_root):
-        if args.dry_run:
-            print("План rollback:")
-            print(
-                f"- Версия: {state.get('appVersion') or read_version(current_source)} "
-                f"→ {candidate.get('fromVersion') or read_version(previous_source)}"
-            )
-            print("- Перед переключением будет создан новый PostgreSQL backup.")
-            print("- PostgreSQL volume автоматически не восстанавливается.")
-            return 0
+    if args.dry_run:
+        print("План rollback:")
+        print(
+            f"- Версия: {state.get('appVersion') or read_version(current_source)} "
+            f"→ {candidate.get('fromVersion') or read_version(previous_source)}"
+        )
+        print("- Перед переключением будет создан новый PostgreSQL backup.")
+        print("- PostgreSQL volume автоматически не восстанавливается.")
+        return 0
 
+    with update_lock(project_root):
         ensure_docker_ready(current_source, current_env)
         if not http_ready(public_url + "/healthz"):
             raise BootstrapError(
@@ -3100,7 +2853,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     adopt.add_argument(
         "--runtime-root",
-        help="Постоянный runtime root внутри devctl workspace.",
+        help="Допускается только постоянный пользовательский runtime root L-R2.",
     )
     adopt.add_argument(
         "--dry-run",
@@ -3108,6 +2861,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Проверить deployment и показать план без изменений.",
     )
     adopt.set_defaults(func=command_adopt_running)
+
+    runtime_status = subparsers.add_parser("runtime-status", help="Показать постоянный runtime без мутаций.")
+    runtime_status.set_defaults(func=lambda args, root: persistent.status(sys.modules[__name__], root))
 
     status = subparsers.add_parser("status", help="Показать контейнеры и доступность web.")
     status.add_argument(
@@ -3235,17 +2991,12 @@ def main(
         )
         return 2
 
-    if args.command not in {"adopt-running", "bundle-import", "bundle-export"} and not (root / STATE_RELATIVE_PATH).is_file():
-        registered = registered_deployment_root(root)
-        if registered:
-            if args.command == "start" and not args.no_build and not getattr(args, "offline", False):
-                args.start_source_root = root
-            if not (args.command == "start" and getattr(args, "offline", False)):
-                root = registered
-
     try:
-        return int(args.func(args, root))
+        return persistent.dispatch(sys.modules[__name__], args, root, arguments)
     except BootstrapError as exc:
+        print(f"\nЗапуск остановлен: {exc}", file=sys.stderr)
+        return 1
+    except (OSError, ValueError) as exc:
         print(f"\nЗапуск остановлен: {exc}", file=sys.stderr)
         return 1
     except subprocess.TimeoutExpired:
