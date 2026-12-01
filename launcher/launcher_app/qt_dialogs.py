@@ -123,6 +123,10 @@ class RunDialog(QDialog):
         except entries.Rejected as error:
             self.state.setText(f"Не запущено: {error}")
             return
+        block = runner.guard_action(command, dry_run)
+        if block:
+            self.state.setText(block)
+            return
         self.show_command(dry_run)
         self.current = {**command, "dryRun": dry_run}
         self.output.appendPlainText(f"$ {runner.display(command['argv'])}{'   # пробный прогон' if dry_run else ''}")

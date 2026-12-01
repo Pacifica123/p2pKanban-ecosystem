@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from . import entry as entries, local, paths
+from . import discovery, entry as entries, local, paths
 
 StatusRun = Callable[[list[str], Path, dict, float], tuple[int, str]]
 
@@ -71,6 +71,17 @@ def status(root: Path, entry: dict, given: dict | None = None, run: StatusRun = 
         parsed["detail"] = {124: "status не ответил вовремя", 127: f"status не запустился: {out.strip()[:200]}"}.get(
             code, "status ответил ошибкой" if parsed["reason"] == "exit-code" else "status ответил не по контракту")
     return parsed
+
+
+def guard_action(command: dict, dry_run: bool, host_run: discovery.Run = discovery.capture) -> str | None:
+    """Recheck before executing; never route commands using Docker-provided paths."""
+    if dry_run or command["action"] in ("status", "doctor", "logs", "get"):
+        return None
+    if command["component"] == "web":
+        return discovery.web_action_block(discovery.web(host_run), Path(command["cwd"]).parent)
+    if command["component"] == "abl" and discovery.abl(host_run)["state"] == "unknown":
+        return "Установка ABL не подтверждена: проверьте доступность базы pacman."
+    return None
 
 
 def now_iso() -> str:

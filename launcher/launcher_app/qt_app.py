@@ -30,7 +30,7 @@ NAMES = {
 }
 PLATFORM = {"windows": "Windows", "macos": "macOS", "linux": "Linux", "arch-linux": "Arch-based", "android": "Android"}
 VERDICT_KIND = {"current": "ok", "outdated": "warn", "modified": "warn", "ahead": "info", "absent": "info"}
-INSTALL_KIND = {"running": "ok", "stopped": "info", "installed": "info", "broken": "bad", "absent": None}
+INSTALL_KIND = {"running": "ok", "stopped": "info", "installed": "info", "broken": "bad", "unknown": "warn", "absent": None}
 CARD_WIDTH = 330
 ICON = paths.LAUNCHER_DIR / "assets" / "icon.svg"
 
@@ -74,6 +74,10 @@ def shadow(widget: QWidget) -> None:
 def stage_note(row: dict) -> str:
     if row.get("distribution") == "apk":
         return (row.get("apk") or {}).get("detail") or "Лента APK недоступна."
+    if row.get("actionBlock"):
+        return row["actionBlock"]
+    if (row.get("status") or {}).get("state") == "unknown":
+        return row["status"]["detail"]
     if row.get("entryError"):
         return row["entryError"]
     return "Направление ещё не объявило launcher.json: пока — по шагам ниже."
@@ -142,6 +146,8 @@ class Card(QFrame):
             line.addWidget(chip(view.installed_text(row), INSTALL_KIND.get(row["status"]["state"]), row["installed"]["detail"]))
             line.addStretch(1)
             box.addLayout(line)
+        if row.get("actionBlock"):
+            box.addWidget(label(row["actionBlock"], "muted", wrap=True))
 
         if not small:
             for item in row["requires"]:
@@ -218,7 +224,7 @@ class Card(QFrame):
             disabled.append(("Скачать APK", True))
         elif row["id"] == "launcher":
             disabled.append(("Обновить лаунчер", False))
-        elif row.get("audience", "user") == "user":
+        elif row.get("audience", "user") == "user" and row["installed"]["id"] == "absent":
             disabled += [("Установить", True), ("Настройки", False)]
         for text, main in disabled:
             button = QPushButton(text)
@@ -490,7 +496,8 @@ class Window(QMainWindow):
         alone = eco.get("standalone")
         method = value["checkout"].get("method")
         if alone is not None:
-            notices.append(f"Рядом с лаунчером экосистемы нет: направления взяты из main. «Скачать с GitHub» на карточке "
+            catalog = "встроенного снимка" if alone["source"] == "bundled" else "main/кеша"
+            notices.append(f"Рядом с лаунчером экосистемы нет: направления взяты из {catalog}. «Скачать с GitHub» на карточке "
                            f"кладёт нужное в {alone['downloadDir']}."
                            + (f" ({alone['error']})" if alone.get("error") else ""))
         elif method is None:

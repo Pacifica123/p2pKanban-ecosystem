@@ -4,10 +4,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import apk, entry as entries, local, paths, probes, remote, runner as runs, source
+from . import apk, discovery, entry as entries, local, paths, probes, remote, runner as runs, source
 
 STATE_SCHEMA = "p2p-kanban-launcher-state/1"
-STAGE = "L5"
+STAGE = "L-R1"
 
 VERDICTS = {
     "current": "актуально",
@@ -28,7 +28,7 @@ def launcher_version() -> str:
 
 def load_ecosystem(root: Path | None) -> dict:
     if root is None:
-        return {"components": []}
+        return json.loads((paths.LAUNCHER_DIR / "assets/ecosystem.json").read_text(encoding="utf-8"))
     return json.loads((root / "ecosystem.json").read_text(encoding="utf-8"))
 
 
@@ -112,6 +112,7 @@ def source_commit(root: Path | None, directory: str, trees: source.Trees | None 
 
 INSTALL_LABELS = {
     "absent": "не установлено",
+    "unknown": "неизвестно",
     "installed": "установлено",
     "running": "работает",
     "stopped": "остановлено",
@@ -121,7 +122,7 @@ INSTALL_LABELS = {
 
 def installed_state(component: dict, registry: dict, entry_info: dict | None = None,
                     status_value: dict | None = None) -> dict:
-    """Что установлено: ответ status направления, иначе реестр лаунчера, иначе неизвестно."""
+    """Что установлено: наблюдение хоста или status, затем история действий (не факт)."""
     if status_value is not None and component["id"] == "launcher" and status_value["state"] == "running":
         return {"id": "self", "label": "это окно", "detail": status_value.get("detail") or ""}
     if status_value is not None:
@@ -130,6 +131,8 @@ def installed_state(component: dict, registry: dict, entry_info: dict | None = N
         if status_value.get("problems"):
             detail = "; ".join([detail] + status_value["problems"][:2]) if detail else "; ".join(status_value["problems"][:2])
         return {"id": state_id, "label": INSTALL_LABELS[state_id], "detail": detail}
+    if component["id"] in ("web", "abl"):
+        return {"id": "unknown", "label": "неизвестно", "detail": "хост не опрошен"}
     entry = registry.get("installs", {}).get(component["id"])
     if entry:
         last = entry.get("lastAction") or {}
@@ -157,7 +160,7 @@ def freshness(root: Path | None, status_value: dict | None, remote_commit: dict 
     нужно, GitHub compare (`contains`). Если направление не сообщает коммит,
     берётся коммит исходников, из которых ставил лаунчер (`recorded`).
     """
-    if not status_value or status_value["state"] in ("absent", "broken"):
+    if not status_value or status_value["state"] in ("absent", "broken", "unknown"):
         return {"id": "none", "label": "", "detail": ""}
     revision = status_value.get("revision")
     how = ""
@@ -188,14 +191,17 @@ def freshness(root: Path | None, status_value: dict | None, remote_commit: dict 
 def build_state(root: Path | None = None, global_state: remote.GlobalState | None = None,
                 force: bool = False, offline: bool = False, runner: probes.Run = probes.run,
                 host: dict | None = None, status_run: runs.StatusRun | None = runs.capture,
-                apk_feed: apk.Feed | None = None, trees: source.Trees | None = None) -> dict:
+                apk_feed: apk.Feed | None = None, trees: source.Trees | None = None,
+                host_run: discovery.Run = discovery.capture) -> dict:
     root = paths.ecosystem_root() if root is None else root
     global_state = global_state or remote.GlobalState(paths.cache_dir() / "global.json")
     standalone = None
     if root is None:
         # Лаунчер без экосистемы рядом: каталог направлений — из main, скачать — кнопкой.
         standalone = remote.remote_ecosystem(paths.cache_dir() / "ecosystem.json", global_state.fetch, offline)
-        ecosystem = standalone["ecosystem"] or {"components": []}
+        ecosystem = standalone["ecosystem"] or load_ecosystem(None)
+        if standalone["ecosystem"] is None:
+            standalone["source"] = "bundled"
     else:
         ecosystem = load_ecosystem(root)
     components = ecosystem.get("components", [])
@@ -240,8 +246,10 @@ def build_state(root: Path | None = None, global_state: remote.GlobalState | Non
             verdict = content_verdict(found, directory)
             local_entry = {"present": found["id"] != "absent", "commit": found["matched"], "dirty": 0,
                            "method": "content", "diff": found.get("diff")}
-        elif root is None:
-            verdict = {"id": "absent", "label": VERDICTS["absent"], "detail": "экосистема ещё не скачана на эту машину"}
+        elif root is None or not (root / directory).is_dir():
+            verdict = {"id": "absent", "label": VERDICTS["absent"],
+                       "detail": "экосистема ещё не скачана на эту машину" if root is None else
+                       f"каталога {directory}/ нет в этой копии"}
         else:
             verdict = {"id": "unknown", "label": VERDICTS["unknown"], "detail": checkout["reason"]
                        + ("; сверка по содержимому ждёт ответа GitHub" if repository else "")}
@@ -253,8 +261,13 @@ def build_state(root: Path | None = None, global_state: remote.GlobalState | Non
         if entry_info["available"]:
             given = entries.clean_values(entry_info["entry"], given)
         status_value = None
-        if entry_info["available"] and status_run is not None and fit["fit"] == "yes":
-            status_value = runs.status(root, entry_info["entry"], given, status_run)
+        if status_run is not None and fit["fit"] == "yes":
+            if component["id"] in ("web", "abl"):
+                status_value = getattr(discovery, component["id"])(host_run)
+            elif entry_info["available"]:
+                status_value = runs.status(root, entry_info["entry"], given, status_run)
+        action_block = (discovery.web_action_block(status_value, root)
+                        if component["id"] == "web" and status_value is not None else None)
         rows.append({
             "id": component["id"],
             "dir": directory,
@@ -274,13 +287,13 @@ def build_state(root: Path | None = None, global_state: remote.GlobalState | Non
             "checkout": verdict,
             "canGet": verdict["id"] == "absent" and fit["fit"] == "yes" and component.get("distribution") != "apk"
             and component["id"] != "launcher",
-            "installed": {"id": "unknown", "label": "не скачано", "detail": "сначала «Скачать с GitHub»"}
-            if verdict["id"] == "absent" and component.get("distribution") != "apk" and component["id"] != "launcher"
-            else installed_state(component, registry, entry_info, status_value),
+            "installed": installed_state(component, registry, entry_info, status_value),
+            "actionBlock": action_block,
             "status": status_value,
             "apk": apk.verdict(feed_value or {}, remote_commit, component.get("eas"))
             if component.get("distribution") == "apk" else None,
             "freshness": freshness(root, status_value, remote_commit, histories.get(directory), contains,
+                                   None if component["id"] in ("web", "abl") else
                                    (registry["installs"].get(component["id"]) or {}).get("sourceCommit")),
             "entry": entry_info["entry"],
             "entryError": entry_info["error"],

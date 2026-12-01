@@ -55,7 +55,7 @@ def print_status(value: dict) -> None:
     alone = eco.get("standalone")
     method = value["checkout"].get("method")
     if alone is not None:
-        print(f"Рядом с лаунчером экосистемы нет: направления из main ({alone['source']}). "
+        print(f"Рядом с лаунчером экосистемы нет: источник каталога {alone['source']}. "
               f"Скачать: launcher.py get <направление> → {alone['downloadDir']}")
     elif method == "content":
         print("Копия без git: сверка с main по содержимому файлов.")
@@ -76,6 +76,8 @@ def print_status(value: dict) -> None:
         if row.get("status"):
             installed = row["installed"]
             line = f"    установка: {installed['label']}"
+            if row["status"].get("version"):
+                line += f" · {row['status']['version']}"
             if row["status"].get("url"):
                 line += f" · {row['status']['url']}"
             if row["freshness"]["label"]:
@@ -83,6 +85,8 @@ def print_status(value: dict) -> None:
             print(line)
             if installed["detail"]:
                 print(f"      {installed['detail']}")
+            if row.get("actionBlock"):
+                print(f"      {row['actionBlock']}")
         elif row.get("entryError"):
             print(f"    {row['entryError']}")
         if row.get("apk"):
@@ -250,6 +254,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         if input(f"{action['confirm']} [да/нет] ").strip().lower() not in ("да", "y", "yes", "д"):
             print("Отменено.")
             return 1
+    block = runner.guard_action(command, args.dry_run)
+    if block:
+        print(block, file=sys.stderr)
+        return 2
     print()
     code = runner.stream(command)
     parsed = runner.status(root, entry, given) if not args.dry_run and action_id != "status" else None

@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 107,
-        "comments": 198,
+        "cards": 108,
+        "comments": 199,
         "checklists": 40,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-01T03:50:00Z",
+    "generatedAt": "2026-12-01T04:50:00Z",
     "selfHosted": true,
-    "boardRevision": 77,
-    "lastPatchId": "2026-12-01-mobile-c1-pull-trace",
+    "boardRevision": 78,
+    "lastPatchId": "2026-12-01-launcher-l-r1-discovery",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1187,6 +1187,16 @@
         "description": "Зачем: открыть v3 как сессию, не как SemVer-релиз.\n\nГотово, когда: 18/18 адресов на доске, старые сущности сохранены, WIP ≤ 2, три копии совпадают, первый цикл описан. Приёмка самого переноса — детерминированная, не приёмка задач v3.",
         "priority": "medium",
         "position": 32768,
+        "archivedAt": null
+      },
+      {
+        "id": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R1: обнаружение установок web и ABL вне checkout",
+        "description": "Цель: состояние установки не зависит от checkout, UTS, реестра действий или отсутствия launcher.json. A: Docker labels/images/mounts/health + pacman -Q, unknown при недоступности; CLI/GUI/doctor. B/D: сравнить несколько копий на хосте, не перезапуская bootstrap и не изменяя тома. L-R2 — постоянный runtime и перенос; L-R3 — восстановление control plane; L-R4 — управление из любой копии; L-R5 — приёмка после смены/удаления UTS и перезагрузки.",
+        "priority": "high",
+        "position": 45056,
         "archivedAt": null
       }
     ],
@@ -2437,6 +2447,14 @@
       {
         "cardId": "f5dba5cf-93df-5cdd-9934-7f8a3573b426",
         "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      },
+      {
+        "cardId": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "labelId": "01a15878-5ff4-745f-bf7f-c892478000fa"
+      },
+      {
+        "cardId": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
       }
     ],
     "checklists": [
@@ -5271,6 +5289,12 @@
         "cardId": "ed0e0686-2a26-5134-ac1a-50de80465fec",
         "body": "patch 2026-12-01-mobile-c1-pull-trace: C1: локальная схема pull trace v1 — вход будущего визуализатора. EOSE≠coverage; react_effect≠native paint; при отсутствии фаз unknown. Viewer пока не реализован; не закрывать задачу.",
         "createdAt": "2026-12-01T03:50:00Z"
+      },
+      {
+        "id": "03164004-07cc-54c0-9c6a-570bf6aa7f0c",
+        "cardId": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "body": "patch 2026-12-01-launcher-l-r1-discovery: L-R1 — read-only host discovery для web и ABL; независимые CLI/GUI/doctor, отрицательное свидетельство отделено от ошибки, действия с чужим deployment блокированы. A: тесты на подменных ответах Docker/pacman. B/D: реальные установки, без перезапуска, подтверждение после смены копии; не считать L-R2–L-R5 выполненными.",
+        "createdAt": "2026-12-01T04:50:00Z"
       }
     ],
     "boardAppearanceSettings": [],

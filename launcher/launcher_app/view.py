@@ -30,6 +30,14 @@ def card_actions(row: dict) -> dict:
         if apk_value.get("page"):
             return {"buttons": [{"id": "@page", "label": "Сборки на expo.dev ↗", "main": False}], "menu": [], "blocked": None}
         return {"buttons": [], "menu": [], "blocked": None}
+    status = row.get("status") or {}
+    if row.get("actionBlock") or (row.get("canGet") and status.get("state") == "running"):
+        buttons = []
+        if status.get("state") == "running" and status.get("url"):
+            buttons.append({"id": "open", "label": "Открыть", "main": True})
+        # Download sources is distinct from installation; keep it available.
+        menu = [{"id": "@get", "label": "Скачать с GitHub"}] if row.get("canGet") else []
+        return {"buttons": buttons, "menu": menu, "blocked": None, "settings": False}
     if row.get("canGet"):
         return {"buttons": [{"id": "@get", "label": "Скачать с GitHub", "main": True}], "menu": [], "blocked": None}
     entry = row.get("entry")
@@ -48,6 +56,8 @@ def card_actions(row: dict) -> dict:
         buttons += [a for a in ("start", "launch") if _has(entry, a)]
     elif state == "installed":
         buttons += [a for a in ("launch", "start", "stop") if _has(entry, a)]
+    elif state == "unknown":
+        return {"buttons": [], "menu": [], "blocked": None, "settings": False}
     elif state == "broken":
         buttons += [a for a in ("doctor", "install") if _has(entry, a)]
     else:  # absent или status не спрашивали
@@ -81,6 +91,9 @@ def installed_text(row: dict) -> str:
     if apk_value is not None:
         return " · ".join(part for part in (apk_value["label"], apk_value.get("version")) if part)
     parts = [installed["label"]]
+    version = (row.get("status") or {}).get("version")
+    if version:
+        parts.append(version)
     url = (row.get("status") or {}).get("url")
     if url and installed["id"] == "running":
         parts.append(url)

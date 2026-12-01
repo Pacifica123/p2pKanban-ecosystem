@@ -14,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import apk, entry as entries, local, paths, probes, remote, runner, selfupdate, state
+from . import apk, discovery, entry as entries, local, paths, probes, remote, runner, selfupdate, state
 
 SCHEMA = "p2p-kanban-launcher-doctor/1"
 ALL_REQUIRES = ("python3.11", "docker", "git", "pacman", "webkit2gtk-4.1")
@@ -50,7 +50,8 @@ def _reach(url: str, fetch: remote.Fetch, missing_ok: str | None = None) -> dict
 
 
 def collect(root: Path | None = None, fetch: remote.Fetch = remote.http_get, offline: bool = False,
-            status_run: runner.StatusRun | None = runner.capture) -> dict:
+            status_run: runner.StatusRun | None = runner.capture,
+            host_run: discovery.Run = discovery.capture) -> dict:
     root = paths.ecosystem_root() if root is None else root
     host = probes.detect_platform()
     ecosystem = state.load_ecosystem(root)
@@ -71,10 +72,11 @@ def collect(root: Path | None = None, fetch: remote.Fetch = remote.http_get, off
                "status": None, "savedValues": registry["settings"].get(component["id"]) or {}}
         if info["error"]:
             problems.append(info["error"])
-        if info["available"] and fit["fit"] == "yes" and status_run is not None:
-            value = runner.status(root, info["entry"], entries.clean_values(info["entry"], row["savedValues"]), status_run)
-            row["status"] = {key: value.get(key) for key in ("state", "version", "revision", "url", "detail", "problems")}
-            if value["state"] == "broken":
+        if fit["fit"] == "yes" and status_run is not None and (info["available"] or component["id"] in ("web", "abl")):
+            value = (getattr(discovery, component["id"])(host_run) if component["id"] in ("web", "abl") else
+                     runner.status(root, info["entry"], entries.clean_values(info["entry"], row["savedValues"]), status_run))
+            row["status"] = {key: value.get(key) for key in ("state", "version", "revision", "url", "detail", "problems", "source", "composeConfig", "imageTag", "localEngine", "values")}
+            if value["state"] in ("broken", "unknown"):
                 problems.append(f"{component['id']}: status — {value['detail']}")
         directions.append(row)
 

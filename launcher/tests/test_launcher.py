@@ -14,10 +14,11 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Callable
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from launcher_app import apk, entry as entries, install, local, paths, probes, remote, runner, settings, source, state, themes, view  # noqa: E402
+from launcher_app import apk, discovery, entry as entries, install, local, paths, probes, remote, runner, settings, source, state, themes, view  # noqa: E402
 
 DIRS = ["web", "mobile", "abl", "devctl", "launcher"]
 ROOT = Path(__file__).resolve().parents[2]
@@ -232,17 +233,19 @@ class WindowSmokeTest(unittest.TestCase):
                                  if "raw.githubusercontent.com" in url
                                  else json.dumps({"status": "behind"}).encode() if "/compare/" in url  # git копии коммита не знает
                                  else fake_commit("d" * 40, "x"))
-            value = state.build_state(root, remote.GlobalState(Path(tmp) / "g.json", fetch),
-                                      runner=lambda argv, timeout: (0, "linux\n"), host=probes.detect_platform("Windows"),
-                                      status_run=web_status("running"), apk_feed=apk.Feed(Path(tmp) / "a.json", fetch),
-                                      trees=source.Trees(Path(tmp) / "trees", fetch))
+            with patch.object(discovery, "web", return_value=discovery.result(
+                    "running", "x", "docker", revision=REVISION, url="http://127.0.0.1:8080")):
+                value = state.build_state(root, remote.GlobalState(Path(tmp) / "g.json", fetch),
+                                          runner=lambda argv, timeout: (0, "linux\n"), host=probes.detect_platform("Windows"),
+                                          status_run=web_status("running"), apk_feed=apk.Feed(Path(tmp) / "a.json", fetch),
+                                          trees=source.Trees(Path(tmp) / "trees", fetch))
             window = qt_app.Window(lambda force: value, Path(tmp) / "s.json")
             window.render(value)
             offs = [card for card in window.apps.cards if card.property("off") == "true"]
             self.assertEqual(len(offs), 1)  # abl на Windows
-            texts = [button.text() for card in window.apps.cards for button in card.findChildren(QPushButton)]
+            texts = [button.text() for button in window.apps.cards[0].findChildren(QPushButton)]
             self.assertIn("Открыть", texts)  # web «работает» — кнопка открыть узел
-            self.assertIn("Обновить", texts)  # main новее установленного коммита
+            self.assertNotIn("Обновить", texts)  # чужой runtime: только открыть, до L-R4
             window.apply_theme("lemon")
             self.assertEqual(settings.load(Path(tmp) / "s.json")["theme"], "lemon")
             window.close()
@@ -260,9 +263,10 @@ class BuildStateTest(unittest.TestCase):
                 fetch = lambda url: (json.dumps({"origin": {"boardRevision": 1, "lastPatchId": "p"}}).encode()
                                      if "raw.githubusercontent.com" in url else fake_commit("d" * 40, "x"))
                 cache = remote.GlobalState(Path(tmp) / "g.json", fetch)
-                value = state.build_state(root, cache, runner=lambda argv, timeout: (1, ""),
-                                          host=probes.detect_platform("Windows"), status_run=web_status("stopped"),
-                                          apk_feed=apk.Feed(Path(tmp) / "a.json", fetch))
+                with patch.object(discovery, "web", return_value=discovery.result("stopped", "x", "docker")):
+                    value = state.build_state(root, cache, runner=lambda argv, timeout: (1, ""),
+                                              host=probes.detect_platform("Windows"), status_run=web_status("stopped"),
+                                              apk_feed=apk.Feed(Path(tmp) / "a.json", fetch))
             finally:
                 del os.environ["P2PKANBAN_LAUNCHER_HOME"]
         rows = {row["id"]: row for row in value["components"]}
