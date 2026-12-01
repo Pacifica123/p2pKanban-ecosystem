@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 
 import { useNetwork } from '../../app/NetworkProvider';
 import { ApiError, isNetworkError } from '../../shared/api/client';
+import { startPullTrace, type PullTrace, type PullTrigger } from '../../shared/debug/pullTrace';
 import { logLine, trace } from '../../shared/errorReport/journal';
 import { isSyncCanceled, throwIfCanceled, yieldToUi } from '../../shared/lib/uiBudget';
 import {
@@ -249,6 +250,8 @@ export function useLocalBoard(
   const [relayCount, setRelayCount] = useState(0);
   const [locallyHidden, setLocallyHidden] = useState<LocallyHiddenCard[]>([]);
   const snapshotRef = useRef<LocalBoardSnapshot | null>(null);
+  const openTraceRef = useRef<PullTrace | undefined>(undefined);
+  const renderTraceRef = useRef<{ snapshot: LocalBoardSnapshot | null; attempt: PullTrace } | null>(null);
   const operationsRef = useRef<LocalOperation[]>([]);
   const roamingCapabilityRef = useRef<RoamingCapability | null>(null);
   const flushLock = useRef(false);
@@ -272,13 +275,26 @@ export function useLocalBoard(
   const applyState = useCallback((
     nextSnapshot: LocalBoardSnapshot | null,
     nextOperations: LocalOperation[],
+    attempt?: PullTrace,
   ) => {
     if (lifecycleRef.current.signal.aborted) return;
+    const previous = renderTraceRef.current;
+    if (previous) previous.attempt.mark('react_effect','point',{},'superseded');
+    renderTraceRef.current = attempt ? {snapshot: nextSnapshot, attempt} : null;
+    attempt?.mark('state_enqueue','point',{snapshot:Number(Boolean(nextSnapshot)),cards:nextSnapshot?.cards.length ?? 0},'ok');
     snapshotRef.current = nextSnapshot;
     operationsRef.current = nextOperations;
     setSnapshot(nextSnapshot);
     setOperations(nextOperations.filter((operation) => operation.boardId === boardId));
   }, [boardId]);
+
+  useEffect(() => {
+    const pending = renderTraceRef.current;
+    if (pending && pending.snapshot === snapshot) {
+      renderTraceRef.current = null;
+      pending.attempt.mark('react_effect','point',{snapshot:Number(Boolean(snapshot)),cards:snapshot?.cards.length ?? 0},'ok');
+    }
+  });
 
   const noteResult = useCallback((error: unknown) => {
     if (isSyncCanceled(error) || lifecycleRef.current.signal.aborted) return;
@@ -294,13 +310,14 @@ export function useLocalBoard(
     }
   }, [boardId]);
 
-  const refresh = useCallback(async (request: { full?: boolean } = {}) => {
+  const refresh = useCallback(async (request: { full?: boolean; trigger?: PullTrigger } = {}) => {
     if (!isOnlineRef.current || refreshLock.current) return;
     const signal = lifecycleRef.current.signal;
     refreshLock.current = true;
     setRefreshing(true);
     setLastError(null);
     let failure: unknown = null;
+    let attempt: PullTrace | undefined;
     try {
       const installed = roamingCapabilityRef.current || await loadRoamingCapability(boardId);
       if (installed) {
@@ -308,27 +325,35 @@ export function useLocalBoard(
         const mode = request.full || Date.now() - lastFullPullRef.current >= FULL_PULL_INTERVAL_MS
           ? 'full' as const
           : 'incremental' as const;
+        attempt = startPullTrace(request.trigger ?? 'other', mode, openTraceRef.current);
         const relay = await pullRoamingBoard(installed, snapshotRef.current, {
-          signal, mode, materialize: 'if-changed',
+          signal, mode, materialize: 'if-changed', attempt,
         });
         if (mode === 'full') lastFullPullRef.current = Date.now();
         trace('board', () => `доска ${boardId.slice(0, 8)}: relay ${mode === 'full' ? 'полностью' : 'с последнего раза'}`
           + ` — ответили ${relay.relayCount} из ${installed.relays.length}, событий ${relay.received}, новых ${relay.changed ? 'есть' : 'нет'}`);
         throwIfCanceled(signal);
         if (relay.changed) {
+          attempt?.mark('local_wait','begin');
           await runSerialized(async () => {
+            attempt?.mark('local_wait','end',{},'ok');
             throwIfCanceled(signal);
+            attempt?.mark('recover','begin');
             const recovered = await recoverLocalReplica(installed, snapshotRef.current);
+            attempt?.mark('recover','end',{snapshot:Number(Boolean(recovered)),cards:recovered?.cards.length ?? 0},'ok');
             const hidden = await pruneLocallyHiddenCards(boardId, Object.keys(relay.applyState.tombstones || {}));
             setLocallyHidden(hidden);
             if (recovered) {
               const visible = applyLocalCardVisibility(recovered, hidden);
               const queue = await loadOperationQueue();
+              attempt?.mark('snapshot_persist','begin',{cards:visible.cards.length});
               await persistBoardAndQueue(visible, queue);
-              applyState(visible, queue);
+              attempt?.mark('snapshot_persist','end',{},'ok');
+              applyState(visible, queue, attempt);
             }
           });
         }
+        if (!relay.changed) attempt?.mark('recover','point',{},'skipped');
         setSyncMode('roaming'); setRelayCount(relay.relayCount);
         return;
       }
@@ -387,6 +412,8 @@ export function useLocalBoard(
     } catch (error) {
       failure = error;
     } finally {
+      if (signal.aborted) attempt?.mark('attempt','end',{},'canceled');
+      else attempt?.finish(failure);
       refreshLock.current = false;
       setRefreshing(false);
       noteResult(failure);
@@ -610,12 +637,16 @@ export function useLocalBoard(
   useEffect(() => {
     const lifecycle = new AbortController();
     lifecycleRef.current = lifecycle;
+    const opening = startPullTrace('open','open');
+    openTraceRef.current = opening;
+    opening?.mark('cache','begin');
     lastFullPullRef.current = 0;
     failuresRef.current = 0;
     retryAtRef.current = 0;
     setHydrated(false);
     snapshotRef.current = null;
     setSnapshot(null);
+    let openFailure: unknown = null;
     void Promise.all([
       loadLocalBoardState(boardId),
       loadRoamingCapability(boardId),
@@ -629,7 +660,8 @@ export function useLocalBoard(
         setRelayCount(capability.relays.length);
       }
       const stored = local.snapshot ? applyLocalCardVisibility(local.snapshot, hidden) : null;
-      applyState(stored, local.operations);
+      opening?.mark('cache','end',{snapshot:Number(Boolean(stored)),cards:stored?.cards.length ?? 0,queue:local.operations.length},'ok');
+      applyState(stored, local.operations, opening);
       setHydrated(true);
       trace('board', () => `доска ${boardId.slice(0, 8)}: открыта, локальная копия `
         + `${stored ? `${stored.cards.length} карточек от ${stored.cachedAt}` : 'нет'}, ключ relay ${capability ? 'есть' : 'нет'},`
@@ -640,22 +672,31 @@ export function useLocalBoard(
         await yieldToUi();
         await runSerialized(async () => {
           if (lifecycle.signal.aborted || snapshotRef.current !== stored) return;
+          opening?.mark('recover','begin');
           const recovered = await recoverLocalReplica(capability, local.snapshot);
+          opening?.mark('recover','end',{snapshot:Number(Boolean(recovered)),cards:recovered?.cards.length ?? 0},'ok');
           if (!recovered || lifecycle.signal.aborted || snapshotRef.current !== stored) return;
-          applyState(applyLocalCardVisibility(recovered, hidden), operationsRef.current);
+          applyState(applyLocalCardVisibility(recovered, hidden), operationsRef.current, opening);
         });
       }
       if (!isOnlineRef.current || lifecycle.signal.aborted) return;
       const hasPending = local.operations.some(hasPendingPublication);
       if (hasPending) await flushRef.current();
-      if (!lifecycle.signal.aborted) await refreshRef.current({ full: true });
+      if (!lifecycle.signal.aborted) await refreshRef.current({ full: true, trigger: 'open' });
     }).catch((error) => {
+      openFailure = error;
       if (lifecycle.signal.aborted) return;
       setLastError(message(error));
       setHydrated(true);
+    }).finally(() => {
+      if (lifecycle.signal.aborted) opening?.mark('attempt','end',{},'canceled');
+      else opening?.finish(openFailure);
     });
     return () => {
       lifecycle.abort();
+      const pending = renderTraceRef.current;
+      if (pending) pending.attempt.mark('react_effect','point',{},'canceled');
+      renderTraceRef.current = null;
     };
   }, [applyState, boardId, runSerialized]);
 
@@ -669,21 +710,21 @@ export function useLocalBoard(
     if (!isOnline || !hydrated || !screenActive) return;
     let foreground = AppState.currentState === 'active';
     let running = false;
-    const synchronize = async (full: boolean) => {
+    const synchronize = async (full: boolean, trigger: PullTrigger) => {
       if (!foreground || running || lifecycleRef.current.signal.aborted) return;
       if (!full && Date.now() < retryAtRef.current) return;
       running = true;
       try {
         await flushRef.current();
-        await refreshRef.current({ full });
+        await refreshRef.current({ full, trigger });
       } finally {
         running = false;
       }
     };
-    const timer = setInterval(() => { void synchronize(false); }, SYNC_INTERVAL_MS);
+    const timer = setInterval(() => { void synchronize(false, 'interval'); }, SYNC_INTERVAL_MS);
     const subscription = AppState.addEventListener('change', state => {
       foreground = state === 'active';
-      if (foreground) void synchronize(true);
+      if (foreground) void synchronize(true, 'resume');
     });
     return () => { clearInterval(timer); subscription.remove(); };
   }, [hydrated, isOnline, screenActive, networkType]);
@@ -729,7 +770,7 @@ export function useLocalBoard(
 
   const manualRefresh = useCallback(async () => {
     retryAtRef.current = 0;
-    await refresh({ full: true });
+    await refresh({ full: true, trigger: 'manual' });
   }, [refresh]);
 
   const pendingCount = operations.filter((operation) => operation.status === 'pending').length;

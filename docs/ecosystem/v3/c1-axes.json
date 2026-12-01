@@ -1,0 +1,17 @@
+{
+  "front":"O4","cycle":"C1-A","baseHeadPrefix":"f2b4804","baseBoardRevision":76,
+  "tensor":"C × H × CRUD × P × I × F × E",
+  "axes":{
+    "C":{"meaning":"column transition and rank","values":["absent_to_ci","ci_to_ci_field","ci_to_ci_rank","ci_to_cj_adjacent","ci_to_cj_nonadjacent","ci_to_absent","destination_missing","parent_missing"]},
+    "H":{"meaning":"source/observer node (browser view != backend replica)","values":["web1_local_http","web1_to_web2","web_to_mobile","mobile_to_web","mobile1_to_mobile2","abl_to_web","web_to_abl","abl_to_mobile","mobile_to_abl","abl1_to_abl2"],"ablLive":"unavailable on base"},
+    "CRUD":["C","R","U","D"],
+    "P":["causal","concurrent_same_field","concurrent_distinct_fields","reverse_arrival","duplicate","partial_delivery","late_prerequisite"],
+    "I":["same_card_same_field","same_card_distinct_fields","different_card_id","same_title_different_id","duplicate_create","cross_scope_collision","checklist_item_parent"],
+    "F":["full_journal","baseline_only","S0_S1_missing_D","baseline_tail","missing_stamp","missing_value","unknown_delete","retained_tombstone","pending_unpublished","pruned_history"],
+    "E":["current","stale","future","authorized_carryover","revoked_or_guest"]
+  },
+  "validityRules":["R is local observer only; no replicated write; compare observed versions against an explicitly defined reference","C starts absent; D ends absent; move has distinct valid source and destination; same-column rank is separate","same epoch and admitted events required for reducer proof","coverage requires original stamp AND actual value AND coherent projection AND valid scope/dependencies","absence without explicit deletion evidence is not delete","card delete-wins, nested lifecycle LWW distinct","exclude ABL live pairs on this base; preserve core vectors separately","route LAN/HTTP vs relay separate modifier, no claim of equal admission without tests"],
+  "atlasThreats":["torn","diverge","loss","resurrect","inversion","stale","rift","fork","xlayer","dup","held"],
+  "verifiedGate":"47 checks on actual mobile reducer; route not tested",
+  "openCounterexamples":["cached move without D","unknown checklist item tombstone","same stamp different value","direct reducer bypasses epoch admission"]
+}

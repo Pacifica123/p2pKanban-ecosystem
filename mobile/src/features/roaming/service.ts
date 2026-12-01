@@ -1,3 +1,4 @@
+import { startPullTrace, type PullTrace, type PullTrigger } from '../../shared/debug/pullTrace';
 import {operationActivity} from './activity';
 import {verifyReplicationChain} from '../deviceLink/protocol';
 import * as Crypto from 'expo-crypto';
@@ -400,6 +401,8 @@ export interface PullOptions {
   mode?: 'full' | 'incremental';
   /** if-changed: skip journal replay and the snapshot when nothing new arrived. */
   materialize?: 'always' | 'if-changed';
+  attempt?: PullTrace;
+  trigger?: PullTrigger;
 }
 
 export async function pullRoamingBoard(
@@ -407,77 +410,111 @@ export async function pullRoamingBoard(
   currentSnapshot: LocalBoardSnapshot | null,
   options: PullOptions = {},
 ): Promise<RoamingPullResult> {
-  const boardKey = validateCapability(capability);
-  const { signal } = options;
-  const knownIds = await serializeReplica(async () => knownWireIds(await loadJournal(capability, currentSnapshot)));
-  const lastPullAt = options.mode === 'incremental' ? await loadPullCursor(capability.boardId) : 0;
-  const pulledAt = Math.floor(Date.now() / 1000);
-  const response = await fetchFromRelays({
-    relays: capability.relays,
-    kind: capability.eventKind,
-    boardTag: capability.boardTag,
-    knownIds,
-    since: lastPullAt ? Math.max(0, lastPullAt - INCREMENTAL_PULL_OVERLAP_SECONDS) : undefined,
-    signal,
-  });
-  const rejectedIds: string[] = [];
-  const ringMembers = await ringWriters();
-  const decoded = await mapInSlices(response.events, (nostr) => {
-    let event: RoamingBoardEvent;
-    try {
-      event = openRoamingEvent(nostr.content, boardKey, capability.boardTag);
-    } catch { rejectedIds.push(nostr.id); return null; }
-    if (!Number.isSafeInteger(event.logicalClock) || event.logicalClock < 0
-      || event.workspaceId !== capability.workspaceId || event.boardId !== capability.boardId
-      || event.capabilityEpoch !== capability.capabilityEpoch) {
-      rejectedIds.push(nostr.id);
-      return null;
-    }
-    // Authority is not cached as rejected: the trusted writer set may grow.
-    try {
-      const knownWriter = capability.writerPublicKeys.includes(nostr.pubkey.toLowerCase())
-        || ringMembers.has(nostr.pubkey.toLowerCase());
-      const proof = event.payload._deviceDelegation;
-      if (!knownWriter && proof) {
-        // Validate authority at signing time: a peer may receive stored work later.
-        const {root, grant} = verifyReplicationChain(proof as import('nostr-tools/pure').Event[], nostr.pubkey, nostr.created_at);
-        if (!capability.delegationRoots?.includes(root) || grant.boardId !== capability.boardId
-          || grant.workspaceId !== capability.workspaceId || grant.epoch !== capability.capabilityEpoch) return null;
-      } else if (!knownWriter && (capability.writerPublicKeys.length || capability.capabilityEpoch > 1)) return null;
-    } catch { return null; }
-    return { event, wireId: nostr.id };
-  }, { signal });
-  const accepted = decoded.filter((item): item is {event: RoamingBoardEvent; wireId: string} => Boolean(item));
-  const events = accepted.map(item => item.event);
-  throwIfCanceled(signal);
-  const result = await serializeReplica(async () => {
-    let journal = await loadJournal(capability, currentSnapshot);
-    const before = new Set(journal.events.map(event => event.eventId));
-    const fresh = events.filter(event => !before.has(event.eventId));
-    const recordIds = accepted.length > 0 || rejectedIds.length > 0;
-    if (fresh.length || recordIds) {
-      journal = mergeJournal(journal, events);
-      journal.wireIds = [...new Set([...(journal.wireIds || []), ...accepted.map(item => item.wireId)])];
-      journal.rejectedWireIds = [...new Set([...(journal.rejectedWireIds || []), ...rejectedIds])];
-      await saveJournal(capability.boardId, journal);
-    }
-    if (!fresh.length && options.materialize === 'if-changed') {
+  const attempt = options.attempt || startPullTrace(options.trigger ?? 'other', options.mode ?? 'full');
+  let failure: unknown = null;
+  try {
+    attempt?.mark('capability','begin');
+    const boardKey = validateCapability(capability);
+    attempt?.mark('capability','end',{epoch:capability.capabilityEpoch},'ok');
+    const { signal } = options;
+    attempt?.mark('journal_read','begin',{epoch:capability.capabilityEpoch});
+    const knownIds = await serializeReplica(async () => knownWireIds(await loadJournal(capability, currentSnapshot)));
+    const lastPullAt = options.mode === 'incremental' ? await loadPullCursor(capability.boardId) : 0;
+    const pulledAt = Math.floor(Date.now() / 1000);
+    attempt?.mark('journal_read','end',{known:knownIds.size,cursor_before:lastPullAt,since:lastPullAt ? Math.max(0,lastPullAt-INCREMENTAL_PULL_OVERLAP_SECONDS) : 0},'ok');
+    const response = await fetchFromRelays({
+      relays: capability.relays,
+      kind: capability.eventKind,
+      boardTag: capability.boardTag,
+      knownIds,
+      since: lastPullAt ? Math.max(0, lastPullAt - INCREMENTAL_PULL_OVERLAP_SECONDS) : undefined,
+      signal, attempt,
+    });
+    attempt?.mark('decode_authority','begin',{verified:response.events.length});
+    let decryptFailed = 0;
+    let scopeFailed = 0;
+    const rejectedIds: string[] = [];
+    const ringMembers = await ringWriters();
+    const decoded = await mapInSlices(response.events, (nostr) => {
+      let event: RoamingBoardEvent;
+      try {
+        event = openRoamingEvent(nostr.content, boardKey, capability.boardTag);
+      } catch { decryptFailed += 1; rejectedIds.push(nostr.id); return null; }
+      if (!Number.isSafeInteger(event.logicalClock) || event.logicalClock < 0
+        || event.workspaceId !== capability.workspaceId || event.boardId !== capability.boardId
+        || event.capabilityEpoch !== capability.capabilityEpoch) {
+        scopeFailed += 1;
+        rejectedIds.push(nostr.id);
+        return null;
+      }
+      // Authority is not cached as rejected: the trusted writer set may grow.
+      try {
+        const knownWriter = capability.writerPublicKeys.includes(nostr.pubkey.toLowerCase())
+          || ringMembers.has(nostr.pubkey.toLowerCase());
+        const proof = event.payload._deviceDelegation;
+        if (!knownWriter && proof) {
+          // Validate authority at signing time: a peer may receive stored work later.
+          const {root, grant} = verifyReplicationChain(proof as import('nostr-tools/pure').Event[], nostr.pubkey, nostr.created_at);
+          if (!capability.delegationRoots?.includes(root) || grant.boardId !== capability.boardId
+            || grant.workspaceId !== capability.workspaceId || grant.epoch !== capability.capabilityEpoch) return null;
+        } else if (!knownWriter && (capability.writerPublicKeys.length || capability.capabilityEpoch > 1)) return null;
+      } catch { return null; }
+      return { event, wireId: nostr.id };
+    }, { signal });
+    const accepted = decoded.filter((item): item is {event: RoamingBoardEvent; wireId: string} => Boolean(item));
+    const events = accepted.map(item => item.event);
+    attempt?.mark('decode_authority','end',{verified:response.events.length,decrypt_failed:decryptFailed,scope_failed:scopeFailed,
+      authority_failed:response.events.length-decryptFailed-scopeFailed-accepted.length,accepted:accepted.length},'ok');
+    throwIfCanceled(signal);
+    attempt?.mark('journal_wait','begin');
+    const result = await serializeReplica(async () => {
+      attempt?.mark('journal_wait','end',{},'ok');
+      attempt?.mark('journal_merge','begin');
+      let journal = await loadJournal(capability, currentSnapshot);
+      const before = new Set(journal.events.map(event => event.eventId));
+      const fresh = events.filter(event => !before.has(event.eventId));
+      const recordIds = accepted.length > 0 || rejectedIds.length > 0;
+      if (fresh.length || recordIds) {
+        journal = mergeJournal(journal, events);
+        journal.wireIds = [...new Set([...(journal.wireIds || []), ...accepted.map(item => item.wireId)])];
+        journal.rejectedWireIds = [...new Set([...(journal.rejectedWireIds || []), ...rejectedIds])];
+        attempt?.mark('journal_merge','end',{fresh:fresh.length,journal_added:journal.events.length-before.size,journal_events:journal.events.length,pending:journal.pending.length},'ok');
+        attempt?.mark('journal_persist','begin');
+        await saveJournal(capability.boardId, journal);
+        attempt?.mark('journal_persist','end',{},'ok');
+      } else {
+        attempt?.mark('journal_merge','end',{fresh:0,journal_added:0,journal_events:journal.events.length,pending:journal.pending.length},'ok');
+        attempt?.mark('journal_persist','point',{},'skipped');
+      }
+      if (!fresh.length && options.materialize === 'if-changed') {
+        attempt?.mark('replay','point',{},'skipped');
+        return {
+          snapshot: null,
+          applyState: { ...EMPTY_ROAMING_APPLY_STATE, lastRelayPullAt: pulledAt },
+          received: events.length, applied: 0, relayCount: response.relayCount, changed: false,
+        };
+      }
+      attempt?.mark('replay','begin',{journal_events:journal.events.length});
+      const merged = projectJournal(journal);
+      attempt?.mark('replay','end',{applied:merged.applied,snapshot:Number(Boolean(merged.snapshot)),cards:merged.snapshot?.cards.length ?? 0,tombstones:Object.keys(merged.state.tombstones || {}).length},'ok');
       return {
-        snapshot: null,
-        applyState: { ...EMPTY_ROAMING_APPLY_STATE, lastRelayPullAt: pulledAt },
-        received: events.length, applied: 0, relayCount: response.relayCount, changed: false,
+        snapshot: merged.snapshot,
+        applyState: { ...merged.state, lastRelayPullAt: pulledAt },
+        received: events.length, applied: merged.applied, relayCount: response.relayCount,
+        changed: fresh.length > 0,
       };
-    }
-    const merged = projectJournal(journal);
-    return {
-      snapshot: merged.snapshot,
-      applyState: { ...merged.state, lastRelayPullAt: pulledAt },
-      received: events.length, applied: merged.applied, relayCount: response.relayCount,
-      changed: fresh.length > 0,
-    };
-  });
-  await savePullCursor(capability.boardId, pulledAt);
-  return result;
+    });
+    attempt?.mark('cursor_persist','begin');
+    await savePullCursor(capability.boardId, pulledAt);
+    attempt?.mark('cursor_persist','end',{cursor_after:pulledAt},'ok');
+    attempt?.mark('pull_result','point',{accepted:result.received,applied:result.applied,eose:result.relayCount,changed:Number(Boolean(result.changed)),snapshot:Number(Boolean(result.snapshot))},'ok');
+    return result;
+  } catch (error) {
+    failure = error;
+    throw error;
+  } finally {
+    if (!options.attempt) attempt?.finish(failure);
+  }
 }
 
 export { loadRoamingCapability };

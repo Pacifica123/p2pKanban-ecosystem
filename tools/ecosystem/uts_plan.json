@@ -391,6 +391,22 @@
           ]
         },
         {
+          "id": "v3-pull-trace",
+          "title": "C1: структурный pull trace и неизменность сценария (синтетическая проба)",
+          "level": "build",
+          "requires": [
+            "node"
+          ],
+          "needs": [
+            "deps"
+          ],
+          "timeout": 120,
+          "run": [
+            "node",
+            "scripts/v3-pull-trace-probe.cjs"
+          ]
+        },
+        {
           "id": "typecheck",
           "title": "TypeScript",
           "level": "build",

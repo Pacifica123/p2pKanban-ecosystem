@@ -1,0 +1,285 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:p2pkanban:mobile:pull-trace:1",
+  "title": "Mobile pull trace v1 (local diagnostics proposal)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "attempt_id",
+    "seq",
+    "elapsed_ms",
+    "phase",
+    "edge",
+    "trigger",
+    "mode",
+    "lifecycle",
+    "counts"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "attempt_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]{10}-[1-9][0-9]*$"
+    },
+    "parent_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]{10}-[1-9][0-9]*$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "elapsed_ms": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "phase": {
+      "enum": [
+        "attempt",
+        "capability",
+        "cache",
+        "journal_read",
+        "fetch",
+        "relay",
+        "verify",
+        "decode_authority",
+        "journal_wait",
+        "journal_merge",
+        "journal_persist",
+        "replay",
+        "cursor_persist",
+        "pull_result",
+        "local_wait",
+        "recover",
+        "snapshot_persist",
+        "state_enqueue",
+        "react_effect"
+      ]
+    },
+    "edge": {
+      "enum": [
+        "begin",
+        "end",
+        "point"
+      ]
+    },
+    "trigger": {
+      "enum": [
+        "open",
+        "interval",
+        "resume",
+        "manual",
+        "other",
+        "r0"
+      ]
+    },
+    "mode": {
+      "enum": [
+        "full",
+        "incremental",
+        "open"
+      ]
+    },
+    "lifecycle": {
+      "enum": [
+        "active",
+        "background",
+        "inactive",
+        "unknown"
+      ]
+    },
+    "build_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,40}$"
+    },
+    "outcome": {
+      "enum": [
+        "ok",
+        "error",
+        "canceled",
+        "skipped",
+        "eose",
+        "open_timeout",
+        "quiet_timeout",
+        "total_timeout",
+        "socket_error",
+        "closed",
+        "handler_error",
+        "partial",
+        "superseded"
+      ]
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cards": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "queue": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "known": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "relays": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "eose": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "partial": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "frames": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "matched": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "discarded": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "relay_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "opened": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "known_skipped": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "candidate_ids": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "verified": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "invalid_ids": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "decrypt_failed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "scope_failed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "authority_failed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "accepted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "fresh": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "journal_added": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "journal_events": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pending": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "applied": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "tombstones": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "changed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "snapshot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cursor_before": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cursor_after": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "since": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    }
+  }
+}

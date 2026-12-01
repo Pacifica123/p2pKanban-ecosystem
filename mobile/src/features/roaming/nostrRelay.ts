@@ -1,6 +1,7 @@
 import type { Event as NostrEvent, Filter } from 'nostr-tools';
 import { finalizeEvent, verifyEvent } from 'nostr-tools/pure';
 
+import type { PullTrace, PullOutcome } from '../../shared/debug/pullTrace';
 import { trace } from '../../shared/errorReport/journal';
 import { mapInSlices, throwIfCanceled } from '../../shared/lib/uiBudget';
 
@@ -19,12 +20,18 @@ export const RELAY_TOTAL_TIMEOUT_MS = 30_000;
 function withRelay<T>(
   url: string,
   run: (socket: WebSocket, finish: (value: T) => void, fail: (reason: unknown) => void) => void,
+  observe?: (outcome: PullOutcome, frames: number, opened: boolean) => void,
 ) {
   return new Promise<T>((resolve, reject) => {
     let settled = false;
     let opened = false;
     let frames = 0;
-    const socket = new WebSocket(url);
+    let socket: WebSocket;
+    try { socket = new WebSocket(url); } catch (error) {
+      observe?.('socket_error', 0, false);
+      reject(error);
+      return;
+    }
     const stop = () => {
       settled = true;
       clearTimeout(quiet);
@@ -34,27 +41,29 @@ function withRelay<T>(
     const finish = (value: T) => {
       if (settled) return;
       stop();
+      observe?.('eose', frames, opened);
       resolve(value);
     };
-    const fail = (reason: unknown) => {
+    const fail = (reason: unknown, outcome: PullOutcome = 'handler_error') => {
       if (settled) return;
       stop();
+      observe?.(outcome, frames, opened);
       reject(reason instanceof Error ? reason : new Error(`Релей ${url} недоступен.`));
     };
     // An unopened socket points at the network (blocked or filtered), an opened one at the relay.
     let quiet = setTimeout(() => fail(new Error(
-      `Релей ${url} не открыл соединение за ${RELAY_OPEN_TIMEOUT_MS / 1000} с: сеть не пускает к нему.`)), RELAY_OPEN_TIMEOUT_MS);
+      `Релей ${url} не открыл соединение за ${RELAY_OPEN_TIMEOUT_MS / 1000} с: сеть не пускает к нему.`), 'open_timeout'), RELAY_OPEN_TIMEOUT_MS);
     const total = setTimeout(() => fail(new Error(opened
       ? `Релей ${url} отвечал, но не закончил за ${RELAY_TOTAL_TIMEOUT_MS / 1000} с (сообщений: ${frames}).`
-      : `Релей ${url} не открыл соединение за ${RELAY_TOTAL_TIMEOUT_MS / 1000} с: сеть не пускает к нему.`)), RELAY_TOTAL_TIMEOUT_MS);
+      : `Релей ${url} не открыл соединение за ${RELAY_TOTAL_TIMEOUT_MS / 1000} с: сеть не пускает к нему.`), 'total_timeout'), RELAY_TOTAL_TIMEOUT_MS);
     const waitQuietly = () => {
       clearTimeout(quiet);
       quiet = setTimeout(() => fail(new Error(frames
         ? `Релей ${url} замолчал на ${RELAY_QUIET_TIMEOUT_MS / 1000} с, не закончив ответ (сообщений: ${frames}).`
-        : `Релей ${url} открыл соединение, но не ответил за ${RELAY_QUIET_TIMEOUT_MS / 1000} с.`)), RELAY_QUIET_TIMEOUT_MS);
+        : `Релей ${url} открыл соединение, но не ответил за ${RELAY_QUIET_TIMEOUT_MS / 1000} с.`), 'quiet_timeout'), RELAY_QUIET_TIMEOUT_MS);
     };
-    socket.onerror = () => fail(new Error(`Не удалось открыть ${url}.`));
-    socket.onclose = () => fail(new Error(`Релей ${url} закрыл соединение до ответа.`));
+    socket.onerror = () => fail(new Error(`Не удалось открыть ${url}.`), 'socket_error');
+    socket.onclose = () => fail(new Error(`Релей ${url} закрыл соединение до ответа.`), 'closed');
     socket.onopen = () => {
       if (settled) return;
       opened = true;
@@ -107,7 +116,9 @@ function matchesFilter(event: NostrEvent, filter: Filter) {
  * and in time slices: verifying inside onmessage blocked the UI thread for the
  * whole board history on every poll.
  */
-export async function fetchOne(url: string, filter: Filter) {
+export async function fetchOne(url: string, filter: Filter, attempt?: PullTrace, relayIndex = 0) {
+  let matched = 0;
+  attempt?.mark('relay','begin',{relay_index:relayIndex});
   return withRelay<NostrEvent[]>(url, (socket, finish, fail) => {
     const subscriptionId = `p2pk-${Math.random().toString(36).slice(2)}`;
     const events: NostrEvent[] = [];
@@ -116,7 +127,7 @@ export async function fetchOne(url: string, filter: Filter) {
         const frame = JSON.parse(String(message.data)) as unknown[];
         if (frame[0] === 'EVENT' && frame[1] === subscriptionId) {
           const event = frame[2] as NostrEvent;
-          if (matchesFilter(event, filter)) events.push(event);
+          if (matchesFilter(event, filter)) { events.push(event); matched += 1; }
         }
         if (frame[0] === 'EOSE' && frame[1] === subscriptionId) {
           socket.send(JSON.stringify(['CLOSE', subscriptionId]));
@@ -127,7 +138,7 @@ export async function fetchOne(url: string, filter: Filter) {
       }
     };
     socket.send(JSON.stringify(['REQ', subscriptionId, filter]));
-  });
+  }, attempt ? (outcome, frames, opened) => attempt.mark('relay','end', {relay_index:relayIndex, frames, matched, opened:Number(opened), discarded: outcome === 'eose' ? 0 : matched, partial:Number(outcome !== 'eose' && matched > 0)}, outcome) : undefined);
 }
 
 export interface RelayFetchOptions {
@@ -136,6 +147,7 @@ export interface RelayFetchOptions {
   /** Unix seconds; omitted for a full pull. */
   since?: number;
   signal?: AbortSignal | null;
+  attempt?: PullTrace;
 }
 
 /** Deduplicates across relays, skips known ids, verifies the rest without freezing the UI. */
@@ -143,6 +155,7 @@ async function verifyCollected(
   settled: PromiseSettledResult<NostrEvent[]>[],
   options: RelayFetchOptions,
 ) {
+  options.attempt?.mark('verify','begin');
   throwIfCanceled(options.signal);
   const candidates = new Map<string, NostrEvent[]>();
   let skipped = 0;
@@ -158,7 +171,9 @@ async function verifyCollected(
   // A forged copy under a real id must not hide the genuine copy from another relay.
   const verified = await mapInSlices([...candidates.values()],
     group => group.find(event => verifyEvent(event)) || null, { signal: options.signal });
-  return { events: verified.filter((event): event is NonNullable<typeof event> => Boolean(event)) as NostrEvent[], skipped };
+  const events = verified.filter((event): event is NonNullable<typeof event> => Boolean(event)) as NostrEvent[];
+  options.attempt?.mark('verify','end',{known_skipped:skipped,candidate_ids:candidates.size,verified:events.length,invalid_ids:candidates.size-events.length},'ok');
+  return { events, skipped };
 }
 
 export function createSignedNostrEvent(input: {
@@ -214,8 +229,10 @@ export async function fetchFromRelays(input: {
     '#d': [input.boardTag],
     ...(input.since ? { since: input.since } : {}),
   };
-  const settled = await Promise.allSettled(input.relays.map((relay) => fetchOne(relay, filter)));
+  input.attempt?.mark('fetch','begin',{relays:input.relays.length});
+  const settled = await Promise.allSettled(input.relays.map((relay, i) => fetchOne(relay, filter, input.attempt, i)));
   const relayCount = settled.filter(result => result.status === 'fulfilled').length;
+  input.attempt?.mark('fetch','end',{relays:input.relays.length,eose:relayCount,failed:input.relays.length-relayCount},relayCount === input.relays.length ? 'ok' : relayCount ? 'partial' : 'error');
   trace('relay', () => `чтение доски ${input.boardTag.slice(0, 8)}${input.since ? ` с ${new Date(input.since * 1000).toISOString()}` : ' целиком'}:`
     + ` ответили ${relayCount} из ${input.relays.length}`
     + settled.flatMap((result, index) => result.status === 'rejected'

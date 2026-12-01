@@ -1,0 +1,36 @@
+﻿CRUD,column_transition,entity_or_field,source_observer,evidence,route_acceptance,notes
+C,absent→ci,card.create,web1→web2,S: seed/insert only,OPEN,S = static source analysis
+C,absent→ci,card.create,web→mobile,S: seed/put,OPEN,S = static source analysis
+C,absent→ci,card.create,mobile→web,S: put,OPEN,S = static source analysis
+C,absent→ci,card.create,mobile1→mobile2,S: put,OPEN,S = static source analysis
+C,absent→ci,card.create,abl↔any,N/A: runtime sync not wired,N/A,S = static source analysis
+R,ci/absent (local),read,web1→web2,S: browser HTTP,OPEN,"R is local observation on destination, not a remote read event"
+R,ci/absent (local),read,web→mobile,S: cache,OPEN,"R is local observation on destination, not a remote read event"
+R,ci/absent (local),read,mobile→web,S: browser HTTP,OPEN,"R is local observation on destination, not a remote read event"
+R,ci/absent (local),read,mobile1→mobile2,S: cache,OPEN,"R is local observation on destination, not a remote read event"
+R,ci/absent (local),read,abl↔any,N/A: runtime sync not wired,N/A,"R is local observation on destination, not a remote read event"
+U,ci→ci,title/description/priority,web1→web2,S: snapshot gap,OPEN,S = static source analysis
+U,ci→ci,title/description/priority,web→mobile,A: narrow reducer PASS,OPEN,A refers to source-neutral isolated receiver only
+U,ci→ci,title/description/priority,mobile→web,S: snapshot gap,OPEN,S = static source analysis
+U,ci→ci,title/description/priority,mobile1→mobile2,A: narrow reducer PASS,OPEN,A refers to source-neutral isolated receiver only
+U,ci→ci,title/description/priority,abl↔any,N/A: runtime sync not wired,N/A,S = static source analysis
+U,ci→cj,columnId+position,web1→web2,S: delta; snapshot gap,OPEN,S = static source analysis
+U,ci→cj,columnId+position,web→mobile,A: delta PASS; baseline FAIL,OPEN,A refers to source-neutral isolated receiver only
+U,ci→cj,columnId+position,mobile→web,S: delta; snapshot gap,OPEN,S = static source analysis
+U,ci→cj,columnId+position,mobile1→mobile2,A: delta PASS; baseline FAIL,OPEN,A refers to source-neutral isolated receiver only
+U,ci→cj,columnId+position,abl↔any,N/A: runtime sync not wired,N/A,S = static source analysis
+U,ci→ci,rank,web1→web2,S: per-field,OPEN,S = static source analysis
+U,ci→ci,rank,web→mobile,S: per-field,OPEN,S = static source analysis
+U,ci→ci,rank,mobile→web,S: per-field,OPEN,S = static source analysis
+U,ci→ci,rank,mobile1→mobile2,S: per-field,OPEN,S = static source analysis
+U,ci→ci,rank,abl↔any,N/A: runtime sync not wired,N/A,S = static source analysis
+D,ci→absent,card.delete,web1→web2,S: direct; snapshot gap,OPEN,S = static source analysis
+D,ci→absent,card.delete,web→mobile,A: narrow tombstones PASS,OPEN,A refers to source-neutral isolated receiver only
+D,ci→absent,card.delete,mobile→web,S: direct; snapshot gap,OPEN,S = static source analysis
+D,ci→absent,card.delete,mobile1→mobile2,A: narrow tombstones PASS,OPEN,A refers to source-neutral isolated receiver only
+D,ci→absent,card.delete,abl↔any,N/A: runtime sync not wired,N/A,S = static source analysis
+C/R/U/D,parent card,checklist/item,web1→web2,S: partial lifecycle,OPEN,S = static source analysis
+C/R/U/D,parent card,checklist/item,web→mobile,A: known child PASS; unknown FAIL,OPEN,A refers to source-neutral isolated receiver only
+C/R/U/D,parent card,checklist/item,mobile→web,S: partial lifecycle,OPEN,S = static source analysis
+C/R/U/D,parent card,checklist/item,mobile1→mobile2,A: known child PASS; unknown FAIL,OPEN,A refers to source-neutral isolated receiver only
+C/R/U/D,parent card,checklist/item,abl↔any,N/A: runtime sync not wired,N/A,S = static source analysis
