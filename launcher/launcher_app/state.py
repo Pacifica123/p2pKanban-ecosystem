@@ -7,7 +7,7 @@ from pathlib import Path
 from . import apk, discovery, entry as entries, local, paths, probes, remote, runner as runs, source, management
 
 STATE_SCHEMA = "p2p-kanban-launcher-state/1"
-STAGE = "L-R4"
+STAGE = "L-R5"
 
 VERDICTS = {
     "current": "актуально",
@@ -263,7 +263,7 @@ def build_state(root: Path | None = None, global_state: remote.GlobalState | Non
         status_value = None
         if status_run is not None and fit["fit"] == "yes":
             if component["id"] in ("web", "abl"):
-                status_value = getattr(discovery, component["id"])(host_run)
+                status_value = (management.observe_web(host_run) if component["id"] == "web" else discovery.abl(host_run))
             elif entry_info["available"]:
                 status_value = runs.status(root, entry_info["entry"], given, status_run)
         if component['id'] in ('web', 'abl') and status_value is not None:

@@ -73,7 +73,7 @@ def collect(root: Path | None = None, fetch: remote.Fetch = remote.http_get, off
         if info["error"]:
             problems.append(info["error"])
         if fit["fit"] == "yes" and status_run is not None and (info["available"] or component["id"] in ("web", "abl")):
-            value = (getattr(discovery, component["id"])(host_run) if component["id"] in ("web", "abl") else
+            value = ((management.observe_web(host_run) if component["id"] == "web" else discovery.abl(host_run)) if component["id"] in ("web", "abl") else
                      runner.status(root, info["entry"], entries.clean_values(info["entry"], row["savedValues"]), status_run))
             if component['id'] in ('web', 'abl'):
                 info = management.select(root, component['dir'], value, host_run)

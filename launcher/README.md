@@ -262,3 +262,11 @@ ABL из pacman запускается и удаляется без исходн
 из checkout. `status --offline --json` и `doctor --offline --json` показывают маршрут,
 цель и причину блокировки. Старые launcher до 0.5.2 не поддерживают новый маршрут.
 Протокол и безопасная приёмка: [L-R](docs/L-R.md).
+
+## v3 / L-R5 (2026-12-01, launcher 0.5.3)
+
+Пять явных наблюдений на хосте: before → switched → rebooted → stopped → restarted.
+Исправлено определение штатной остановки web после Compose down (сохранённые тома,
+ready runtime и подтверждённый локальный Docker). Инструкция: [L-R5](docs/L-R5-acceptance.md).
+`python -B accept_lr.py --help` — наблюдатель; не удаляет копии, не перезагружает ОС,
+не останавливает и не запускает deployment. Не исполняется автоматически при devctl.

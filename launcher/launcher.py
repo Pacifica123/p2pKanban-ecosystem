@@ -166,7 +166,7 @@ def parse_sets(pairs: list[str], entry: dict) -> dict:
 def load_entry(component: str) -> tuple[Path | None, dict] | None:
     root = paths.ecosystem_root()
     from launcher_app import discovery, management
-    observed = getattr(discovery, component)() if component in ('web', 'abl') else None
+    observed = management.observe_web() if component == 'web' else discovery.abl() if component == 'abl' else None
     info = management.select(root, component, observed)
     if info.get('block') and not info['available']:
         print(info['block'], file=sys.stderr)

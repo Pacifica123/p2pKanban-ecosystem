@@ -118,7 +118,8 @@ def web(run: Run = capture) -> dict:
             return result("unknown", "Не удалось проверить сохранённые тома web", source)
         remaining = VOLUMES.intersection(out.splitlines())
         if remaining or ids:
-            return result("unknown", "Остались тома или служебные контейнеры web; требуется восстановление, не новая установка", source)
+            return result("unknown", "Остались тома или служебные контейнеры web; требуется восстановление, не новая установка", source,
+                          residualOnly=not ids and remaining == VOLUMES)
         return result("absent", "В активном Docker context нет bootstrap-контейнеров и ожидаемых томов", source,
                       localEngine=_local_engine(run))
     if set(containers) != SERVICES:

@@ -89,7 +89,7 @@ def guard_action(command: dict, dry_run: bool, host_run: discovery.Run = discove
     """Recheck before executing; never route commands using Docker-provided paths."""
     route = command.get('route', 'checkout')
     if command['component'] == 'web' and route == 'runtime':
-        observed = discovery.web(host_run)
+        observed = management.observe_web(host_run)
         target, block = management.runtime_check(observed, host_run)
         if block or target is None or str(target) != command['cwd']:
             return block or 'Runtime target изменился; обновите состояние.'
@@ -99,7 +99,7 @@ def guard_action(command: dict, dry_run: bool, host_run: discovery.Run = discove
             return 'Web deployment отсутствует.'
         return None
     if command['component'] == 'web' and command.get('route') == 'checkout':
-        observed = discovery.web(host_run)
+        observed = management.observe_web(host_run)
         target, block = management.runtime_check(observed, host_run)
         if target is not None or block:
             return block or 'Появился постоянный runtime; обновите состояние launcher.'
@@ -116,7 +116,7 @@ def guard_action(command: dict, dry_run: bool, host_run: discovery.Run = discove
     if dry_run or command["action"] in ("status", "doctor", "logs", "get"):
         return None
     if command["component"] == "web":
-        return discovery.web_action_block(discovery.web(host_run), Path(command["cwd"]).parent)
+        return discovery.web_action_block(management.observe_web(host_run), Path(command["cwd"]).parent)
     if command["component"] == "abl" and discovery.abl(host_run)["state"] == "unknown":
         return "Установка ABL не подтверждена: проверьте доступность базы pacman."
     return None

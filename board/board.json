@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 111,
-        "comments": 202,
+        "cards": 112,
+        "comments": 204,
         "checklists": 40,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-01T05:44:29Z",
+    "generatedAt": "2026-12-01T05:47:00Z",
     "selfHosted": true,
-    "boardRevision": 81,
-    "lastPatchId": "2026-12-01-launcher-l-r4-installed-management",
+    "boardRevision": 82,
+    "lastPatchId": "2026-12-01-launcher-l-r5-host-acceptance",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1227,6 +1227,16 @@
         "description": "Web L-R2 runtime: start/stop/update/rollback/diagnostics/reset независимо от checkout, повторная проверка marker/Docker/state. ABL pacman: launch/status/remove без исходников, update из checkout. CLI/Qt/doctor используют общий маршрут. A: 85 PASS, 1 Qt skip; B/D: проверить на Manjaro, не удалять рабочий deployment. L-R5 отдельно.",
         "priority": "high",
         "position": 48128,
+        "archivedAt": null
+      },
+      {
+        "id": "69fbce1c-38bf-517a-a3be-f9cda43df5d6",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R5: приёмка независимости установки от checkout",
+        "description": "Launcher 0.5.3: исправлен compose down → stopped → start при наличии подтверждённого runtime и обоих volumes. Наблюдатель before/switched/rebooted/stopped/restarted сверяет CLI/doctor/target, boot_id, Docker identity, PostgreSQL cluster и тестовую карточку, релиз и ABL package. A: 96 PASS, 1 Qt skip; B/D: живой Manjaro, две UTS-копии, reboot без ручного восстановления, stop/start, UI. Реальные update/rollback/reset/remove не входят. См. launcher/docs/L-R5-acceptance.md.",
+        "priority": "high",
+        "position": 49152,
         "archivedAt": null
       }
     ],
@@ -2508,6 +2518,14 @@
       },
       {
         "cardId": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "69fbce1c-38bf-517a-a3be-f9cda43df5d6",
+        "labelId": "01a15878-5ff4-745f-bf7f-c892478000fa"
+      },
+      {
+        "cardId": "69fbce1c-38bf-517a-a3be-f9cda43df5d6",
         "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
       }
     ],
@@ -5367,6 +5385,18 @@
         "cardId": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
         "body": "patch 2026-12-01-launcher-l-r4-installed-management: L-R4 — общий управляющий маршрут для CLI/Qt/doctor, подтверждённый runtime web и системный пакет ABL. A: 85 PASS, 1 Qt skip, реальный Python child fixture; B/D: живые Docker/pacman/Qt не проверены. L-R1–L-R3 приняты по условию, не как новый хостовый отчёт. См. launcher/docs/L-R.md.",
         "createdAt": "2026-12-01T05:44:29Z"
+      },
+      {
+        "id": "13825a94-ab4c-55e7-b168-edfd5806aa26",
+        "cardId": "69fbce1c-38bf-517a-a3be-f9cda43df5d6",
+        "body": "patch 2026-12-01-launcher-l-r5-host-acceptance: L-R5: модельный FAIL→PASS для compose down с сохранёнными volumes; 5-стадийный B-наблюдатель и D-протокол. A: 96 PASS, 1 Qt skip; B/D OPEN. Предшествующие этапы приняты по условию, не по хостовому отчёту.",
+        "createdAt": "2026-12-01T05:47:00Z"
+      },
+      {
+        "id": "d63b4eb3-0491-5c16-8ac0-c11d099a9eec",
+        "cardId": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
+        "body": "patch 2026-12-01-launcher-l-r5-host-acceptance: L-R5 обнаружил, что штатный stop вызывает compose down, а L-R4 блокировал повторный start. Исправление в 0.5.3; B/D всё ещё ждёт хоста.",
+        "createdAt": "2026-12-01T05:47:00Z"
       }
     ],
     "boardAppearanceSettings": [],

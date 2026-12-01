@@ -76,6 +76,48 @@ def runtime_check(observed: dict, run: discovery.Run = discovery.capture) -> tup
         return None, f'Web runtime не подтверждён: {exc}. Действия заблокированы; проверьте runtime-status.'
 
 
+def observe_web(run: discovery.Run = discovery.capture) -> dict:
+    """L-R5: compose down leaves volumes, not stopped containers. Only explicit
+    stopped runtime + exact local volume evidence can refine unknown to stopped."""
+    observed = discovery.web(run)
+    if not observed.get('residualOnly'):
+        return observed
+    try:
+        root = runtime_root()
+        saved = read_object(root / '.dev-bootstrap/container-stack.json')
+        port, bind, tag = saved.get('webPort'), saved.get('bindAddress', '127.0.0.1'), saved.get('imageTag')
+        if (saved.get('status') != 'stopped' or type(port) is not int or not 1 <= port <= 65535
+                or bind not in ('127.0.0.1', '0.0.0.0') or not isinstance(tag, str) or not tag):
+            return observed
+        if not discovery._local_engine(run):
+            return observed
+        candidate = {**observed, 'state': 'stopped', 'localEngine': True, 'imageTag': tag,
+                     'values': {'port': port, 'listen': 'lan' if bind == '0.0.0.0' else 'local'},
+                     'version': saved.get('appVersion'), 'detail': 'Runtime штатно остановлен; оба тома сохранены.'}
+        target, block = runtime_check(candidate, run)
+        if block or target != root:
+            return observed
+        names = sorted(discovery.VOLUMES)
+        fmt = ('{{json .Name}}\t{{json .Driver}}\t'
+               '{{json (index .Labels "com.docker.compose.project")}}\t'
+               '{{json (index .Labels "com.docker.compose.volume")}}')
+        code, out, _ = run(['docker', 'volume', 'inspect', '--format', fmt, *names], 15)
+        rows = [tuple(json.loads(x) for x in line.split('\t')) for line in out.splitlines()]
+        expected = {(n, 'local', discovery.PROJECT, n[len(discovery.PROJECT)+1:]) for n in names}
+        if code or len(rows) != len(expected) or set(rows) != expected:
+            return observed
+        raw = saved.get('activeSourceRoot')
+        source = (root / raw).resolve() if isinstance(raw, str) and raw else root
+        if (raw and (not isinstance(raw, str) or Path(raw).is_absolute()
+                     or (root / '.dev-bootstrap/releases').resolve() not in source.parents)):
+            return observed
+        if not (source / 'deploy/bootstrap/compose.yaml').is_file():
+            return observed
+        return candidate
+    except (OSError, ValueError, TypeError, KeyError):
+        return observed
+
+
 def bundled(component: str) -> dict:
     return entries.check(read_object(paths.LAUNCHER_DIR / 'assets' / f'{component}-entry.json'), component)
 
