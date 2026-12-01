@@ -42,12 +42,17 @@ Bootstrap сам:
 затем `python bootstrap.py adopt-running`; не перезапускайте узел ради переноса.
 [Процедура, приёмка и ограничения](docs/deployment/persistent-runtime-l-r2.md).
 
+**L-R3 (Linux/systemd):** однократно включить восстановление control plane через
+`python -B tools/control_autostart.py enable` (нужен ready runtime и linger).
+[Установка, проверка и отключение](docs/deployment/control-autostart-l-r3.md).
+
 ## Обычные команды
 
 | Действие | Команда |
 |---|---|
 | Запустить установленные images или выполнить первый запуск | `python bootstrap.py` |
 | Проверить постоянный runtime | `python bootstrap.py runtime-status` |
+| Проверить автозапуск control plane (Linux) | `python -B tools/control_autostart.py status --require-ready` |
 | Привязать работающий старый узел к runtime | `python bootstrap.py adopt-running` |
 | Обновить из `main` | плашка в web либо `python bootstrap.py update` |
 | Запустить UI-установщик без рестарта stack | `python bootstrap.py watch-updates` |
@@ -82,7 +87,7 @@ python bootstrap.py reset --yes
 Web на loopback сам проверяет новый коммит `main`, менявший `web/`, и показывает его сообщение;
 read-only проверка работает после перезапуска компьютера; после L-R2 devctl может будить
 установщик зарегистрированного runtime через `watch-updates`. Автовосстановление
-control plane без запуска bootstrap после перезагрузки — отдельный этап L-R3.
+control plane без запуска bootstrap после перезагрузки — L-R3, после явного enable.
 Принятое обновление собирает images отдельно, создаёт PostgreSQL backup, затем
 переключает backend/web за стабильным gateway на прежние volumes. CLI
 `python bootstrap.py update` остаётся равноправным аварийным путём.

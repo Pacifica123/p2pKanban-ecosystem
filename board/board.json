@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 109,
-        "comments": 200,
+        "cards": 110,
+        "comments": 201,
         "checklists": 40,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-01T05:07:00Z",
+    "generatedAt": "2026-12-01T05:29:22Z",
     "selfHosted": true,
-    "boardRevision": 79,
-    "lastPatchId": "2026-12-01-web-l-r2-persistent-runtime",
+    "boardRevision": 80,
+    "lastPatchId": "2026-12-01-web-l-r3-control-autostart",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1207,6 +1207,16 @@
         "description": "Runtime вне checkout/workspace/UTS; штатный здоровый legacy deployment переносит state, active source, историю и backup без изменения Docker containers/images/volumes. A: модельные отказы, pending/retry, копирование и делегирование. B/D: dry-run → adopt-running → runtime-status; сравнить container/image IDs, URL и прежние данные. L-R3 autostart, L-R4 launcher actions и L-R5 reboot/delete остаются открытыми.",
         "priority": "high",
         "position": 46080,
+        "archivedAt": null
+      },
+      {
+        "id": "7a262133-6efd-5b6c-bc05-e0f4133f2147",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R3: восстановление control plane после перезагрузки",
+        "description": "Linux/systemd user supervisor из постоянного runtime L-R2, явное enable + linger, восстановление loopback control plane при готовом штатном deployment без Docker-мутаций и зависимости от checkout. A: 21 изолированный тест (в том числе реальный loopback), полный web unittest, синтаксис unit. B/D: включить на Manjaro, проверить новый boot ID, прежние containers/images/volumes, active/enabled, health и прежнюю доску. L-R4/L-R5 отдельно.",
+        "priority": "high",
+        "position": 47104,
         "archivedAt": null
       }
     ],
@@ -2472,6 +2482,14 @@
       },
       {
         "cardId": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "7a262133-6efd-5b6c-bc05-e0f4133f2147",
+        "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      },
+      {
+        "cardId": "7a262133-6efd-5b6c-bc05-e0f4133f2147",
         "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
       }
     ],
@@ -5319,6 +5337,12 @@
         "cardId": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
         "body": "patch 2026-12-01-web-l-r2-persistent-runtime: L-R2 — независимый пользовательский runtime, перенос штатного здорового deployment без Docker-мутаций; сохранены active source, история и backup, новый control plane только после проверок. A: 93 Python-теста PASS, Compose CLI отсутствует; B/D: фактическая миграция и данные на Manjaro не подтверждены. L-R1 принят за базу по предположению владельца, не как новый хостовый отчёт. docs/deployment/persistent-runtime-l-r2.md.",
         "createdAt": "2026-12-01T05:07:00Z"
+      },
+      {
+        "id": "053b9aea-cd8c-5372-9693-5e8354d54c97",
+        "cardId": "7a262133-6efd-5b6c-bc05-e0f4133f2147",
+        "body": "patch 2026-12-01-web-l-r3-control-autostart: L-R3 — systemd user unit с явным enable/linger, проверкой Docker daemon/health, восстановлением только control plane. A: 114 Python-тестов PASS (21 L-R3), unit syntax PASS; B/D: реальный systemd/Docker/reboot не подтверждён. L-R1/L-R2 приняты за базу по предположению владельца, без новых хостовых доказательств. См. web/docs/deployment/control-autostart-l-r3.md.",
+        "createdAt": "2026-12-01T05:29:22Z"
       }
     ],
     "boardAppearanceSettings": [],

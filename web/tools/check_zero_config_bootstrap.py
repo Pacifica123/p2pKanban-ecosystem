@@ -53,6 +53,7 @@ def _check_python(env: dict[str, str]) -> None:
         "tools/check_production_images.py",
         "tools/container_bootstrap.py",
         "tools/persistent_runtime.py",
+        "tools/control_autostart.py",
         "tools/update_control_plane.py",
     ):
         path = ROOT / relative

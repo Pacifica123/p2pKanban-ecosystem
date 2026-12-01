@@ -36,6 +36,7 @@ TOOL_FILES = (
     "tools/container_bootstrap.py",
     "tools/resilient_bootstrap.py",
     "tools/persistent_runtime.py",
+    "tools/control_autostart.py",
     "tools/update_control_plane.py",
 )
 EXCLUDED_PARTS = {

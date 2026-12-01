@@ -108,6 +108,16 @@
           ]
         },
         {
+          "id": "test-control-autostart",
+          "title": "L-R3: supervisor control plane (модель и loopback)",
+          "level": "static",
+          "run": [
+            "{python}",
+            "-B",
+            "tools/test_control_autostart.py"
+          ]
+        },
+        {
           "id": "test-runtime-bundle",
           "title": "Офлайн-комплект стека",
           "level": "static",
@@ -304,6 +314,26 @@
           "probe": "web-node-build",
           "needs": [
             "node"
+          ]
+        },
+        {
+          "id": "control-autostart-ready",
+          "title": "L-R3: включённый systemd supervisor и готовый control plane",
+          "level": "host",
+          "gate": false,
+          "requires": [
+            "systemctl",
+            "loginctl",
+            "docker"
+          ],
+          "timeout": 180,
+          "note": "Опциональная read-only приёмка Manjaro после явного enable. Сама по себе не доказывает reboot.",
+          "run": [
+            "{python}",
+            "-B",
+            "tools/control_autostart.py",
+            "status",
+            "--require-ready"
           ]
         }
       ]

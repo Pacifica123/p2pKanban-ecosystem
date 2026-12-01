@@ -371,6 +371,10 @@ def populate_migration(b, checkout: Path, root: Path, stage: Path, identity: str
         if not (checkout / file).is_file():
             raise b.BootstrapError('L-R2 management source неполон.')
         shutil.copy2(checkout / file, stage / file)
+    # L-R3 is optional for existing L-R2 markers; carry the helper into new adoptions.
+    helper = Path("tools/control_autostart.py")
+    if (checkout / helper).is_file():
+        shutil.copy2(checkout / helper, stage / helper)
     b.write_state(stage, state)
     b.write_json_object(stage / MARKER, new_marker(b, root, identity, 'pending',
         legacyRoot=str(legacy), legacyStateSha256=state_digest(found['state']), containers=found['identity'],
