@@ -1,0 +1,22 @@
+{
+  "schema": "p2p-kanban-launcher-apk-feed/1",
+  "generatedAt": "2026-12-05T13:55:32Z",
+  "repository": "Pacifica123/p2pKanban-ecosystem",
+  "project": {
+    "owner": "pacifica123program",
+    "slug": "p2pkanban-mobile",
+    "projectId": "19e01039-73f2-4df3-ac5b-ebe8a587b807",
+    "profile": "preview"
+  },
+  "buildsPage": "https://expo.dev/accounts/pacifica123program/projects/p2pkanban-mobile/builds",
+  "mobileHead": {
+    "sha": "44219a3a81687d08eccc4e33c0ae660e6097a538",
+    "date": "2026-12-01T11:22:29+07:00",
+    "subject": "mobile: C1 pull trace, evidence and recovery release hold"
+  },
+  "latest": null,
+  "building": null,
+  "lastFailed": null,
+  "fresh": null,
+  "error": "нет токена Expo (секрет репозитория EXPO_TOKEN)"
+}
