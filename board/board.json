@@ -14,7 +14,7 @@
         "boards": 1,
         "columns": 8,
         "cards": 113,
-        "comments": 206,
+        "comments": 208,
         "checklists": 40,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-15T09:41:51Z",
+    "generatedAt": "2026-12-15T09:41:52Z",
     "selfHosted": true,
-    "boardRevision": 83,
-    "lastPatchId": "2026-12-15-web-v3-p2-event-integrity",
+    "boardRevision": 84,
+    "lastPatchId": "2026-12-15-mobile-p1-relay-progress",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1042,9 +1042,9 @@
       {
         "id": "b2f668cd-92ef-5fd0-b41b-b798aed8fbde",
         "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
-        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
         "title": "Фронт: скорость (код/сеть)",
-        "description": "Зачем: локализовать затраты до восстановления и на отзывчивость UI.\n\nГотово, когда: профиль по фазам, p50/p95 на одинаковых входах, парные замеры до/после; отдельно LAN/WAN, холодный/тёплый кеш, ABL release. Паузы Android 171/113/16 с исследовать независимо от reducer.",
+        "description": "Зачем: локализовать затраты до восстановления и на отзывчивость UI.\n\nГотово, когда: профиль по фазам, p50/p95 на одинаковых входах, парные замеры до/после; отдельно LAN/WAN, холодный/тёплый кеш, ABL release. Паузы Android 171/113/16 с исследовать независимо от reducer.\n\nP1-кандидат 15.12: transport pagination + durable scan hint + coalescing; автономные FAIL→PASS, тесты TypeScript/Jest/Android/relay требуются на хосте. Это не закрытие O1: Android p50/p95, CPU/native attribution и ABL остаются открыты.",
         "priority": "high",
         "position": 5120,
         "archivedAt": null
@@ -1054,7 +1054,7 @@
         "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
         "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
         "title": "Фронт: комплекс мер (дебаг, разработка, диагностика, актуализация)",
-        "description": "Зачем: устранить слепые зоны диагностики и ускорить цикл.\n\nГотово, когда: attempt_id, фазы и исходы связывают журнал, UTS, R0 и сборку; отдельно учитывать lifecycle/heartbeat, число полученных, проверенных и применённых событий. Повторить один сценарий по отчёту.",
+        "description": "Зачем: устранить слепые зоны диагностики и ускорить цикл.\n\nГотово, когда: attempt_id, фазы и исходы связывают журнал, UTS, R0 и сборку; отдельно учитывать lifecycle/heartbeat, число полученных, проверенных и применённых событий. Повторить один сценарий по отчёту.\n\nP1-кандидат 15.12: trace v2, lifecycle/coverage/admission/dependency; локальные проверки A. R0/UTS/Atlas native-интеграция и поле B/D остаются открыты.",
         "priority": "high",
         "position": 44032,
         "archivedAt": null
@@ -5423,6 +5423,18 @@
         "cardId": "ef3df82e-9f39-5b31-913f-aeca988e646c",
         "body": "patch 2026-12-15-web-v3-p2-event-integrity: P2 переносит независимые исправления в web; общий recovery остаётся открытым.\nКоординатор: Dot 7/7 PG/Rust и restart после исправления Nostr ID фикстуры. Дополнен guard чужой карточки в snapshot; его PG-регрессия и штатный Docker gate требуют запуска. C — остаточные дефекты, HOLD.",
         "createdAt": "2026-12-15T09:41:51Z"
+      },
+      {
+        "id": "49b24d0b-9dfc-55b5-932f-d210db30d10d",
+        "cardId": "b2f668cd-92ef-5fd0-b41b-b798aed8fbde",
+        "body": "patch 2026-12-15-mobile-p1-relay-progress: P1 candidate: 500 known → older event PASS; 3501 across restart PASS; same-timestamp overflow remains unproven; Android p50/p95 and native profiler pending B/D.\nКоординатор: 19 контролируемых сценариев, включая поддельный дубликат, Board после Activity и разные полномочия. Полный tsc/Jest и APK33/поле — OPEN. Покрытие не гарантировано; pending — исходящая очередь.",
+        "createdAt": "2026-12-15T09:41:52Z"
+      },
+      {
+        "id": "47f00884-bab4-5cca-a7d1-0834ee6c2674",
+        "cardId": "43b30228-2aa8-5b87-b83c-2e10b136825e",
+        "body": "patch 2026-12-15-mobile-p1-relay-progress: P1 trace v2 (foreground/background/unknown, coverage, admission, journal, replay, observed), partial/no-EOSE; automated synthetic checks PASS, physical APK33 B/D pending.\nКоординатор: 19 контролируемых сценариев, включая поддельный дубликат, Board после Activity и разные полномочия. Полный tsc/Jest и APK33/поле — OPEN. Покрытие не гарантировано; pending — исходящая очередь.",
+        "createdAt": "2026-12-15T09:41:52Z"
       }
     ],
     "boardAppearanceSettings": [],

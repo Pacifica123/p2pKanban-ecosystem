@@ -84,3 +84,24 @@ export async function loadPullCursor(boardId: string) {
 export async function savePullCursor(boardId: string, lastPullAt: number) {
   await AsyncStorage.setItem(cursorKey(boardId), JSON.stringify({lastPullAt}));
 }
+
+// Transport traversal hint, NOT a coverage cursor. A new scan always samples the
+// newest page; this hint lets a bounded deep scan resume after an app restart.
+function scanKey(boardId:string) { return sessionStorageKey(`roaming/scan-hint-v1/${boardId}`); }
+export async function loadScanHints(boardId:string,epoch:number):Promise<Record<string,number>> {
+  try {
+    const value = JSON.parse(await AsyncStorage.getItem(scanKey(boardId)) || 'null') as
+      {epoch?:number;positions?:Record<string,number>} | null;
+    if (value?.epoch !== epoch || !value.positions || typeof value.positions !== 'object') return {};
+    const positions:Record<string,number>={};
+    for (const [relay,until] of Object.entries(value.positions))
+      if (Number.isSafeInteger(until) && until >= 0) positions[relay]=until;
+    return positions;
+  } catch { return {}; }
+}
+export async function saveScanHints(boardId:string,epoch:number,
+  before:Readonly<Record<string,number>>,after:Readonly<Record<string,number>>) {
+  if (JSON.stringify(before) === JSON.stringify(after)) return false;
+  await AsyncStorage.setItem(scanKey(boardId),JSON.stringify({epoch,positions:after}));
+  return true;
+}

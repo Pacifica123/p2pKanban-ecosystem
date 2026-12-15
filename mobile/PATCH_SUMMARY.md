@@ -1,9 +1,7 @@
-# Read shared activity without HTTP and merge recovery checklist snapshots
+# P1 — delivery/progress/observability candidate (2026-12-15)
 
-Base: supplied snapshot `26b5007`.
+Mobile 2.1.1 / APK 33. Base d06502a/r82. Board r84 in integrated batch; final r85. 19 controlled transport/journal/trace cases PASS; TypeScript syntax and Gradle version contract PASS, original baseline FAIL for repeating 500, incomplete response, stale persisted cursor. Full TypeScript/Jest, device and WAN acceptance are not claimed. No reducer/authority/protocol changes.
 
-Activity reads the shared authenticated relay history from all authorized writers and caches it durably instead of requiring HTTP after enrollment. Android mutations carry canonical activity metadata (id, timestamp, actor, action, entity and field mask); retries/snapshots do not create actions. Offline/relay failure retains common cached history with an explicit stale indicator. History-first journal initialization permits later cached board seeding.
+Read `docs/architecture/p1-relay-delivery-progress.md` and `docs/architecture/pull-trace-v2.md`. Devctl patch P1.zip includes code, tests, board, vendor and checks; APK is built only via expo.dev web EAS preview after patch acceptance. Previous mobile PATCH_SUMMARY details were historical, not validation of P1.
 
-Existing cached boards now consume checklist recovery snapshots, filling missing entities and applying original scalar field versions and lifecycle tombstones. Stale snapshots do not override newer checklist marks. Includes peer-history/offline/error and cached-snapshot/empty-journal regressions. Typecheck, 89 Jest tests and Android export pass. Real APK/phone/network acceptance remains required.
-
-Apply matching web patch to all nodes first, then build/install this Android source over the current app. Do not clear application data or re-pair. Historical records never retained anywhere cannot be fabricated. Common history of comments/labels is not replication of their content. Reachable-node RPC/Iroh is documented as the next patch, not claimed here.
+Coordinator: preserve distinct wire variants before signature verification; capability-scoped singleflight, full Board projection after Activity, pending is outbox not dependency wait, cleanup trace listener on cancellation. Full npm gates required.

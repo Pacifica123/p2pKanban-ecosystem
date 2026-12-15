@@ -41,7 +41,9 @@ test('history already in the journal is not verified again on every poll', async
   expect(result.events.map(item => item.id)).toEqual([fresh.id]);
   expect(result.skipped).toBe(40);
   // One check per distinct new event, not one per relay copy.
-  expect(mockVerify).toHaveBeenCalledTimes(1);
+  // One signature for the boundary of each relay page, plus the distinct
+  // new event. Oldest timestamps can otherwise be forged to hide older work.
+  expect(mockVerify).toHaveBeenCalledTimes(3);
 });
 
 test('a forged copy under a real id does not hide the genuine copy from another relay', async () => {
@@ -51,6 +53,14 @@ test('a forged copy under a real id does not hide the genuine copy from another 
   const result = await fetchFromRelays({relays:['r1','r2'],kind:1979,boardTag:'board'});
   expect(result.events).toHaveLength(1);
   expect(result.events[0]!.content).toBe('c1');
+});
+
+test('same relay cannot hide genuine event with forged timestamp and copied sig/content', async () => {
+  const genuine = event(2);
+  const forged = {...genuine, created_at: genuine.created_at + 1};
+  served = {r1: [forged, genuine]};
+  const result = await fetchFromRelays({relays:['r1'],kind:1979,boardTag:'board'});
+  expect(result.events).toEqual([genuine]);
 });
 
 test('incremental pull asks relays only for events after the cursor', async () => {

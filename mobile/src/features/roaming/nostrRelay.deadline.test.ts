@@ -1,6 +1,7 @@
 // Relay deadlines in mobile data (2026-10-22, er-01235c9feb389f7a): opening the
 // socket, silence between frames and the whole exchange are separate budgets.
 import {finalizeEvent} from 'nostr-tools/pure';
+import {PullTrace} from '../../shared/debug/pullTrace';
 import {
   fetchFromRelays,
   RELAY_OPEN_TIMEOUT_MS,
@@ -17,9 +18,10 @@ class FakeSocket {
   onerror?: () => void;
   onclose?: () => void;
   sent: any[][] = [];
+  closed = false;
   constructor(public url: string) { sockets.push(this); }
   send(raw: string) { this.sent.push(JSON.parse(raw)); }
-  close() { this.onclose?.(); }
+  close() { this.closed = true; this.onclose?.(); }
   receive(frame: any[]) { this.onmessage?.({data: JSON.stringify(frame)}); }
   get subscription() { return this.sent.find(frame => frame[0] === 'REQ')?.[1]; }
 }
@@ -29,7 +31,12 @@ beforeEach(() => {
   globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
 });
 afterEach(() => jest.useRealTimers());
-const read = () => fetchFromRelays({relays: ['wss://slow'], kind: 1979, boardTag: 'board'});
+const read = (attempt?: PullTrace) => fetchFromRelays({relays: ['wss://slow'], kind: 1979, boardTag: 'board', attempt});
+const traceTimeouts = () => {
+  const attempt = new PullTrace('manual', 'full');
+  const mark = jest.spyOn(attempt, 'mark').mockImplementation(() => {});
+  return {attempt, mark};
+};
 
 test('a slow handshake does not eat the time for the answer', async () => {
   const result = read();
@@ -53,25 +60,50 @@ test('a relay that keeps streaming a long history is not silent', async () => {
   expect(events).toHaveLength(4);
 });
 
-test('silence after the socket opened still fails after the quiet budget', async () => {
-  const result = read();
+test('silence after the socket opened fails at the quiet budget and reports its cause', async () => {
+  const {attempt, mark} = traceTimeouts();
+  const result = read(attempt);
   sockets[0]!.onopen?.();
-  jest.advanceTimersByTime(RELAY_QUIET_TIMEOUT_MS);
-  await expect(result).rejects.toThrow('открыл соединение, но не ответил за 8 с');
+  jest.advanceTimersByTime(RELAY_QUIET_TIMEOUT_MS - 1);
+  expect(sockets[0]!.closed).toBe(false);
+  jest.advanceTimersByTime(1);
+  await expect(result).rejects.toThrow('ни один relay не предоставил пригодный ответ');
+  expect(sockets[0]!.closed).toBe(true);
+  expect(mark).toHaveBeenCalledWith('relay', 'end', expect.objectContaining({opened: 1, frames: 0}), 'quiet_timeout');
+  attempt.finish();
 });
 
-test('a socket that never opens is reported as the network', async () => {
-  const result = read();
-  jest.advanceTimersByTime(RELAY_OPEN_TIMEOUT_MS);
-  await expect(result).rejects.toThrow('не открыл соединение за 10 с');
+test('a socket that never opens fails at the opening budget and reports its cause', async () => {
+  const {attempt, mark} = traceTimeouts();
+  const result = read(attempt);
+  jest.advanceTimersByTime(RELAY_OPEN_TIMEOUT_MS - 1);
+  expect(sockets[0]!.closed).toBe(false);
+  jest.advanceTimersByTime(1);
+  await expect(result).rejects.toThrow('ни один relay не предоставил пригодный ответ');
+  expect(sockets[0]!.closed).toBe(true);
+  expect(mark).toHaveBeenCalledWith('relay', 'end', expect.objectContaining({opened: 0, frames: 0}), 'open_timeout');
+  attempt.finish();
 });
 
-test('the whole exchange has a ceiling even while frames keep coming', async () => {
-  const result = read();
-  sockets[0]!.onopen?.();
-  for (let n = 1; n * 5_000 < RELAY_TOTAL_TIMEOUT_MS + 5_000; n += 1) {
+test('the total budget closes a streaming board read and returns verified partial data, not coverage', async () => {
+  const {attempt, mark} = traceTimeouts();
+  const result = read(attempt);
+  const socket = sockets[0]!;
+  socket.onopen?.();
+  const admitted: string[] = [];
+  for (let n = 1; n * 5_000 < RELAY_TOTAL_TIMEOUT_MS; n += 1) {
     jest.advanceTimersByTime(5_000);
-    sockets[0]!.receive(['EVENT', sockets[0]!.subscription, event(n)]);
+    const signed = event(n);
+    admitted.push(signed.id);
+    socket.receive(['EVENT', socket.subscription, signed]);
   }
-  await expect(result).rejects.toThrow('не закончил за 30 с');
+  jest.advanceTimersByTime(RELAY_TOTAL_TIMEOUT_MS - admitted.length * 5_000 - 1);
+  expect(socket.closed).toBe(false);
+  jest.advanceTimersByTime(1);
+  expect(socket.closed).toBe(true);
+  const partial = await result;
+  expect(partial.events.map(item => item.id)).toEqual(admitted);
+  expect(partial).toMatchObject({relayCount: 0, partialCount: 1, coverage: 'unproven'});
+  expect(mark).toHaveBeenCalledWith('relay', 'end', expect.objectContaining({opened: 1, frames: admitted.length, partial: 1}), 'total_timeout');
+  attempt.finish();
 });

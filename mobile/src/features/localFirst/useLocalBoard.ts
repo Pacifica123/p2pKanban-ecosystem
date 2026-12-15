@@ -7,7 +7,7 @@ import { useNetwork } from '../../app/NetworkProvider';
 import { ApiError, isNetworkError } from '../../shared/api/client';
 import { startPullTrace, type PullTrace, type PullTrigger } from '../../shared/debug/pullTrace';
 import { logLine, trace } from '../../shared/errorReport/journal';
-import { isSyncCanceled, throwIfCanceled, yieldToUi } from '../../shared/lib/uiBudget';
+import { SyncCanceledError, isSyncCanceled, throwIfCanceled, yieldToUi } from '../../shared/lib/uiBudget';
 import {
   applyLocalCardVisibility,
   hideCardOnThisDevice,
@@ -256,6 +256,7 @@ export function useLocalBoard(
   const roamingCapabilityRef = useRef<RoamingCapability | null>(null);
   const flushLock = useRef(false);
   const refreshLock = useRef(false);
+  const deferredFullRef = useRef<{trigger:PullTrigger; waiters:Array<() => void>} | null>(null);
   const nodeUnavailableUntilRef = useRef(0);
   const lastFullPullRef = useRef(0);
   const failuresRef = useRef(0);
@@ -293,6 +294,7 @@ export function useLocalBoard(
     if (pending && pending.snapshot === snapshot) {
       renderTraceRef.current = null;
       pending.attempt.mark('react_effect','point',{snapshot:Number(Boolean(snapshot)),cards:snapshot?.cards.length ?? 0},'ok');
+      pending.attempt.mark('observed','point',{snapshot:Number(Boolean(snapshot))},'ok');
     }
   });
 
@@ -311,7 +313,15 @@ export function useLocalBoard(
   }, [boardId]);
 
   const refresh = useCallback(async (request: { full?: boolean; trigger?: PullTrigger } = {}) => {
-    if (!isOnlineRef.current || refreshLock.current) return;
+    if (!isOnlineRef.current) return;
+    if (refreshLock.current) {
+      if (!request.full) return;
+      return new Promise<void>(resolve => {
+        if (!deferredFullRef.current) deferredFullRef.current = {trigger:request.trigger ?? 'manual',waiters:[]};
+        if (request.trigger === 'manual') deferredFullRef.current.trigger = 'manual';
+        deferredFullRef.current.waiters.push(resolve);
+      });
+    }
     const signal = lifecycleRef.current.signal;
     refreshLock.current = true;
     setRefreshing(true);
@@ -327,17 +337,26 @@ export function useLocalBoard(
           : 'incremental' as const;
         attempt = startPullTrace(request.trigger ?? 'other', mode, openTraceRef.current);
         const relay = await pullRoamingBoard(installed, snapshotRef.current, {
-          signal, mode, materialize: 'if-changed', attempt,
+          signal, mode, materialize: mode === 'full' ? 'always' : 'if-changed', attempt,
         });
         if (mode === 'full') lastFullPullRef.current = Date.now();
         trace('board', () => `доска ${boardId.slice(0, 8)}: relay ${mode === 'full' ? 'полностью' : 'с последнего раза'}`
           + ` — ответили ${relay.relayCount} из ${installed.relays.length}, событий ${relay.received}, новых ${relay.changed ? 'есть' : 'нет'}`);
         throwIfCanceled(signal);
-        if (relay.changed) {
+        // Activity may already have persisted the events. A full Board pull
+        // reconciles from the journal even when no new wire event arrived.
+        if (relay.changed || mode === 'full') {
           attempt?.mark('local_wait','begin');
           await runSerialized(async () => {
             attempt?.mark('local_wait','end',{},'ok');
             throwIfCanceled(signal);
+            const queue = await loadOperationQueue();
+            // Do not overwrite legacy optimistic edits absent from the roaming
+            // journal just to reconcile an unchanged full pull.
+            if (!relay.changed && queue.some(op => op.boardId === boardId && !canPublishThroughRoaming(op))) {
+              attempt?.mark('recover','point',{},'skipped');
+              return;
+            }
             attempt?.mark('recover','begin');
             const recovered = await recoverLocalReplica(installed, snapshotRef.current);
             attempt?.mark('recover','end',{snapshot:Number(Boolean(recovered)),cards:recovered?.cards.length ?? 0},'ok');
@@ -345,7 +364,6 @@ export function useLocalBoard(
             setLocallyHidden(hidden);
             if (recovered) {
               const visible = applyLocalCardVisibility(recovered, hidden);
-              const queue = await loadOperationQueue();
               attempt?.mark('snapshot_persist','begin',{cards:visible.cards.length});
               await persistBoardAndQueue(visible, queue);
               attempt?.mark('snapshot_persist','end',{},'ok');
@@ -353,7 +371,7 @@ export function useLocalBoard(
             }
           });
         }
-        if (!relay.changed) attempt?.mark('recover','point',{},'skipped');
+        if (!relay.changed && mode !== 'full') attempt?.mark('recover','point',{},'skipped');
         setSyncMode('roaming'); setRelayCount(relay.relayCount);
         return;
       }
@@ -417,6 +435,12 @@ export function useLocalBoard(
       refreshLock.current = false;
       setRefreshing(false);
       noteResult(failure);
+      const deferred = deferredFullRef.current;
+      deferredFullRef.current = null;
+      if (deferred) {
+        if (signal.aborted) deferred.waiters.forEach(resolve => resolve());
+        else void refresh({full:true,trigger:deferred.trigger}).finally(() => deferred.waiters.forEach(resolve => resolve()));
+      }
     }
   }, [applyState, boardId, noteResult, runSerialized, workspaceId]);
 
@@ -689,7 +713,7 @@ export function useLocalBoard(
       setLastError(message(error));
       setHydrated(true);
     }).finally(() => {
-      if (lifecycle.signal.aborted) opening?.mark('attempt','end',{},'canceled');
+      if (lifecycle.signal.aborted) opening?.finish(new SyncCanceledError());
       else opening?.finish(openFailure);
     });
     return () => {

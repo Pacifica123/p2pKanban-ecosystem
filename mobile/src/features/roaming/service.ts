@@ -18,15 +18,16 @@ import {
   openRoamingEvent,
   sealRoamingEvent,
 } from './codec';
-import { mapInSlices, throwIfCanceled } from '../../shared/lib/uiBudget';
+import { mapInSlices, throwIfCanceled, isSyncCanceled } from '../../shared/lib/uiBudget';
+import { sessionStorageKey } from '../../shared/storage/storage';
 import {
   knownWireIds,
   loadJournal,
-  loadPullCursor,
+  loadScanHints,
   mergeJournal,
   projectJournal,
   saveJournal,
-  savePullCursor,
+  saveScanHints,
   serializeReplica,
 } from './journal';
 import { EMPTY_ROAMING_APPLY_STATE } from './merge';
@@ -395,8 +396,8 @@ export const INCREMENTAL_PULL_OVERLAP_SECONDS = 60 * 60;
 export interface PullOptions {
   signal?: AbortSignal | null;
   /**
-   * full: every event of the board tag (late-published offline work included).
-   * incremental: only events signed after the last pull, minus the overlap.
+   * full: bounded historical scan; coverage is not guaranteed.
+   * incremental: check only newest relay page (no since cursor); periodic full scans history.
    */
   mode?: 'full' | 'incremental';
   /** if-changed: skip journal replay and the snapshot when nothing new arrived. */
@@ -405,7 +406,7 @@ export interface PullOptions {
   trigger?: PullTrigger;
 }
 
-export async function pullRoamingBoard(
+async function pullRoamingBoardInternal(
   capability: RoamingCapability,
   currentSnapshot: LocalBoardSnapshot | null,
   options: PullOptions = {},
@@ -418,16 +419,21 @@ export async function pullRoamingBoard(
     attempt?.mark('capability','end',{epoch:capability.capabilityEpoch},'ok');
     const { signal } = options;
     attempt?.mark('journal_read','begin',{epoch:capability.capabilityEpoch});
-    const knownIds = await serializeReplica(async () => knownWireIds(await loadJournal(capability, currentSnapshot)));
-    const lastPullAt = options.mode === 'incremental' ? await loadPullCursor(capability.boardId) : 0;
+    const {knownIds,scanHints} = await serializeReplica(async () => ({
+      knownIds:knownWireIds(await loadJournal(capability,currentSnapshot)),
+      scanHints:await loadScanHints(capability.boardId,capability.capabilityEpoch),
+    }));
+    // No NIP-01 EOSE/limit response proves coverage. Legacy cursor records are
+    // deliberately not used to exclude old (possibly late-published) events.
     const pulledAt = Math.floor(Date.now() / 1000);
-    attempt?.mark('journal_read','end',{known:knownIds.size,cursor_before:lastPullAt,since:lastPullAt ? Math.max(0,lastPullAt-INCREMENTAL_PULL_OVERLAP_SECONDS) : 0},'ok');
+    attempt?.mark('journal_read','end',{known:knownIds.size,since:0,coverage_unproven:1},'ok');
     const response = await fetchFromRelays({
       relays: capability.relays,
       kind: capability.eventKind,
       boardTag: capability.boardTag,
-      knownIds,
-      since: lastPullAt ? Math.max(0, lastPullAt - INCREMENTAL_PULL_OVERLAP_SECONDS) : undefined,
+      knownIds, scanHints, depth: options.mode === 'incremental' ? 'head' : 'deep',
+      // Never use an unproven temporal cursor: incremental samples the head only.
+      since: undefined,
       signal, attempt,
     });
     attempt?.mark('decode_authority','begin',{verified:response.events.length});
@@ -463,6 +469,7 @@ export async function pullRoamingBoard(
     }, { signal });
     const accepted = decoded.filter((item): item is {event: RoamingBoardEvent; wireId: string} => Boolean(item));
     const events = accepted.map(item => item.event);
+    attempt?.mark('admission','point',{accepted:accepted.length},'ok');
     attempt?.mark('decode_authority','end',{verified:response.events.length,decrypt_failed:decryptFailed,scope_failed:scopeFailed,
       authority_failed:response.events.length-decryptFailed-scopeFailed-accepted.length,accepted:accepted.length},'ok');
     throwIfCanceled(signal);
@@ -486,7 +493,11 @@ export async function pullRoamingBoard(
         attempt?.mark('journal_merge','end',{fresh:0,journal_added:0,journal_events:journal.events.length,pending:journal.pending.length},'ok');
         attempt?.mark('journal_persist','point',{},'skipped');
       }
+      attempt?.mark('scan_hint_persist','begin');
+      const hintChanged = await saveScanHints(capability.boardId,capability.capabilityEpoch,scanHints,response.scanHints ?? scanHints);
+      attempt?.mark('scan_hint_persist','end',{changed:Number(hintChanged)},'ok');
       if (!fresh.length && options.materialize === 'if-changed') {
+        attempt?.mark('dependency','point',{unchanged:1},'skipped');
         attempt?.mark('replay','point',{},'skipped');
         return {
           snapshot: null,
@@ -497,6 +508,8 @@ export async function pullRoamingBoard(
       attempt?.mark('replay','begin',{journal_events:journal.events.length});
       const merged = projectJournal(journal);
       attempt?.mark('replay','end',{applied:merged.applied,snapshot:Number(Boolean(merged.snapshot)),cards:merged.snapshot?.cards.length ?? 0,tombstones:Object.keys(merged.state.tombstones || {}).length},'ok');
+      // pending is the outgoing queue, not unresolved incoming dependencies.
+      attempt?.mark('dependency','point',{},'skipped');
       return {
         snapshot: merged.snapshot,
         applyState: { ...merged.state, lastRelayPullAt: pulledAt },
@@ -504,10 +517,8 @@ export async function pullRoamingBoard(
         changed: fresh.length > 0,
       };
     });
-    attempt?.mark('cursor_persist','begin');
-    await savePullCursor(capability.boardId, pulledAt);
-    attempt?.mark('cursor_persist','end',{cursor_after:pulledAt},'ok');
-    attempt?.mark('pull_result','point',{accepted:result.received,applied:result.applied,eose:result.relayCount,changed:Number(Boolean(result.changed)),snapshot:Number(Boolean(result.snapshot))},'ok');
+    attempt?.mark('cursor_persist','point',{coverage_unproven:1},'skipped');
+    attempt?.mark('pull_result','point',{accepted:result.received,applied:result.applied,eose:result.relayCount,changed:Number(Boolean(result.changed)),snapshot:Number(Boolean(result.snapshot)),pages:response.pages ?? 1,partial:response.partialCount ?? 0,coverage_unproven:1},'partial');
     return result;
   } catch (error) {
     failure = error;
@@ -518,3 +529,51 @@ export async function pullRoamingBoard(
 }
 
 export { loadRoamingCapability };
+
+/** Board and Activity share delivery on the same board/epoch. A full pull never
+ * joins a weaker incremental flight; it is queued after that flight instead.
+ * A joined caller reprojects its own seed when it requires a materialized value.
+ */
+const boardPulls = new Map<string,{mode:'full'|'incremental';promise:Promise<RoamingPullResult>}>();
+export async function pullRoamingBoard(capability:RoamingCapability,
+  currentSnapshot:LocalBoardSnapshot|null, options:PullOptions = {}):Promise<RoamingPullResult> {
+  // Coalesce only identical capability/authority contexts. The key stays in
+  // process memory and must never be logged (capability contains boardKey).
+  const key = JSON.stringify([sessionStorageKey('roaming/pull'), capability]);
+  const mode = options.mode ?? 'full';
+  const running = boardPulls.get(key);
+  if (running) {
+    if (mode === 'full' && running.mode !== 'full') {
+      // Promotion: a weak in-flight request may not satisfy a manual/full one.
+      try { await running.promise; } catch { /* the stronger retry is still needed */ }
+      throwIfCanceled(options.signal);
+      return pullRoamingBoard(capability,currentSnapshot,options);
+    }
+    const attempt = options.attempt || startPullTrace(options.trigger ?? 'other',mode);
+    attempt?.mark('coalesce','point',{coalesced:1},'ok');
+    let joinedFailure:unknown = null;
+    try {
+      throwIfCanceled(options.signal);
+      validateCapability(capability);
+      let result:RoamingPullResult;
+      try { result = await running.promise; }
+      catch (error) {
+        throwIfCanceled(options.signal);
+        // A canceled leader must not cancel an independent Activity/Board consumer.
+        if (isSyncCanceled(error))
+          return await pullRoamingBoard(capability,currentSnapshot,options);
+        throw error;
+      }
+      throwIfCanceled(options.signal);
+      if (options.materialize === 'if-changed' && !result.changed) return {...result,snapshot:null};
+      const merged = await serializeReplica(async () => projectJournal(await loadJournal(capability,currentSnapshot)));
+      return {...result,snapshot:merged.snapshot,applyState:{...merged.state,lastRelayPullAt:result.applyState.lastRelayPullAt},applied:merged.applied};
+    } catch (error) {joinedFailure=error;throw error;}
+    finally { if (!options.attempt) attempt?.finish(joinedFailure); }
+  }
+  const promise = pullRoamingBoardInternal(capability,currentSnapshot,options);
+  boardPulls.set(key,{mode,promise});
+  void promise.then(() => { if (boardPulls.get(key)?.promise === promise) boardPulls.delete(key); },
+    () => { if (boardPulls.get(key)?.promise === promise) boardPulls.delete(key); });
+  return promise;
+}

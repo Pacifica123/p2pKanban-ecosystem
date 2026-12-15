@@ -3,7 +3,7 @@ import { finalizeEvent, verifyEvent } from 'nostr-tools/pure';
 
 import type { PullTrace, PullOutcome } from '../../shared/debug/pullTrace';
 import { trace } from '../../shared/errorReport/journal';
-import { mapInSlices, throwIfCanceled } from '../../shared/lib/uiBudget';
+import { mapInSlices, throwIfCanceled, yieldToUi, UI_SLICE_MS } from '../../shared/lib/uiBudget';
 
 /**
  * Three deadlines instead of one 8 s budget (2026-10-22, er-01235c9feb389f7a):
@@ -116,29 +116,139 @@ function matchesFilter(event: NostrEvent, filter: Filter) {
  * and in time slices: verifying inside onmessage blocked the UI thread for the
  * whole board history on every poll.
  */
-export async function fetchOne(url: string, filter: Filter, attempt?: PullTrace, relayIndex = 0) {
+/** Capture already received frames on timeout; EOSE is a query terminator, not an admission rule. */
+async function fetchPage(url: string, filter: Filter, attempt?: PullTrace, relayIndex = 0,
+  acceptPartial = false): Promise<{events: NostrEvent[]; eose: boolean}> {
   let matched = 0;
+  let finishOutcome: PullOutcome | undefined;
+  const events: NostrEvent[] = [];
   attempt?.mark('relay','begin',{relay_index:relayIndex});
-  return withRelay<NostrEvent[]>(url, (socket, finish, fail) => {
-    const subscriptionId = `p2pk-${Math.random().toString(36).slice(2)}`;
-    const events: NostrEvent[] = [];
-    socket.onmessage = (message) => {
-      try {
-        const frame = JSON.parse(String(message.data)) as unknown[];
-        if (frame[0] === 'EVENT' && frame[1] === subscriptionId) {
-          const event = frame[2] as NostrEvent;
-          if (matchesFilter(event, filter)) { events.push(event); matched += 1; }
-        }
-        if (frame[0] === 'EOSE' && frame[1] === subscriptionId) {
-          socket.send(JSON.stringify(['CLOSE', subscriptionId]));
-          finish(events);
-        }
-      } catch (error) {
-        fail(error);
-      }
-    };
-    socket.send(JSON.stringify(['REQ', subscriptionId, filter]));
-  }, attempt ? (outcome, frames, opened) => attempt.mark('relay','end', {relay_index:relayIndex, frames, matched, opened:Number(opened), discarded: outcome === 'eose' ? 0 : matched, partial:Number(outcome !== 'eose' && matched > 0)}, outcome) : undefined);
+  try {
+    await withRelay<void>(url, (socket, finish, fail) => {
+      const subscriptionId = `p2pk-${Math.random().toString(36).slice(2)}`;
+      socket.onmessage = (message) => {
+        try {
+          const frame = JSON.parse(String(message.data)) as unknown[];
+          if (frame[0] === 'EVENT' && frame[1] === subscriptionId) {
+            const event = frame[2] as NostrEvent;
+            if (matchesFilter(event, filter)) { events.push(event); matched += 1; }
+          }
+          if (frame[0] === 'EOSE' && frame[1] === subscriptionId) {
+            socket.send(JSON.stringify(['CLOSE', subscriptionId]));
+            finish();
+          }
+        } catch (error) { fail(error); }
+      };
+      socket.send(JSON.stringify(['REQ', subscriptionId, filter]));
+    }, (outcome, frames, opened) => {
+      finishOutcome = outcome;
+      const usable = acceptPartial && ['quiet_timeout','total_timeout','closed','socket_error'].includes(outcome);
+      attempt?.mark('relay','end', {
+        relay_index:relayIndex, frames, matched, opened:Number(opened),
+        discarded: usable || outcome === 'eose' ? 0 : matched,
+        partial:Number(outcome !== 'eose' && matched > 0),
+      }, outcome);
+    });
+    return {events, eose:true};
+  } catch (error) {
+    // Never swallow explicit cancellation or parsing/handler failures.
+    if (!acceptPartial || !events.length || !finishOutcome
+      || !['quiet_timeout','total_timeout','closed','socket_error'].includes(finishOutcome)) throw error;
+    return {events, eose:false};
+  }
+}
+
+/** Legacy strict API used for non-board channels: no EOSE still rejects. */
+export async function fetchOne(url: string, filter: Filter, attempt?: PullTrace, relayIndex = 0) {
+  return (await fetchPage(url, filter, attempt, relayIndex)).events;
+}
+
+// A conventional NIP-01 limit is a request hint, not a server coverage promise.
+export const BOARD_PAGE_LIMIT = 250;
+export const BOARD_MAX_PAGES = 12;
+export const BOARD_PAGE_BUDGET_MS = 60_000;
+// Unverified wire copies may share a claimed id, signature and content while
+// differing in a signed field. Only collapse genuinely identical wire tuples.
+function wireVariant(event: NostrEvent): string {
+  return JSON.stringify([event.id,event.pubkey,event.created_at,event.kind,event.tags,event.content,event.sig]);
+}
+
+type BoardRelayResult = {events:NostrEvent[]; eose:boolean; pages:number; partial:boolean;
+  boundaryTies:number; capped:boolean; stalled:boolean; nextUntil?:number};
+
+/** Descend in time instead of re-requesting a stable newest-N window forever.
+ * Same-second overflow, ignored filters and relay-side truncation remain unproven.
+ */
+async function collectBoardRelay(url:string, base:Filter, attempt?:PullTrace, relayIndex=0,
+  signal?:AbortSignal|null, resumeUntil?:number, knownIds?:ReadonlySet<string>,
+  maxPages = BOARD_MAX_PAGES):Promise<BoardRelayResult> {
+  const events:NostrEvent[] = [];
+  const seen = new Set<string>();
+  let until: number | undefined;
+  let nextUntil: number | undefined;
+  let eose = true, pages = 0, partial = false, boundaryTies = 0, capped = false, stalled = false;
+  const started = Date.now();
+  while (pages < maxPages && Date.now() - started < BOARD_PAGE_BUDGET_MS) {
+    throwIfCanceled(signal);
+    const requestedUntil = until;
+    const filter:Filter = {...base,limit:BOARD_PAGE_LIMIT,...(until === undefined ? {} : {until})};
+    let page: {events:NostrEvent[]; eose:boolean};
+    try { page = await fetchPage(url, filter, attempt, relayIndex, true); }
+    catch (error) {
+      if (!events.length) throw error;
+      partial = true;
+      eose = false;
+      nextUntil = requestedUntil ?? resumeUntil; // retry unfinished window; preserve older hint
+      break;
+    }
+    pages++;
+    eose = eose && page.eose;
+    if (!page.eose) partial = true;
+    for (const event of page.events) {
+      const variant = wireVariant(event);
+      if (!seen.has(variant)) { events.push(event); seen.add(variant); }
+    }
+    if (!page.eose) {
+      nextUntil = requestedUntil ?? resumeUntil; // incomplete HEAD must not erase older hint
+      break;
+    }
+    // Frames are untrusted until their signatures verify. An invalid oldest
+    // timestamp must not be allowed to steer the scan across valid history.
+    const ordered = page.events.filter(item => Number.isSafeInteger(item.created_at) && item.created_at >= 0)
+      .sort((a,b) => a.created_at-b.created_at);
+    let oldest:number|undefined;
+    let sliceStart=Date.now();
+    for (const candidate of ordered) {
+      throwIfCanceled(signal);
+      if (verifyEvent(candidate)) { oldest = candidate.created_at; break; }
+      if (Date.now()-sliceStart >= UI_SLICE_MS) { await yieldToUi(); sliceStart=Date.now(); }
+    }
+    const tie = oldest === undefined ? 0 : ordered.filter(item => item.created_at === oldest).length;
+    if (page.events.length >= BOARD_PAGE_LIMIT && tie > 1) boundaryTies++;
+    if (page.events.length > 0 && oldest === undefined) { stalled = true; break; }
+    if (requestedUntil !== undefined && oldest !== undefined && oldest > requestedUntil) { stalled = true; break; }
+
+    // Always visit the head once: do not starve recent work while traversing
+    // historical pages across bounded attempts. The hint is NOT a watermark.
+    if (pages === 1 && resumeUntil !== undefined &&
+      (oldest === undefined || resumeUntil < oldest)) {
+      until = resumeUntil;
+      nextUntil = resumeUntil;
+      continue;
+    }
+    if (oldest === undefined || oldest === 0) { nextUntil = undefined; break; }
+    until = oldest - 1;
+    nextUntil = until;
+    // Unknown server cap: if all returned events are already known, probe an
+    // older window even when the response had fewer than our requested limit.
+    const allKnown = Boolean(knownIds && page.events.length && page.events.every(item => knownIds.has(item.id)));
+    if (page.events.length < BOARD_PAGE_LIMIT && !allKnown) break;
+  }
+  if (pages >= maxPages && maxPages > 1 || Date.now() - started >= BOARD_PAGE_BUDGET_MS) capped = true;
+  attempt?.mark('coverage','point',{relay_index:relayIndex,pages,partial:Number(partial),boundary_ties:boundaryTies,
+    truncated:Number(capped),stalled:Number(stalled),wire_received:events.length,coverage_unproven:1},'partial');
+  if (stalled) nextUntil = undefined;
+  return {events,eose,pages,partial,boundaryTies,capped,stalled,nextUntil};
 }
 
 export interface RelayFetchOptions {
@@ -148,11 +258,15 @@ export interface RelayFetchOptions {
   since?: number;
   signal?: AbortSignal | null;
   attempt?: PullTrace;
+  /** Optional per-relay scan hints, never a proof of coverage. */
+  scanHints?: Readonly<Record<string,number>>;
+  /** Head-only check for the 15 s interval; full pull performs deep traversal. */
+  depth?: 'head' | 'deep';
 }
 
 /** Deduplicates across relays, skips known ids, verifies the rest without freezing the UI. */
 async function verifyCollected(
-  settled: PromiseSettledResult<NostrEvent[]>[],
+  settled: PromiseSettledResult<NostrEvent[] | BoardRelayResult>[],
   options: RelayFetchOptions,
 ) {
   options.attempt?.mark('verify','begin');
@@ -161,11 +275,11 @@ async function verifyCollected(
   let skipped = 0;
   for (const result of settled) {
     if (result.status !== 'fulfilled') continue;
-    for (const event of result.value) {
+    for (const event of Array.isArray(result.value) ? result.value : result.value.events) {
       if (options.knownIds?.has(event.id)) { skipped += 1; continue; }
       const group = candidates.get(event.id);
       if (!group) candidates.set(event.id, [event]);
-      else if (!group.some(item => item.sig === event.sig && item.content === event.content)) group.push(event);
+      else if (!group.some(item => wireVariant(item) === wireVariant(event))) group.push(event);
     }
   }
   // A forged copy under a real id must not hide the genuine copy from another relay.
@@ -230,19 +344,38 @@ export async function fetchFromRelays(input: {
     ...(input.since ? { since: input.since } : {}),
   };
   input.attempt?.mark('fetch','begin',{relays:input.relays.length});
-  const settled = await Promise.allSettled(input.relays.map((relay, i) => fetchOne(relay, filter, input.attempt, i)));
-  const relayCount = settled.filter(result => result.status === 'fulfilled').length;
-  input.attempt?.mark('fetch','end',{relays:input.relays.length,eose:relayCount,failed:input.relays.length-relayCount},relayCount === input.relays.length ? 'ok' : relayCount ? 'partial' : 'error');
-  trace('relay', () => `чтение доски ${input.boardTag.slice(0, 8)}${input.since ? ` с ${new Date(input.since * 1000).toISOString()}` : ' целиком'}:`
-    + ` ответили ${relayCount} из ${input.relays.length}`
+  const settled = await Promise.allSettled(input.relays.map((relay, i) =>
+    collectBoardRelay(relay, filter, input.attempt, i, input.signal,
+      input.depth === 'head' ? undefined : input.scanHints?.[relay],input.knownIds,
+      input.depth === 'head' ? 1 : BOARD_MAX_PAGES)));
+  throwIfCanceled(input.signal);
+  const successes = settled.flatMap(item => item.status === 'fulfilled' ? [item.value] : []);
+  const relayCount = successes.filter(value => value.eose).length;
+  const partialCount = successes.filter(value => value.partial || !value.eose).length;
+  const pages = successes.reduce((sum,value) => sum + value.pages,0);
+  const boundaryTies = successes.reduce((sum,value) => sum + value.boundaryTies,0);
+  const truncated = successes.filter(value => value.capped || value.stalled).length;
+  input.attempt?.mark('fetch','end',{relays:input.relays.length,eose:relayCount,
+    failed:settled.length-successes.length,partial:partialCount,pages,boundary_ties:boundaryTies,
+    truncated,coverage_unproven:1},successes.length === input.relays.length && !partialCount && !truncated ? 'ok' : 'partial');
+  trace('relay', () => `чтение доски: ответы ${successes.length}/${input.relays.length}, EOSE ${relayCount},`
+    + ` partial ${partialCount}, страниц ${pages}, неизвестное покрытие`
     + settled.flatMap((result, index) => result.status === 'rejected'
-      ? [`; ${input.relays[index]}: ${result.reason instanceof Error ? result.reason.message : 'ошибка WebSocket'}`] : []).join(''));
-  if (!relayCount) {
-    const errors = settled.flatMap((r, i) => r.status === 'rejected' ? [`${input.relays[i]}: ${r.reason instanceof Error ? r.reason.message : 'ошибка WebSocket'}`] : []);
-    throw new Error(`Релейная связь недоступна. ${errors.join('; ')}`);
+      ? [`; relay#${index}: ${result.reason instanceof Error ? result.reason.message : 'WebSocket error'}`] : []).join(''));
+  if (!successes.length) {
+    throw new Error('Релейная связь недоступна: ни один relay не предоставил пригодный ответ.');
   }
   const { events, skipped } = await verifyCollected(settled, input);
-  return { events, relayCount, skipped };
+  const scanHints:Record<string,number>={...input.scanHints};
+  if (input.depth !== 'head') settled.forEach((result,index)=>{
+    if (result.status !== 'fulfilled') return;
+    const until = result.value.nextUntil;
+    if (until === undefined) delete scanHints[input.relays[index]!];
+    else scanHints[input.relays[index]!] = until;
+  });
+  // EOSE, even from all relays, does NOT prove that a relay did not silently truncate.
+  return { events, relayCount, skipped, partialCount, pages, boundaryTies, truncated, scanHints, coverage:'unproven' as const };
+
 }
 
 export async function fetchDeviceCatalogEvents(input: {

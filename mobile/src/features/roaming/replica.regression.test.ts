@@ -180,14 +180,24 @@ test('a poll with nothing new neither re-verifies history nor replays the journa
   expect((await pullRoamingBoard(mockCap,null,{materialize:'if-changed'})).received).toBe(0);
 });
 
-test('incremental pull starts from the saved cursor with an overlap for clock skew', async () => {
+test('incremental pull never treats a historical optimistic cursor as coverage', async () => {
   await pullRoamingBoard(mockCap,seed());
   expect(mockFetches.at(-1).since).toBeUndefined();
-  const before=Math.floor(Date.now()/1000);
   await pullRoamingBoard(mockCap,seed(),{mode:'incremental'});
-  const since=mockFetches.at(-1).since;
-  expect(since).toBeGreaterThanOrEqual(before-3600-1);
-  expect(since).toBeLessThanOrEqual(before-3600+1);
+  expect(mockFetches.at(-1).since).toBeUndefined();
   await pullRoamingBoard(mockCap,seed(),{mode:'full'});
   expect(mockFetches.at(-1).since).toBeUndefined();
+});
+
+
+test('full Board projection can recover events already consumed by Activity', async () => {
+  const op = create('from history');
+  mockPeer = 'P';
+  await publishLocalOperation(mockCap, op, applyOperation(seed(), op));
+  mockPeer = 'A';
+  const activity = await pullRoamingBoard(mockCap, null, {mode:'full'});
+  expect(activity.received).toBe(1);
+  const board = await pullRoamingBoard(mockCap, seed(), {mode:'full',materialize:'always'});
+  expect(board.changed).toBe(false);
+  expect(board.snapshot?.cards[0]?.title).toBe('from history');
 });

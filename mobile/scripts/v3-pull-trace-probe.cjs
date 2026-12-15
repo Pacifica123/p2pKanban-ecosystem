@@ -4,7 +4,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
-const ts = require(process.env.V3_TYPESCRIPT_PATH || 'typescript');
+let ts;
+try { ts=require(process.env.V3_TYPESCRIPT_PATH || 'typescript'); }
+catch {const {execFileSync}=require('node:child_process');ts=require(path.join(execFileSync('npm',['root','-g'],{encoding:'utf8'}).trim(),'typescript'));}
 const root = path.resolve(process.argv[2] || path.join(__dirname,'..'));
 const originalLoad = Module._load;
 const store = new Map();
@@ -64,9 +66,9 @@ Module._load=function(id,parent,main){
   await replica.saveJournal(cap.boardId,{epoch:1,seed:null,events:[],pending:[],clock:0,wireIds:[known.id]});
   journal.setJournalDebugMode(true);
   const result=await service.pullRoamingBoard(cap,null,{mode:'full',materialize:'if-changed',trigger:'r0'});
-  assert.equal(result.received,1); assert.equal(result.applied,1); assert.equal(result.relayCount,1); assert.equal(result.changed,true);
+  assert.equal(result.received,2); assert.equal(result.applied,2); assert.equal(result.relayCount,1); assert.equal(result.changed,true);
   const saved=await replica.loadJournal(cap,null);
-  assert.deepEqual(saved.events.map(e=>e.eventId),[good.id]);
+  assert.deepEqual(new Set(saved.events.map(e=>e.eventId)),new Set([good.id,partial.id]));
   assert.deepEqual(saved.rejectedWireIds,[decrypt.id,scope.id]);
   const example=records();
   const example_lines=journal.journalEntries().filter(e=>e.source==='pull').map(e=>e.clean);
@@ -75,12 +77,13 @@ Module._load=function(id,parent,main){
     assert.equal(new Set(example.map(r=>r.attempt_id)).size,1);
     assert.deepEqual(example.map(r=>r.seq),example.map((_,i)=>i+1));
     assert.equal(at('fetch','end').outcome,'partial');
-    assert.deepEqual(at('fetch','end').counts,{relays:3,eose:1,failed:2});
+    assert.equal(at('fetch','end').counts.coverage_unproven,1);
+    assert.deepEqual(at('fetch','end').counts,{relays:3,eose:1,failed:1,partial:1,pages:2,boundary_ties:0,truncated:0,coverage_unproven:1});
     const relay=example.find(r=>r.phase==='relay'&&r.outcome==='quiet_timeout');
-    assert.equal(relay.counts.matched,1);assert.equal(relay.counts.discarded,1);assert.equal(relay.counts.partial,1);
-    assert.deepEqual(at('verify','end').counts,{known_skipped:1,candidate_ids:5,verified:4,invalid_ids:1});
-    assert.deepEqual(at('decode_authority','end').counts,{verified:4,decrypt_failed:1,scope_failed:1,authority_failed:1,accepted:1});
-    assert.equal(at('journal_merge','end').counts.journal_added,1);
+    assert.equal(relay.counts.matched,1);assert.equal(relay.counts.discarded,0);assert.equal(relay.counts.partial,1);
+    assert.deepEqual(at('verify','end').counts,{known_skipped:1,candidate_ids:6,verified:5,invalid_ids:1});
+    assert.deepEqual(at('decode_authority','end').counts,{verified:5,decrypt_failed:1,scope_failed:1,authority_failed:1,accepted:2});
+    assert.equal(at('journal_merge','end').counts.journal_added,2);
     assert.equal(at('attempt','end').outcome,'ok');
     assert(!JSON.stringify(example).includes('PRIVATE_')); assert(!JSON.stringify(example).includes('wss://'));
     // Real debug exporter must preserve machine-readable JSON.

@@ -438,7 +438,7 @@
         },
         {
           "id": "v3-pull-trace",
-          "title": "C1: структурный pull trace и неизменность сценария (синтетическая проба)",
+          "title": "P1: delivery progress и pull trace v2 (контролируемые пробы)",
           "level": "build",
           "requires": [
             "node"
@@ -449,7 +449,7 @@
           "timeout": 120,
           "run": [
             "node",
-            "scripts/v3-pull-trace-probe.cjs"
+            "scripts/v3-p1-checks.cjs"
           ]
         },
         {
