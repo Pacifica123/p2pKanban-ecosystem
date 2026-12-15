@@ -501,47 +501,66 @@ fn baseline_fingerprint(epoch: i64, board_tag: &str, payload: &Value) -> String 
 }
 
 // Snapshots are recovery material, not acknowledgements or an origin authority.
+async fn freeze_baseline(pool: &PgPool, id: Uuid) -> anyhow::Result<Option<(RoamingBoardEvent, String, String)>> {
+    // Serialize competing baseline freezes for this board. Never hold
+    // the transaction open across a network publish.
+    let mut tx = pool.begin().await?;
+    sqlx::query("select pg_advisory_xact_lock(hashtextextended('roaming-baseline:'||$1::uuid::text,0))")
+        .bind(id).execute(&mut *tx).await?;
+    // Re-read board/key/epoch after acquiring the freeze lock.
+    let Some(board) = sqlx::query(&format!("select * from ({BASELINE_BOARDS_SQL}) eligible where id=$1"))
+        .bind(id).fetch_optional(&mut *tx).await? else { return Ok(None); };
+    let workspace: Uuid = board.try_get("workspace_id")?;
+    // One MVCC statement prevents read skew; producer coherence still requires C.
+    let payload: Value = sqlx::query_scalar(r#"
+        select jsonb_build_object('snapshot',roaming_board_snapshot($1),'fieldVersions',
+          coalesce((select jsonb_object_agg(v.entity_id::text||':'||v.field_name,
+            jsonb_build_object('logicalClock',v.logical_clock,'replicaId',v.replica_id,'eventId',v.event_id))
+            from roaming_field_versions v where v.workspace_id=$2 and (
+              v.entity_id=$1 or v.entity_id in (select id from cards where board_id=$1)
+              or (v.field_name='__lifecycle' and exists(select 1 from tombstones t
+                where t.entity_type='card' and t.entity_id=v.entity_id and t.workspace_id=$2
+                  and t.metadata_jsonb->>'boardId'=$1::uuid::text))
+              or v.entity_id in (select ch.id from checklists ch join cards c on c.id=ch.card_id where c.board_id=$1)
+              or v.entity_id in (select i.id from checklist_items i join checklists ch on ch.id=i.checklist_id join cards c on c.id=ch.card_id where c.board_id=$1)
+            )),'{}'::jsonb))
+    "#).bind(id).bind(workspace).fetch_one(&mut *tx).await?;
+    let fingerprint = baseline_fingerprint(board.try_get("access_epoch")?, &board.try_get::<String,_>("board_tag")?, &payload);
+    let previous = sqlx::query_as::<_, (String, Value, bool)>("select fingerprint,event_json,delivered from roaming_board_baselines where board_id=$1").bind(id).fetch_optional(&mut *tx).await?;
+    if previous.as_ref().is_some_and(|(old,_,delivered)| old==&fingerprint && *delivered) { return Ok(None); }
+    let event: RoamingBoardEvent = if let Some((old, raw, _)) = previous.filter(|(old,_,_)| old==&fingerprint) {
+        let _ = old; serde_json::from_value(raw)?
+    } else {
+        let replica: Uuid = board.try_get("replica_id")?;
+        let seq: i64 = sqlx::query_scalar("select allocate_roaming_replica_seq($1)")
+            .bind(replica).fetch_one(&mut *tx).await?;
+        let mut event = RoamingBoardEvent {
+            protocol_version: ROAMING_PROTOCOL_VERSION.into(), event_id: Uuid::now_v7().to_string(),
+            workspace_id:workspace.to_string(), board_id:id.to_string(), capability_epoch:board.try_get("access_epoch")?,
+            replica_id:replica.to_string(), replica_seq:seq, logical_clock:1,
+            entity_type:"board".into(), entity_id:id.to_string(), operation:"board.snapshot".into(),
+            field_mask:vec!["*".into()], payload, occurred_at:chrono_fallback_timestamp(),
+        };
+        if let Some(chain) = sqlx::query_scalar::<_,Value>("select chain_json from roaming_device_grants where board_id=$1 and epoch=$2").bind(id).bind(event.capability_epoch).fetch_optional(&mut *tx).await? {
+            event.payload["_deviceDelegation"] = chain;
+        }
+        sqlx::query("insert into roaming_board_baselines(board_id,fingerprint,event_json) values($1,$2,$3) on conflict(board_id) do update set fingerprint=excluded.fingerprint,event_json=excluded.event_json,delivered=false")
+            .bind(id).bind(&fingerprint).bind(serde_json::to_value(&event)?).execute(&mut *tx).await?;
+        event
+    };
+    let key: String = board.try_get("board_key_base64")?;
+    tx.commit().await?;
+    Ok(Some((event, key, fingerprint)))
+ }
+
 async fn publish_baselines(pool: &PgPool, transport: &NostrTransport) {
     let result: anyhow::Result<()> = async {
-        let boards = sqlx::query(BASELINE_BOARDS_SQL)
+        let boards: Vec<Uuid> = sqlx::query_scalar(&format!("select id from ({BASELINE_BOARDS_SQL}) eligible"))
             .fetch_all(pool).await?;
-        for board in boards {
-            let id: Uuid = board.try_get("id")?;
-            let workspace: Uuid = board.try_get("workspace_id")?;
-            // One MVCC statement: values and their version stamps belong together.
-            let payload: Value = sqlx::query_scalar(r#"
-                select jsonb_build_object('snapshot',roaming_board_snapshot($1),'fieldVersions',
-                  coalesce((select jsonb_object_agg(v.entity_id::text||':'||v.field_name,
-                    jsonb_build_object('logicalClock',v.logical_clock,'replicaId',v.replica_id,'eventId',v.event_id))
-                    from roaming_field_versions v where v.workspace_id=$2 and (
-                      v.entity_id=$1 or v.entity_id in (select id from cards where board_id=$1)
-                      or v.entity_id in (select ch.id from checklists ch join cards c on c.id=ch.card_id where c.board_id=$1)
-                      or v.entity_id in (select i.id from checklist_items i join checklists ch on ch.id=i.checklist_id join cards c on c.id=ch.card_id where c.board_id=$1)
-                    )),'{}'::jsonb))
-            "#).bind(id).bind(workspace).fetch_one(pool).await?;
-            let fingerprint = baseline_fingerprint(board.try_get("access_epoch")?, &board.try_get::<String,_>("board_tag")?, &payload);
-            let previous = sqlx::query_as::<_, (String, Value, bool)>("select fingerprint,event_json,delivered from roaming_board_baselines where board_id=$1").bind(id).fetch_optional(pool).await?;
-            if previous.as_ref().is_some_and(|(old,_,delivered)| old==&fingerprint && *delivered) { continue; }
-            let event: RoamingBoardEvent = if let Some((old, raw, _)) = previous.filter(|(old,_,_)| old==&fingerprint) {
-                let _ = old; serde_json::from_value(raw)?
-            } else {
-                let mut event = RoamingBoardEvent {
-                    protocol_version: ROAMING_PROTOCOL_VERSION.into(), event_id: Uuid::now_v7().to_string(),
-                    workspace_id:workspace.to_string(), board_id:id.to_string(), capability_epoch:board.try_get("access_epoch")?,
-                    replica_id:board.try_get::<Uuid,_>("replica_id")?.to_string(), replica_seq:1, logical_clock:1,
-                    entity_type:"board".into(), entity_id:id.to_string(), operation:"board.snapshot".into(),
-                    field_mask:vec!["*".into()], payload, occurred_at:chrono_fallback_timestamp(),
-                };
-                if let Some(chain) = sqlx::query_scalar::<_,Value>("select chain_json from roaming_device_grants where board_id=$1 and epoch=$2").bind(id).bind(event.capability_epoch).fetch_optional(pool).await? {
-                    event.payload["_deviceDelegation"] = chain;
-                }
-                sqlx::query("insert into roaming_board_baselines(board_id,fingerprint,event_json) values($1,$2,$3) on conflict(board_id) do update set fingerprint=excluded.fingerprint,event_json=excluded.event_json,delivered=false")
-                    .bind(id).bind(&fingerprint).bind(serde_json::to_value(&event)?).execute(pool).await?;
-                event
-            };
-            let key:String=board.try_get("board_key_base64")?;
+        for id in boards {
+            let Some((event, key, fingerprint)) = freeze_baseline(pool,id).await? else { continue; };
             match transport.publish_roaming_with_board_key(&event, &key).await {
-                Ok(_) => { sqlx::query("update roaming_board_baselines set delivered=true where board_id=$1 and fingerprint=$2").bind(id).bind(&fingerprint).execute(pool).await?; },
+                Ok(_) => { sqlx::query("update roaming_board_baselines set delivered=true where board_id=$1 and fingerprint=$2 and event_json->>'eventId'=$3").bind(id).bind(&fingerprint).bind(&event.event_id).execute(pool).await?; },
                 Err(error) => tracing::debug!(%id,%error,"baseline remains pending"),
             }
         }
@@ -927,6 +946,9 @@ async fn apply_remote_checklist_delta(
     if delta_card_id != card_id {
         anyhow::bail!("checklist delta card scope mismatch");
     }
+    let mut tx = pool.begin().await?;
+    lock_roaming_card(&mut tx, card_id).await?;
+    anyhow::ensure!(!known_card_tombstone(&mut tx, card_id).await?, "delta card is tombstoned");
     let card_matches = sqlx::query_scalar::<_, bool>(
         r#"
         select exists(
@@ -937,13 +959,12 @@ async fn apply_remote_checklist_delta(
     )
     .bind(card_id)
     .bind(board_id)
-    .fetch_one(pool)
+    .fetch_one(&mut *tx)
     .await?;
     if !card_matches {
         anyhow::bail!("checklist delta card is missing");
     }
 
-    let mut tx = pool.begin().await?;
     sqlx::query(
         r#"
         insert into roaming_board_events (
@@ -1114,6 +1135,10 @@ async fn apply_remote_checklist_delta(
                 string_field(delta, "checklistId")
                     .ok_or_else(|| anyhow::anyhow!("delta checklistId is missing"))?,
             )?;
+            // No lifecycle stamp can be assigned before the target's parent is proven.
+            let scoped: bool = sqlx::query_scalar("select exists(select 1 from checklists where id=$1 and card_id=$2)")
+                .bind(checklist_id).bind(card_id).fetch_one(&mut *tx).await?;
+            anyhow::ensure!(scoped, "delete target is missing or belongs to another parent");
             let wins = roaming_field_wins(
                 &mut tx,
                 workspace_id,
@@ -1335,6 +1360,10 @@ async fn apply_remote_checklist_delta(
                 string_field(delta, "itemId")
                     .ok_or_else(|| anyhow::anyhow!("delta itemId is missing"))?,
             )?;
+            // No lifecycle stamp can be assigned before the target's parent is proven.
+            let scoped: bool = sqlx::query_scalar("select exists(select 1 from checklist_items i join checklists ch on ch.id=i.checklist_id where i.id=$1 and ch.card_id=$2)")
+                .bind(item_id).bind(card_id).fetch_one(&mut *tx).await?;
+            anyhow::ensure!(scoped, "delete target is missing or belongs to another parent");
             let wins = roaming_field_wins(
                 &mut tx,
                 workspace_id,
@@ -1406,6 +1435,31 @@ async fn apply_remote_checklist_delta(
     Ok(())
 }
 
+// Serialize receive-side lifecycle changes even for a card not yet materialized.
+// A row lock also orders existing-card mutations against local SQL updates.
+async fn lock_roaming_card(tx: &mut Transaction<'_, Postgres>, card: Uuid) -> anyhow::Result<()> {
+    sqlx::query("select pg_advisory_xact_lock(hashtextextended('roaming-card:'||$1::uuid::text,0))")
+        .bind(card).execute(&mut **tx).await?;
+    sqlx::query("select id from cards where id=$1 for update")
+        .bind(card).fetch_optional(&mut **tx).await?;
+    Ok(())
+}
+
+async fn known_card_tombstone(tx: &mut Transaction<'_, Postgres>, card: Uuid) -> anyhow::Result<bool> {
+    Ok(sqlx::query_scalar("select exists(select 1 from tombstones where entity_type='card' and entity_id=$1) or exists(select 1 from cards where id=$1 and deleted_at is not null)")
+        .bind(card).fetch_one(&mut **tx).await?)
+}
+
+async fn validate_roaming_parent(tx: &mut Transaction<'_, Postgres>, card: Uuid, board: Uuid, parent: Option<Uuid>) -> anyhow::Result<()> {
+    if let Some(parent) = parent {
+        anyhow::ensure!(parent != card, "card cannot be its own parent");
+        let valid: bool = sqlx::query_scalar("select exists(select 1 from cards p where p.id=$1 and p.board_id=$2 and p.deleted_at is null and not exists(select 1 from tombstones t where t.entity_type='card' and t.entity_id=p.id))")
+            .bind(parent).bind(board).fetch_one(&mut **tx).await?;
+        anyhow::ensure!(valid, "roaming parent is missing, deleted or belongs to another board");
+    }
+    Ok(())
+}
+
 async fn apply_remote_card_delete(
     pool: &PgPool,
     workspace_id: Uuid,
@@ -1417,21 +1471,31 @@ async fn apply_remote_card_delete(
     actor_user_id: Uuid,
 ) -> anyhow::Result<()> {
     let event = &recovered.event;
+    let mut tx = pool.begin().await?;
+    lock_roaming_card(&mut tx, entity_id).await?;
     let existing_board_id =
         sqlx::query_scalar::<_, Uuid>("select board_id from cards where id = $1")
             .bind(entity_id)
-            .fetch_optional(pool)
+            .fetch_optional(&mut *tx)
             .await?;
     if existing_board_id.is_some_and(|value| value != board_id) {
         anyhow::bail!("card id belongs to another board");
     }
 
+    let previous_tombstone = sqlx::query("select workspace_id,metadata_jsonb->>'boardId' as board from tombstones where entity_type='card' and entity_id=$1")
+        .bind(entity_id).fetch_optional(&mut *tx).await?;
+    if let Some(row) = previous_tombstone.as_ref() {
+        let old_workspace: Option<Uuid> = row.try_get("workspace_id")?;
+        let old_board: Option<String> = row.try_get("board")?;
+        anyhow::ensure!(old_workspace.map_or(true, |id| id == workspace_id)
+            && old_board.as_deref().map_or(true, |id| id == event.board_id.as_str()), "tombstone scope mismatch");
+    }
+    let already_deleted = known_card_tombstone(&mut tx, entity_id).await?;
     let deleted_at = event
         .payload
         .get("deletedAt")
         .and_then(Value::as_str)
         .unwrap_or(event.occurred_at.as_str());
-    let mut tx = pool.begin().await?;
     sqlx::query(
         r#"
         insert into roaming_board_events (
@@ -1507,16 +1571,12 @@ async fn apply_remote_card_delete(
           workspace_id, entity_id, field_name, logical_clock, replica_id, event_id
         ) values ($1,$2,'__lifecycle',$3,$4,$5)
         on conflict (workspace_id, entity_id, field_name) do update set
-          logical_clock = greatest(roaming_field_versions.logical_clock, excluded.logical_clock),
-          replica_id = case
-            when excluded.logical_clock >= roaming_field_versions.logical_clock then excluded.replica_id
-            else roaming_field_versions.replica_id
-          end,
-          event_id = case
-            when excluded.logical_clock >= roaming_field_versions.logical_clock then excluded.event_id
-            else roaming_field_versions.event_id
-          end,
+          logical_clock = excluded.logical_clock,
+          replica_id = excluded.replica_id,
+          event_id = excluded.event_id,
           updated_at = now()
+        where (excluded.logical_clock,excluded.replica_id,excluded.event_id) >
+          (roaming_field_versions.logical_clock,roaming_field_versions.replica_id,roaming_field_versions.event_id)
         "#,
     )
     .bind(workspace_id)
@@ -1527,6 +1587,7 @@ async fn apply_remote_card_delete(
     .execute(&mut *tx)
     .await?;
 
+    if !already_deleted {
     sqlx::query(
         r#"
         insert into activity_entries (
@@ -1551,6 +1612,7 @@ async fn apply_remote_card_delete(
     }))
     .execute(&mut *tx)
     .await?;
+    }
 
     sqlx::query("update roaming_board_events set applied_at = now() where event_id = $1")
         .bind(event_id)
@@ -1976,8 +2038,14 @@ async fn apply_remote_board_snapshot(
     let cards=snapshot.get("cards").and_then(Value::as_array).ok_or_else(||anyhow::anyhow!("snapshot cards must be an array"))?;
     let checklist_map=snapshot.get("checklistsByCardId").and_then(Value::as_object).ok_or_else(||anyhow::anyhow!("snapshot checklists must be an object"))?;
     let mut tx=pool.begin().await?;
+    let mut card_ids = cards.iter().map(|card| {
+        Uuid::parse_str(string_field(card,"id").unwrap_or(""))
+    }).collect::<Result<Vec<_>,_>>()?;
+    card_ids.sort_unstable();
+    card_ids.dedup();
+    for id in card_ids { lock_roaming_card(&mut tx, id).await?; }
     sqlx::query(r#"insert into roaming_board_events(event_id,nostr_event_id,author_public_key,workspace_id,board_id,replica_id,replica_seq,logical_clock,entity_id,operation,status,capability_epoch,actor_user_id,applied_at)
-      values($1,$2,$3,$4,$5,$6,$7,$8,$5,'board.snapshot','applied',$9,$10,now()) on conflict(event_id) do nothing"#)
+      values($1,$2,$3,$4,$5,$6,$7,$8,$5,'board.snapshot','applied',$9,$10,now())"#)
       .bind(event_id).bind(&recovered.nostr_event_id).bind(&recovered.author_public_key).bind(workspace_id).bind(board_id)
       .bind(replica_id).bind(event.replica_seq).bind(event.logical_clock).bind(event.capability_epoch).bind(actor_user_id).execute(&mut *tx).await?;
     // A board adopted from the ring keyring arrives without structure: its first
@@ -1996,9 +2064,12 @@ async fn apply_remote_board_snapshot(
       }
     }
     let mut parents=Vec::new();
+    let mut live_card_ids = HashSet::new();
     for card in cards {
       anyhow::ensure!(string_field(card,"boardId")==Some(event.board_id.as_str()),"snapshot card scope mismatch");
       let card_id=Uuid::parse_str(string_field(card,"id").ok_or_else(||anyhow::anyhow!("snapshot card id is missing"))?)?;
+      if known_card_tombstone(&mut tx,card_id).await? { continue; }
+      live_card_ids.insert(card_id.to_string());
       let column_id=Uuid::parse_str(string_field(card,"columnId").ok_or_else(||anyhow::anyhow!("snapshot column id is missing"))?)?;
       let column_matches=sqlx::query_scalar::<_,bool>("select exists(select 1 from board_columns where id=$1 and board_id=$2 and deleted_at is null)")
         .bind(column_id).bind(board_id).fetch_one(&mut *tx).await?;
@@ -2010,20 +2081,28 @@ async fn apply_remote_board_snapshot(
       let priority=normalized_card_priority(card)?;
       let position=finite_number(card,"position",1000.0)?;
       let archived=card.get("isArchived").and_then(Value::as_bool).unwrap_or(false);
-      sqlx::query(r#"insert into cards(id,board_id,column_id,title,description,position,priority,start_at,due_at,created_by_user_id,archived_at)
+      let inserted = sqlx::query(r#"insert into cards(id,board_id,column_id,title,description,position,priority,start_at,due_at,created_by_user_id,archived_at)
         values($1,$2,$3,$4,$5,$6,$7,$8::timestamptz,$9::timestamptz,$10,case when $11 then now() else null end) on conflict(id) do nothing"#)
         .bind(card_id).bind(board_id).bind(column_id).bind(title).bind(card.get("description").and_then(Value::as_str))
         .bind(position).bind(priority).bind(card.get("startAt").and_then(Value::as_str)).bind(card.get("dueAt").and_then(Value::as_str))
-        .bind(actor_user_id).bind(archived).execute(&mut *tx).await?;
-      if let Some(parent)=card.get("parentCardId").and_then(Value::as_str){parents.push((card_id,Uuid::parse_str(parent)?));}
+        .bind(actor_user_id).bind(archived).execute(&mut *tx).await?.rows_affected() != 0;
+      if !inserted {
+        let actual_board: Uuid = sqlx::query_scalar("select board_id from cards where id=$1")
+          .bind(card_id).fetch_one(&mut *tx).await?;
+        anyhow::ensure!(actual_board == board_id, "snapshot card id belongs to another board");
+      }
+      if inserted { if let Some(parent)=card.get("parentCardId").and_then(Value::as_str){parents.push((card_id,Uuid::parse_str(parent)?));} }
       if let Some(checklists)=checklist_map.get(&card_id.to_string()) { apply_checklist_bundle(&mut tx,card_id,checklists).await?; }
     }
+    let mut scoped_snapshot = snapshot.clone();
+    scoped_snapshot["checklistsByCardId"].as_object_mut().unwrap().retain(|id,_| live_card_ids.contains(id));
     sqlx::query("select merge_roaming_checklist_versions($1,$2,$3,$4)")
-      .bind(workspace_id).bind(board_id).bind(snapshot)
+      .bind(workspace_id).bind(board_id).bind(&scoped_snapshot)
       .bind(event.payload.get("fieldVersions").cloned().unwrap_or_else(||json!({})))
       .execute(&mut *tx).await?;
     for(card,parent) in parents {
-      sqlx::query("update cards set parent_card_id=$2 where id=$1 and board_id=$3 and exists(select 1 from cards p where p.id=$2 and p.board_id=$3)")
+      validate_roaming_parent(&mut tx,card,board_id,Some(parent)).await?;
+      sqlx::query("update cards set parent_card_id=$2 where id=$1 and board_id=$3 and deleted_at is null")
         .bind(card).bind(parent).bind(board_id).execute(&mut *tx).await?;
     }
     tx.commit().await?;
@@ -2043,13 +2122,21 @@ async fn apply_remote_event(
     let board_id = Uuid::parse_str(&event.board_id)?;
     let entity_id = Uuid::parse_str(&event.entity_id)?;
     let replica_id = Uuid::parse_str(&event.replica_id)?;
-    let exists = sqlx::query_scalar::<_, bool>(
-        "select exists(select 1 from roaming_board_events where event_id = $1 and (status <> 'rejected' or error = 'tombstone_wins'))",
-    )
-    .bind(event_id)
-    .fetch_one(pool)
-    .await?;
-    if exists {
+    let existing = sqlx::query("select workspace_id,board_id,replica_id,replica_seq,logical_clock,entity_id,operation,capability_epoch,author_public_key,(status <> 'rejected' or error = 'tombstone_wins') as terminal from roaming_board_events where event_id=$1")
+        .bind(event_id).fetch_optional(pool).await?;
+    if let Some(row) = existing.as_ref() {
+        let author: String = row.try_get("author_public_key")?;
+        anyhow::ensure!(row.try_get::<Uuid,_>("workspace_id")? == workspace_id
+            && row.try_get::<Uuid,_>("board_id")? == board_id
+            && row.try_get::<Uuid,_>("replica_id")? == replica_id
+            && row.try_get::<i64,_>("replica_seq")? == event.replica_seq
+            && row.try_get::<i64,_>("logical_clock")? == event.logical_clock
+            && row.try_get::<Uuid,_>("entity_id")? == entity_id
+            && row.try_get::<String,_>("operation")? == event.operation
+            && row.try_get::<i64,_>("capability_epoch")? == event.capability_epoch
+            && (author == "local" || author == recovered.author_public_key), "roaming event identity collision");
+    }
+    if existing.as_ref().map(|row| row.try_get::<Option<bool>,_>("terminal")).transpose()?.flatten().unwrap_or(false) {
         if event.payload.get("activity").is_some() {
             let actor = roaming_event_actor(pool,workspace_id,board_id,recovered).await?;
             super::roaming_history::ingest(pool,recovered,actor).await?;
@@ -2089,10 +2176,12 @@ async fn apply_remote_event(
 
     if event.operation == "board.activity" {
         anyhow::ensure!(event.entity_type=="board" && entity_id==board_id,"activity event scope mismatch");
-        super::roaming_history::ingest(pool,recovered,actor_user_id).await?;
-        sqlx::query("insert into roaming_board_events(event_id,nostr_event_id,author_public_key,workspace_id,board_id,replica_id,replica_seq,logical_clock,entity_id,operation,status,capability_epoch,actor_user_id,applied_at) values($1,$2,$3,$4,$5,$6,$7,$8,$5,'board.activity','applied',$9,$10,now()) on conflict do nothing")
+        let mut tx = pool.begin().await?;
+        sqlx::query("insert into roaming_board_events(event_id,nostr_event_id,author_public_key,workspace_id,board_id,replica_id,replica_seq,logical_clock,entity_id,operation,status,capability_epoch,actor_user_id,applied_at) values($1,$2,$3,$4,$5,$6,$7,$8,$5,'board.activity','applied',$9,$10,now())")
           .bind(event_id).bind(&recovered.nostr_event_id).bind(&recovered.author_public_key).bind(workspace_id).bind(board_id)
-          .bind(replica_id).bind(event.replica_seq).bind(event.logical_clock).bind(event.capability_epoch).bind(actor_user_id).execute(pool).await?;
+          .bind(replica_id).bind(event.replica_seq).bind(event.logical_clock).bind(event.capability_epoch).bind(actor_user_id).execute(&mut *tx).await?;
+        super::roaming_history::ingest_in_tx(&mut tx,recovered,actor_user_id).await?;
+        tx.commit().await?;
         return Ok(());
     }
 
@@ -2138,7 +2227,7 @@ async fn apply_remote_event(
     }
 
     let tombstoned = sqlx::query_scalar::<_, bool>(
-        "select exists(select 1 from tombstones where entity_type = 'card' and entity_id = $1)",
+        "select exists(select 1 from tombstones where entity_type = 'card' and entity_id = $1) or exists(select 1 from cards where id=$1 and deleted_at is not null)",
     )
     .bind(entity_id)
     .fetch_one(pool)
@@ -2215,6 +2304,8 @@ async fn apply_remote_event(
     let card_position = finite_number(card, "position", 1_000.0)?;
 
     let mut tx = pool.begin().await?;
+    lock_roaming_card(&mut tx, entity_id).await?;
+    anyhow::ensure!(!known_card_tombstone(&mut tx, entity_id).await?, "card was tombstoned during receive; retry");
     sqlx::query(
         r#"
         insert into roaming_board_events (
@@ -2283,6 +2374,10 @@ async fn apply_remote_event(
     } else {
         None
     };
+    if !card_exists || winning.contains("parentCardId") {
+        let parent = string_field(card, "parentCardId").map(Uuid::parse_str).transpose()?;
+        validate_roaming_parent(&mut tx, entity_id, board_id, parent).await?;
+    }
     if !card_exists {
         sqlx::query(
             r#"
@@ -2591,3 +2686,15 @@ mod tests {
         assert!(delta.get("checklists").is_none());
     }
 }
+
+#[cfg(test)]
+#[path = "p2_a_tests.rs"]
+mod p2_a_tests;
+
+#[cfg(test)]
+#[path = "p2_b_tests.rs"]
+mod p2_b_tests;
+
+#[cfg(test)]
+#[path = "p2_c_tests.rs"]
+mod p2_c_tests;

@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 112,
-        "comments": 204,
+        "cards": 113,
+        "comments": 206,
         "checklists": 40,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-01T05:47:00Z",
+    "generatedAt": "2026-12-15T09:41:51Z",
     "selfHosted": true,
-    "boardRevision": 82,
-    "lastPatchId": "2026-12-01-launcher-l-r5-host-acceptance",
+    "boardRevision": 83,
+    "lastPatchId": "2026-12-15-web-v3-p2-event-integrity",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1237,6 +1237,16 @@
         "description": "Launcher 0.5.3: исправлен compose down → stopped → start при наличии подтверждённого runtime и обоих volumes. Наблюдатель before/switched/rebooted/stopped/restarted сверяет CLI/doctor/target, boot_id, Docker identity, PostgreSQL cluster и тестовую карточку, релиз и ABL package. A: 96 PASS, 1 Qt skip; B/D: живой Manjaro, две UTS-копии, reboot без ручного восстановления, stop/start, UI. Реальные update/rollback/reset/remove не входят. См. launcher/docs/L-R5-acceptance.md.",
         "priority": "high",
         "position": 49152,
+        "archivedAt": null
+      },
+      {
+        "id": "9b4b7585-f759-5d85-8b4b-5ffbf691dad8",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "P2: целостность идентичности и lifecycle web",
+        "description": "A: allocator replica_seq, frozen retry, атомарный приём history. B: известные tombstones, scope guards, запрет вывода удаления из частичного snapshot. C: coherence/recovery HOLD. Координатор: Dot 7/7 PG/Rust и restart после исправления Nostr ID фикстуры. Дополнен guard чужой карточки в snapshot; его PG-регрессия и штатный Docker gate требуют запуска. C — остаточные дефекты, HOLD.",
+        "priority": "high",
+        "position": 50176,
         "archivedAt": null
       }
     ],
@@ -2527,6 +2537,10 @@
       {
         "cardId": "69fbce1c-38bf-517a-a3be-f9cda43df5d6",
         "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "9b4b7585-f759-5d85-8b4b-5ffbf691dad8",
+        "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
       }
     ],
     "checklists": [
@@ -5397,6 +5411,18 @@
         "cardId": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
         "body": "patch 2026-12-01-launcher-l-r5-host-acceptance: L-R5 обнаружил, что штатный stop вызывает compose down, а L-R4 блокировал повторный start. Исправление в 0.5.3; B/D всё ещё ждёт хоста.",
         "createdAt": "2026-12-01T05:47:00Z"
+      },
+      {
+        "id": "e02877cf-787d-5f14-af16-f8db967d1cd0",
+        "cardId": "9b4b7585-f759-5d85-8b4b-5ffbf691dad8",
+        "body": "patch 2026-12-15-web-v3-p2-event-integrity: кандидат A/B, C только контрпримеры; runtime не подтверждён.\nКоординатор: Dot 7/7 PG/Rust и restart после исправления Nostr ID фикстуры. Дополнен guard чужой карточки в snapshot; его PG-регрессия и штатный Docker gate требуют запуска. C — остаточные дефекты, HOLD.",
+        "createdAt": "2026-12-15T09:41:51Z"
+      },
+      {
+        "id": "f0c636a6-c17b-59a8-bec1-b8f03833ffbf",
+        "cardId": "ef3df82e-9f39-5b31-913f-aeca988e646c",
+        "body": "patch 2026-12-15-web-v3-p2-event-integrity: P2 переносит независимые исправления в web; общий recovery остаётся открытым.\nКоординатор: Dot 7/7 PG/Rust и restart после исправления Nostr ID фикстуры. Дополнен guard чужой карточки в snapshot; его PG-регрессия и штатный Docker gate требуют запуска. C — остаточные дефекты, HOLD.",
+        "createdAt": "2026-12-15T09:41:51Z"
       }
     ],
     "boardAppearanceSettings": [],

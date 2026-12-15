@@ -335,6 +335,22 @@
             "status",
             "--require-ready"
           ]
+        },
+        {
+          "id": "p2-integrity",
+          "title": "P2: replica identity, lifecycle and recovery counterexamples (disposable PostgreSQL)",
+          "level": "build",
+          "requires": [
+            "docker",
+            "bash",
+            "python"
+          ],
+          "timeout": 7200,
+          "run": [
+            "bash",
+            "tools/p2_check.sh",
+            "all"
+          ]
         }
       ]
     },
