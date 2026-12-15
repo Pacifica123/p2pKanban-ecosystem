@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 107,
-        "comments": 193,
+        "cards": 113,
+        "comments": 211,
         "checklists": 40,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-01T02:41:00Z",
+    "generatedAt": "2026-12-15T09:41:53Z",
     "selfHosted": true,
-    "boardRevision": 76,
-    "lastPatchId": "2026-12-01-ecosystem-v3-open",
+    "boardRevision": 85,
+    "lastPatchId": "2026-12-15-ecosystem-v3-p3-product-ux",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1042,9 +1042,9 @@
       {
         "id": "b2f668cd-92ef-5fd0-b41b-b798aed8fbde",
         "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
-        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
         "title": "Фронт: скорость (код/сеть)",
-        "description": "Зачем: локализовать затраты до восстановления и на отзывчивость UI.\n\nГотово, когда: профиль по фазам, p50/p95 на одинаковых входах, парные замеры до/после; отдельно LAN/WAN, холодный/тёплый кеш, ABL release. Паузы Android 171/113/16 с исследовать независимо от reducer.",
+        "description": "Зачем: локализовать затраты до восстановления и на отзывчивость UI.\n\nГотово, когда: профиль по фазам, p50/p95 на одинаковых входах, парные замеры до/после; отдельно LAN/WAN, холодный/тёплый кеш, ABL release. Паузы Android 171/113/16 с исследовать независимо от reducer.\n\nP1-кандидат 15.12: transport pagination + durable scan hint + coalescing; автономные FAIL→PASS, тесты TypeScript/Jest/Android/relay требуются на хосте. Это не закрытие O1: Android p50/p95, CPU/native attribution и ABL остаются открыты.",
         "priority": "high",
         "position": 5120,
         "archivedAt": null
@@ -1052,21 +1052,21 @@
       {
         "id": "43b30228-2aa8-5b87-b83c-2e10b136825e",
         "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
-        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
         "title": "Фронт: комплекс мер (дебаг, разработка, диагностика, актуализация)",
-        "description": "Зачем: устранить слепые зоны диагностики и ускорить цикл.\n\nГотово, когда: attempt_id, фазы и исходы связывают журнал, UTS, R0 и сборку; отдельно учитывать lifecycle/heartbeat, число полученных, проверенных и применённых событий. Повторить один сценарий по отчёту.",
+        "description": "Зачем: устранить слепые зоны диагностики и ускорить цикл.\n\nГотово, когда: attempt_id, фазы и исходы связывают журнал, UTS, R0 и сборку; отдельно учитывать lifecycle/heartbeat, число полученных, проверенных и применённых событий. Повторить один сценарий по отчёту.\n\nP1-кандидат 15.12: trace v2, lifecycle/coverage/admission/dependency; локальные проверки A. R0/UTS/Atlas native-интеграция и поле B/D остаются открыты.",
         "priority": "high",
-        "position": 6144,
+        "position": 44032,
         "archivedAt": null
       },
       {
         "id": "a9861653-5ada-55d7-90dc-72518c9469cf",
         "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
-        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "columnId": "01a10f95-3881-7180-a590-42ae48360f07",
         "title": "Фронт: концептуально-философское",
         "description": "Зачем: определить логическое право состояния вне зависимости от транспорта.\n\nГотово, когда: формализованы локальная запись, допуск, доставка, достаточность хранения и восстановление; условный инвариант LAN/relay с предпосылками, контрпримерами и проверяемыми обязательствами.",
         "priority": "high",
-        "position": 7168,
+        "position": 22528,
         "archivedAt": null
       },
       {
@@ -1092,11 +1092,11 @@
       {
         "id": "74a33025-789c-556c-a31f-c2c063b9df27",
         "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
-        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
         "title": "Круглая аватарка аккаунта: flat/минимализм",
         "description": "Зачем и готово, когда: Круглый плоский аватар в местах текущего аватара; темы, узкий экран, пустое изображение, переключение аккаунта.",
         "priority": "medium",
-        "position": 9216,
+        "position": 50176,
         "archivedAt": null
       },
       {
@@ -1112,11 +1112,11 @@
       {
         "id": "c9e1c025-bcce-57df-ae99-afeb2b4f3359",
         "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
-        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
         "title": "Слова в чек-листах Android не обрезаются",
         "description": "Зачем и готово, когда: Длинный русский текст, одиночное длинное слово, узкая ширина, крупный шрифт, просмотр/редактирование; флажок доступен, строки не перекрываются.",
         "priority": "medium",
-        "position": 10240,
+        "position": 51200,
         "archivedAt": null
       },
       {
@@ -1187,6 +1187,66 @@
         "description": "Зачем: открыть v3 как сессию, не как SemVer-релиз.\n\nГотово, когда: 18/18 адресов на доске, старые сущности сохранены, WIP ≤ 2, три копии совпадают, первый цикл описан. Приёмка самого переноса — детерминированная, не приёмка задач v3.",
         "priority": "medium",
         "position": 32768,
+        "archivedAt": null
+      },
+      {
+        "id": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R1: обнаружение установок web и ABL вне checkout",
+        "description": "Цель: состояние установки не зависит от checkout, UTS, реестра действий или отсутствия launcher.json. A: Docker labels/images/mounts/health + pacman -Q, unknown при недоступности; CLI/GUI/doctor. B/D: сравнить несколько копий на хосте, не перезапуская bootstrap и не изменяя тома. L-R2 — постоянный runtime и перенос; L-R3 — восстановление control plane; L-R4 — управление из любой копии; L-R5 — приёмка после смены/удаления UTS и перезагрузки.",
+        "priority": "high",
+        "position": 45056,
+        "archivedAt": null
+      },
+      {
+        "id": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R2: постоянный runtime web и безопасный перенос",
+        "description": "Runtime вне checkout/workspace/UTS; штатный здоровый legacy deployment переносит state, active source, историю и backup без изменения Docker containers/images/volumes. A: модельные отказы, pending/retry, копирование и делегирование. B/D: dry-run → adopt-running → runtime-status; сравнить container/image IDs, URL и прежние данные. L-R3 autostart, L-R4 launcher actions и L-R5 reboot/delete остаются открытыми.",
+        "priority": "high",
+        "position": 46080,
+        "archivedAt": null
+      },
+      {
+        "id": "7a262133-6efd-5b6c-bc05-e0f4133f2147",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R3: восстановление control plane после перезагрузки",
+        "description": "Linux/systemd user supervisor из постоянного runtime L-R2, явное enable + linger, восстановление loopback control plane при готовом штатном deployment без Docker-мутаций и зависимости от checkout. A: 21 изолированный тест (в том числе реальный loopback), полный web unittest, синтаксис unit. B/D: включить на Manjaro, проверить новый boot ID, прежние containers/images/volumes, active/enabled, health и прежнюю доску. L-R4/L-R5 отдельно.",
+        "priority": "high",
+        "position": 47104,
+        "archivedAt": null
+      },
+      {
+        "id": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R4: управление установленными приложениями из любого launcher",
+        "description": "Web L-R2 runtime: start/stop/update/rollback/diagnostics/reset независимо от checkout, повторная проверка marker/Docker/state. ABL pacman: launch/status/remove без исходников, update из checkout. CLI/Qt/doctor используют общий маршрут. A: 85 PASS, 1 Qt skip; B/D: проверить на Manjaro, не удалять рабочий deployment. L-R5 отдельно.",
+        "priority": "high",
+        "position": 48128,
+        "archivedAt": null
+      },
+      {
+        "id": "69fbce1c-38bf-517a-a3be-f9cda43df5d6",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R5: приёмка независимости установки от checkout",
+        "description": "Launcher 0.5.3: исправлен compose down → stopped → start при наличии подтверждённого runtime и обоих volumes. Наблюдатель before/switched/rebooted/stopped/restarted сверяет CLI/doctor/target, boot_id, Docker identity, PostgreSQL cluster и тестовую карточку, релиз и ABL package. A: 96 PASS, 1 Qt skip; B/D: живой Manjaro, две UTS-копии, reboot без ручного восстановления, stop/start, UI. Реальные update/rollback/reset/remove не входят. См. launcher/docs/L-R5-acceptance.md.",
+        "priority": "high",
+        "position": 49152,
+        "archivedAt": null
+      },
+      {
+        "id": "9b4b7585-f759-5d85-8b4b-5ffbf691dad8",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "P2: целостность идентичности и lifecycle web",
+        "description": "A: allocator replica_seq, frozen retry, атомарный приём history. B: известные tombstones, scope guards, запрет вывода удаления из частичного snapshot. C: coherence/recovery HOLD. Координатор: Dot 7/7 PG/Rust и restart после исправления Nostr ID фикстуры. Дополнен guard чужой карточки в snapshot; его PG-регрессия и штатный Docker gate требуют запуска. C — остаточные дефекты, HOLD.",
+        "priority": "high",
+        "position": 52224,
         "archivedAt": null
       }
     ],
@@ -2437,6 +2497,50 @@
       {
         "cardId": "f5dba5cf-93df-5cdd-9934-7f8a3573b426",
         "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      },
+      {
+        "cardId": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "labelId": "01a15878-5ff4-745f-bf7f-c892478000fa"
+      },
+      {
+        "cardId": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
+        "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      },
+      {
+        "cardId": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "7a262133-6efd-5b6c-bc05-e0f4133f2147",
+        "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      },
+      {
+        "cardId": "7a262133-6efd-5b6c-bc05-e0f4133f2147",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
+        "labelId": "01a15878-5ff4-745f-bf7f-c892478000fa"
+      },
+      {
+        "cardId": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "69fbce1c-38bf-517a-a3be-f9cda43df5d6",
+        "labelId": "01a15878-5ff4-745f-bf7f-c892478000fa"
+      },
+      {
+        "cardId": "69fbce1c-38bf-517a-a3be-f9cda43df5d6",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "9b4b7585-f759-5d85-8b4b-5ffbf691dad8",
+        "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
       }
     ],
     "checklists": [
@@ -5241,6 +5345,114 @@
         "cardId": "ef3df82e-9f39-5b31-913f-aeca988e646c",
         "body": "patch 2026-12-01-ecosystem-v3-open: Изолированный probe исходного mobile reducer: clean S1=B, S0+S1=Snapshot card (FAIL), S0+D+S1=B, более новая применённая локальная правка=Local. Это не сетевой тест и не проверка очереди.",
         "createdAt": "2026-12-01T02:41:00Z"
+      },
+      {
+        "id": "669a324d-32ab-5efc-8def-aea053256366",
+        "cardId": "b2f668cd-92ef-5fd0-b41b-b798aed8fbde",
+        "body": "patch 2026-12-01-mobile-c1-pull-trace: C1: 120 Node proxy проб, синтетическое slicing-сравнение; паузы не локализованы. Следующий E1: trace code 32, WS/local одинаковые кадры, AB/BA, native/JS clocks; ABL A18 независимо. A partial, B/C/D OPEN. docs/ecosystem/v3/c1-decision.md.",
+        "createdAt": "2026-12-01T03:50:00Z"
+      },
+      {
+        "id": "aaa8b296-85a4-54ae-adea-2cb6aa27103d",
+        "cardId": "43b30228-2aa8-5b87-b83c-2e10b136825e",
+        "body": "patch 2026-12-01-mobile-c1-pull-trace: C1: интегрирован debug pull trace v1, проверка partial/EOSE, counts, export, cancel, debug off; изолированный A PASS, tsc/Jest обязательны при применении. APK code 32, B/C/D и R0/I3/overhead OPEN; не закрывать фронт. docs/ecosystem/v3/c1-decision.md.",
+        "createdAt": "2026-12-01T03:50:00Z"
+      },
+      {
+        "id": "9ef9f18d-0d5f-5b3c-bfcd-7ac3b87478da",
+        "cardId": "a9861653-5ada-55d7-90dc-72518c9469cf",
+        "body": "patch 2026-12-01-mobile-c1-pull-trace: C1: приняты условные I-route/I-conv/I-recovery как критерии, не реализация. Запланировано до oracle/review W1; 10 обязательств, реальная сеть/epoch OPEN. docs/ecosystem/v3/c1-decision.md.",
+        "createdAt": "2026-12-01T03:50:00Z"
+      },
+      {
+        "id": "16678802-9bd9-5979-94ea-e98bd0ecb491",
+        "cardId": "ef3df82e-9f39-5b31-913f-aeca988e646c",
+        "body": "patch 2026-12-01-mobile-c1-pull-trace: C1: эксперимент 22/47→47/47 повторён отдельно, journal serialization PASS; HOLD на выпуск reducer: producer value/stamp incoherence, web cached join/seq, nested/move/epoch. Матрица и не-гейтящий probe сохранены; W1 web-first, совместимость до mobile; WIP сохраняется. docs/ecosystem/v3/c1-decision.md.",
+        "createdAt": "2026-12-01T03:50:00Z"
+      },
+      {
+        "id": "2f7cdb30-613e-5049-a27b-e62d08de5d47",
+        "cardId": "ed0e0686-2a26-5134-ac1a-50de80465fec",
+        "body": "patch 2026-12-01-mobile-c1-pull-trace: C1: локальная схема pull trace v1 — вход будущего визуализатора. EOSE≠coverage; react_effect≠native paint; при отсутствии фаз unknown. Viewer пока не реализован; не закрывать задачу.",
+        "createdAt": "2026-12-01T03:50:00Z"
+      },
+      {
+        "id": "03164004-07cc-54c0-9c6a-570bf6aa7f0c",
+        "cardId": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "body": "patch 2026-12-01-launcher-l-r1-discovery: L-R1 — read-only host discovery для web и ABL; независимые CLI/GUI/doctor, отрицательное свидетельство отделено от ошибки, действия с чужим deployment блокированы. A: тесты на подменных ответах Docker/pacman. B/D: реальные установки, без перезапуска, подтверждение после смены копии; не считать L-R2–L-R5 выполненными.",
+        "createdAt": "2026-12-01T04:50:00Z"
+      },
+      {
+        "id": "001a20e7-dfa3-56b9-8b52-f2ab96a15498",
+        "cardId": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
+        "body": "patch 2026-12-01-web-l-r2-persistent-runtime: L-R2 — независимый пользовательский runtime, перенос штатного здорового deployment без Docker-мутаций; сохранены active source, история и backup, новый control plane только после проверок. A: 93 Python-теста PASS, Compose CLI отсутствует; B/D: фактическая миграция и данные на Manjaro не подтверждены. L-R1 принят за базу по предположению владельца, не как новый хостовый отчёт. docs/deployment/persistent-runtime-l-r2.md.",
+        "createdAt": "2026-12-01T05:07:00Z"
+      },
+      {
+        "id": "053b9aea-cd8c-5372-9693-5e8354d54c97",
+        "cardId": "7a262133-6efd-5b6c-bc05-e0f4133f2147",
+        "body": "patch 2026-12-01-web-l-r3-control-autostart: L-R3 — systemd user unit с явным enable/linger, проверкой Docker daemon/health, восстановлением только control plane. A: 114 Python-тестов PASS (21 L-R3), unit syntax PASS; B/D: реальный systemd/Docker/reboot не подтверждён. L-R1/L-R2 приняты за базу по предположению владельца, без новых хостовых доказательств. См. web/docs/deployment/control-autostart-l-r3.md.",
+        "createdAt": "2026-12-01T05:29:22Z"
+      },
+      {
+        "id": "07da1bea-395a-54a7-a081-b221cbecbea8",
+        "cardId": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
+        "body": "patch 2026-12-01-launcher-l-r4-installed-management: L-R4 — общий управляющий маршрут для CLI/Qt/doctor, подтверждённый runtime web и системный пакет ABL. A: 85 PASS, 1 Qt skip, реальный Python child fixture; B/D: живые Docker/pacman/Qt не проверены. L-R1–L-R3 приняты по условию, не как новый хостовый отчёт. См. launcher/docs/L-R.md.",
+        "createdAt": "2026-12-01T05:44:29Z"
+      },
+      {
+        "id": "13825a94-ab4c-55e7-b168-edfd5806aa26",
+        "cardId": "69fbce1c-38bf-517a-a3be-f9cda43df5d6",
+        "body": "patch 2026-12-01-launcher-l-r5-host-acceptance: L-R5: модельный FAIL→PASS для compose down с сохранёнными volumes; 5-стадийный B-наблюдатель и D-протокол. A: 96 PASS, 1 Qt skip; B/D OPEN. Предшествующие этапы приняты по условию, не по хостовому отчёту.",
+        "createdAt": "2026-12-01T05:47:00Z"
+      },
+      {
+        "id": "d63b4eb3-0491-5c16-8ac0-c11d099a9eec",
+        "cardId": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
+        "body": "patch 2026-12-01-launcher-l-r5-host-acceptance: L-R5 обнаружил, что штатный stop вызывает compose down, а L-R4 блокировал повторный start. Исправление в 0.5.3; B/D всё ещё ждёт хоста.",
+        "createdAt": "2026-12-01T05:47:00Z"
+      },
+      {
+        "id": "e02877cf-787d-5f14-af16-f8db967d1cd0",
+        "cardId": "9b4b7585-f759-5d85-8b4b-5ffbf691dad8",
+        "body": "patch 2026-12-15-web-v3-p2-event-integrity: кандидат A/B, C только контрпримеры; runtime не подтверждён.\nКоординатор: Dot 7/7 PG/Rust и restart после исправления Nostr ID фикстуры. Дополнен guard чужой карточки в snapshot; его PG-регрессия и штатный Docker gate требуют запуска. C — остаточные дефекты, HOLD.",
+        "createdAt": "2026-12-15T09:41:51Z"
+      },
+      {
+        "id": "f0c636a6-c17b-59a8-bec1-b8f03833ffbf",
+        "cardId": "ef3df82e-9f39-5b31-913f-aeca988e646c",
+        "body": "patch 2026-12-15-web-v3-p2-event-integrity: P2 переносит независимые исправления в web; общий recovery остаётся открытым.\nКоординатор: Dot 7/7 PG/Rust и restart после исправления Nostr ID фикстуры. Дополнен guard чужой карточки в snapshot; его PG-регрессия и штатный Docker gate требуют запуска. C — остаточные дефекты, HOLD.",
+        "createdAt": "2026-12-15T09:41:51Z"
+      },
+      {
+        "id": "49b24d0b-9dfc-55b5-932f-d210db30d10d",
+        "cardId": "b2f668cd-92ef-5fd0-b41b-b798aed8fbde",
+        "body": "patch 2026-12-15-mobile-p1-relay-progress: P1 candidate: 500 known → older event PASS; 3501 across restart PASS; same-timestamp overflow remains unproven; Android p50/p95 and native profiler pending B/D.\nКоординатор: 19 контролируемых сценариев, включая поддельный дубликат, Board после Activity и разные полномочия. Полный tsc/Jest и APK33/поле — OPEN. Покрытие не гарантировано; pending — исходящая очередь.",
+        "createdAt": "2026-12-15T09:41:52Z"
+      },
+      {
+        "id": "47f00884-bab4-5cca-a7d1-0834ee6c2674",
+        "cardId": "43b30228-2aa8-5b87-b83c-2e10b136825e",
+        "body": "patch 2026-12-15-mobile-p1-relay-progress: P1 trace v2 (foreground/background/unknown, coverage, admission, journal, replay, observed), partial/no-EOSE; automated synthetic checks PASS, physical APK33 B/D pending.\nКоординатор: 19 контролируемых сценариев, включая поддельный дубликат, Board после Activity и разные полномочия. Полный tsc/Jest и APK33/поле — OPEN. Покрытие не гарантировано; pending — исходящая очередь.",
+        "createdAt": "2026-12-15T09:41:52Z"
+      },
+      {
+        "id": "9cc7edf9-908d-585f-b1dd-86bc971f8b23",
+        "cardId": "74a33025-789c-556c-a31f-c2c063b9df27",
+        "body": "patch 2026-12-15-ecosystem-v3-p3-product-ux: Web: круглый инициал с темой и доступным меню; Android: круглый инициал в настройках аккаунта. Изображения отсутствуют в текущем контракте сессии, ABL не имеет аккаунтного аватара. Исходники и тесты кандидата; после обязательных gate остаётся B/D, смена аккаунта и 4 темы.\nКоординатор: Dot для отдельного P3 — Jest 241/241 после правки селектора, Web 110/110, build и Metro export PASS. Совокупные проверки и Android native OPEN. Итоговый APK 33 / 2.1.1.",
+        "createdAt": "2026-12-15T09:41:53Z"
+      },
+      {
+        "id": "362fe1c2-870b-5a7d-8d86-6f44f26bfb64",
+        "cardId": "c9e1c025-bcce-57df-ae99-afeb2b4f3359",
+        "body": "patch 2026-12-15-ecosystem-v3-p3-product-ux: Android: полный текст, адаптивное расположение кнопок, многострочный редактор и добавление с ростом высоты; режим гостя и встроенная доска учтены. Исходники и тесты кандидата; после обязательных gate остаётся B/D на APK (ширина, масштаб шрифта, клавиатура, прокрутка, жесты).\nКоординатор: Dot для отдельного P3 — Jest 241/241 после правки селектора, Web 110/110, build и Metro export PASS. Совокупные проверки и Android native OPEN. Итоговый APK 33 / 2.1.1.",
+        "createdAt": "2026-12-15T09:41:53Z"
+      },
+      {
+        "id": "5fbb47be-caeb-5ff8-940b-84cd5f8770e3",
+        "cardId": "3f4e4dff-0251-55d8-96ef-9d21fa479f1f",
+        "body": "patch 2026-12-15-ecosystem-v3-p3-product-ux: Хранилище customProperties допускает расширение; каталог Board/BoardResponse/BoardSummary не несёт appearance. Не реализован локальный суррогат или N+1 запросы; предложена минимальная спецификация проекции каталога и проверки совместимости в docs/ecosystem/v3/p3-product-ux.md. Решение владельца/координатора остаётся открытым.\nКоординатор: Dot для отдельного P3 — Jest 241/241 после правки селектора, Web 110/110, build и Metro export PASS. Совокупные проверки и Android native OPEN. Итоговый APK 33 / 2.1.1.",
+        "createdAt": "2026-12-15T09:41:53Z"
       }
     ],
     "boardAppearanceSettings": [],

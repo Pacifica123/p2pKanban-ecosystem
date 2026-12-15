@@ -14,7 +14,7 @@
         "boards": 1,
         "columns": 8,
         "cards": 113,
-        "comments": 208,
+        "comments": 211,
         "checklists": 40,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-15T09:41:52Z",
+    "generatedAt": "2026-12-15T09:41:53Z",
     "selfHosted": true,
-    "boardRevision": 84,
-    "lastPatchId": "2026-12-15-mobile-p1-relay-progress",
+    "boardRevision": 85,
+    "lastPatchId": "2026-12-15-ecosystem-v3-p3-product-ux",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1092,11 +1092,11 @@
       {
         "id": "74a33025-789c-556c-a31f-c2c063b9df27",
         "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
-        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
         "title": "Круглая аватарка аккаунта: flat/минимализм",
         "description": "Зачем и готово, когда: Круглый плоский аватар в местах текущего аватара; темы, узкий экран, пустое изображение, переключение аккаунта.",
         "priority": "medium",
-        "position": 9216,
+        "position": 50176,
         "archivedAt": null
       },
       {
@@ -1112,11 +1112,11 @@
       {
         "id": "c9e1c025-bcce-57df-ae99-afeb2b4f3359",
         "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
-        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
         "title": "Слова в чек-листах Android не обрезаются",
         "description": "Зачем и готово, когда: Длинный русский текст, одиночное длинное слово, узкая ширина, крупный шрифт, просмотр/редактирование; флажок доступен, строки не перекрываются.",
         "priority": "medium",
-        "position": 10240,
+        "position": 51200,
         "archivedAt": null
       },
       {
@@ -1246,7 +1246,7 @@
         "title": "P2: целостность идентичности и lifecycle web",
         "description": "A: allocator replica_seq, frozen retry, атомарный приём history. B: известные tombstones, scope guards, запрет вывода удаления из частичного snapshot. C: coherence/recovery HOLD. Координатор: Dot 7/7 PG/Rust и restart после исправления Nostr ID фикстуры. Дополнен guard чужой карточки в snapshot; его PG-регрессия и штатный Docker gate требуют запуска. C — остаточные дефекты, HOLD.",
         "priority": "high",
-        "position": 50176,
+        "position": 52224,
         "archivedAt": null
       }
     ],
@@ -5435,6 +5435,24 @@
         "cardId": "43b30228-2aa8-5b87-b83c-2e10b136825e",
         "body": "patch 2026-12-15-mobile-p1-relay-progress: P1 trace v2 (foreground/background/unknown, coverage, admission, journal, replay, observed), partial/no-EOSE; automated synthetic checks PASS, physical APK33 B/D pending.\nКоординатор: 19 контролируемых сценариев, включая поддельный дубликат, Board после Activity и разные полномочия. Полный tsc/Jest и APK33/поле — OPEN. Покрытие не гарантировано; pending — исходящая очередь.",
         "createdAt": "2026-12-15T09:41:52Z"
+      },
+      {
+        "id": "9cc7edf9-908d-585f-b1dd-86bc971f8b23",
+        "cardId": "74a33025-789c-556c-a31f-c2c063b9df27",
+        "body": "patch 2026-12-15-ecosystem-v3-p3-product-ux: Web: круглый инициал с темой и доступным меню; Android: круглый инициал в настройках аккаунта. Изображения отсутствуют в текущем контракте сессии, ABL не имеет аккаунтного аватара. Исходники и тесты кандидата; после обязательных gate остаётся B/D, смена аккаунта и 4 темы.\nКоординатор: Dot для отдельного P3 — Jest 241/241 после правки селектора, Web 110/110, build и Metro export PASS. Совокупные проверки и Android native OPEN. Итоговый APK 33 / 2.1.1.",
+        "createdAt": "2026-12-15T09:41:53Z"
+      },
+      {
+        "id": "362fe1c2-870b-5a7d-8d86-6f44f26bfb64",
+        "cardId": "c9e1c025-bcce-57df-ae99-afeb2b4f3359",
+        "body": "patch 2026-12-15-ecosystem-v3-p3-product-ux: Android: полный текст, адаптивное расположение кнопок, многострочный редактор и добавление с ростом высоты; режим гостя и встроенная доска учтены. Исходники и тесты кандидата; после обязательных gate остаётся B/D на APK (ширина, масштаб шрифта, клавиатура, прокрутка, жесты).\nКоординатор: Dot для отдельного P3 — Jest 241/241 после правки селектора, Web 110/110, build и Metro export PASS. Совокупные проверки и Android native OPEN. Итоговый APK 33 / 2.1.1.",
+        "createdAt": "2026-12-15T09:41:53Z"
+      },
+      {
+        "id": "5fbb47be-caeb-5ff8-940b-84cd5f8770e3",
+        "cardId": "3f4e4dff-0251-55d8-96ef-9d21fa479f1f",
+        "body": "patch 2026-12-15-ecosystem-v3-p3-product-ux: Хранилище customProperties допускает расширение; каталог Board/BoardResponse/BoardSummary не несёт appearance. Не реализован локальный суррогат или N+1 запросы; предложена минимальная спецификация проекции каталога и проверки совместимости в docs/ecosystem/v3/p3-product-ux.md. Решение владельца/координатора остаётся открытым.\nКоординатор: Dot для отдельного P3 — Jest 241/241 после правки селектора, Web 110/110, build и Metro export PASS. Совокупные проверки и Android native OPEN. Итоговый APK 33 / 2.1.1.",
+        "createdAt": "2026-12-15T09:41:53Z"
       }
     ],
     "boardAppearanceSettings": [],

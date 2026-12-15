@@ -26,6 +26,7 @@ import { getBackendVersion } from '../../shared/api/endpoints';
 import { mobileSoftware } from '../../shared/errorReport/collect';
 import { buildPatchLabel, mobileBuildPatch } from '../../shared/buildPatch';
 import { setDebugMode, useDebugMode } from '../../shared/debug/debugMode';
+import { accountInitial } from '../../shared/ui/accountInitial';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 
@@ -222,13 +223,24 @@ export function SettingsScreen({ navigation }: Props) {
 
       <Panel style={styles.panel}>
         <SectionTitle title="Аккаунт" />
-        <View style={styles.valueBlock}>
-          <Text style={[styles.primaryValue, { color: colors.text }]}>
-            {auth.user?.displayName}
-          </Text>
-          <Text style={[styles.secondaryValue, { color: colors.muted }]}>
-            {auth.user?.email}
-          </Text>
+        <View style={styles.accountRow}>
+          <View
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.accountAvatar, { backgroundColor: colors.accent }]}
+          >
+            <Text maxFontSizeMultiplier={1.5} style={[styles.accountInitial, { color: colors.onAccent }]}>
+              {accountInitial(auth.user?.displayName, auth.user?.email)}
+            </Text>
+          </View>
+          <View style={styles.valueBlock}>
+            <Text style={[styles.primaryValue, { color: colors.text }]} textBreakStrategy="simple">
+              {auth.user?.displayName?.trim() || 'Пользователь'}
+            </Text>
+            <Text style={[styles.secondaryValue, { color: colors.muted }]} textBreakStrategy="simple">
+              {auth.user?.email}
+            </Text>
+          </View>
         </View>
         <Text style={[styles.caption, { color: colors.muted }]}>
           {auth.isOfflineSession ? 'Открыта сохранённая офлайн-сессия' : 'Сеанс подтверждён узлом'}
@@ -341,7 +353,27 @@ const styles = StyleSheet.create({
   panel: {
     gap: spacing.md,
   },
+  accountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  accountAvatar: {
+    width: 40,
+    height: 40,
+    flexShrink: 0,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  accountInitial: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
   valueBlock: {
+    flex: 1,
+    minWidth: 0,
     gap: spacing.xs,
   },
   primaryValue: {

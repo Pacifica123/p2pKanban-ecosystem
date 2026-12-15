@@ -258,6 +258,67 @@
           ]
         },
         {
+          "id": "frontend-deps",
+          "title": "Web frontend: locked dependencies (только UTS/лаборатория)",
+          "level": "build",
+          "cwd": "frontend",
+          "requires": [
+            "npm"
+          ],
+          "timeout": 1800,
+          "run": [
+            "npm",
+            "ci",
+            "--offline",
+            "--no-audit",
+            "--no-fund"
+          ],
+          "runOnline": [
+            "npm",
+            "ci",
+            "--prefer-offline",
+            "--no-audit",
+            "--no-fund"
+          ],
+          "note": "Только в расходуемой копии. --allow-network разрешает загрузку пакетов."
+        },
+        {
+          "id": "frontend-vitest",
+          "title": "Web frontend: полный Vitest",
+          "level": "build",
+          "cwd": "frontend",
+          "requires": [
+            "npm"
+          ],
+          "needs": [
+            "frontend-deps"
+          ],
+          "timeout": 600,
+          "run": [
+            "npm",
+            "run",
+            "test:run"
+          ]
+        },
+        {
+          "id": "frontend-build",
+          "title": "Web frontend: TypeScript + Vite",
+          "level": "build",
+          "cwd": "frontend",
+          "requires": [
+            "npm"
+          ],
+          "needs": [
+            "frontend-deps"
+          ],
+          "timeout": 600,
+          "run": [
+            "npm",
+            "run",
+            "build"
+          ]
+        },
+        {
           "id": "images",
           "title": "Образы backend и web собираются в Docker",
           "level": "build",

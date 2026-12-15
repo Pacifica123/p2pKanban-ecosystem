@@ -15,6 +15,7 @@ import { SourceUpdateSurface } from '@/features/system/components/SourceUpdateSu
 import { apiRequest } from '@/shared/api/client';
 import { trace } from '@/shared/errorReport/journal';
 import { useDebugMode } from '@/shared/debug/debugMode';
+import { accountInitial } from '@/shared/ui/accountInitial';
 
 const NAV_COLLAPSED_KEY = 'p2pkanban:navigation-collapsed';
 
@@ -186,14 +187,14 @@ export function MainLayout() {
           </div>
 
           <details className="account-menu">
-            <summary className="account-menu__summary">
-              <span className="account-menu__avatar">{(user?.displayName || user?.email || '?').slice(0, 1).toUpperCase()}</span>
-              <span className="account-menu__name">{user?.displayName || 'Пользователь'}</span>
+            <summary className="account-menu__summary" aria-label={`Аккаунт: ${user?.displayName?.trim() || user?.email?.trim() || 'Пользователь'}`}>
+              <span className="account-menu__avatar" aria-hidden="true">{accountInitial(user?.displayName, user?.email)}</span>
+              <span className="account-menu__name">{user?.displayName?.trim() || user?.email?.trim() || 'Пользователь'}</span>
               <Icon name="chevron" size={15} />
             </summary>
             <div className="account-menu__popover">
               <div className="account-menu__identity">
-                <strong>{user?.displayName || 'Пользователь'}</strong>
+                <strong>{user?.displayName?.trim() || 'Пользователь'}</strong>
                 <span>{user?.email}</span>
               </div>
               <Button variant="ghost" onClick={() => void signOutCurrent()}>

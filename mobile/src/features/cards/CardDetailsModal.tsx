@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { radius, spacing, useAppColors } from '../../app/theme';
+import { ChecklistHeading, ChecklistItemRow, ChecklistTextField } from './ChecklistControls';
 import type { LocalBoardRuntime } from '../localFirst/useLocalBoard';
 import type {
   BoardColumn,
@@ -617,7 +618,7 @@ export function CardDetailsModal({
           >
             {editingChecklist?.id === checklist.id ? (
               <View style={styles.inlineEditor}>
-                <Field
+                <ChecklistTextField
                   label="Название чек-листа"
                   value={editingChecklist.title}
                   onChangeText={(value) => setEditingChecklist({ ...editingChecklist, title: value })}
@@ -628,29 +629,17 @@ export function CardDetailsModal({
                 </View>
               </View>
             ) : (
-              <View style={styles.entityHeader}>
-                <Text style={[styles.checklistTitle, { color: colors.text }]}> 
-                  {checklist.title}
-                </Text>
-                {!readOnly ? <><SmallAction
-                  label="✎"
-                  onPress={() => setEditingChecklist({
-                    id: checklist.id,
-                    title: checklist.title,
-                  })}
-                />
-                <SmallAction
-                  label="×"
-                  danger
-                  onPress={() => confirmDeleteChecklist(checklist.id, checklist.title)}
-                /></> : null}
-              </View>
+              <ChecklistHeading
+                title={checklist.title}
+                onEdit={readOnly ? undefined : () => setEditingChecklist({ id: checklist.id, title: checklist.title })}
+                onDelete={readOnly ? undefined : () => confirmDeleteChecklist(checklist.id, checklist.title)}
+              />
             )}
 
             {checklist.items.map((item) => (
               editingItem?.id === item.id ? (
                 <View key={item.id} style={styles.inlineEditor}>
-                  <Field
+                  <ChecklistTextField
                     label="Текст пункта"
                     value={editingItem.title}
                     onChangeText={(value) => setEditingItem({ ...editingItem, title: value })}
@@ -661,56 +650,16 @@ export function CardDetailsModal({
                   </View>
                 </View>
               ) : (
-                <View key={item.id} style={styles.checklistItemRow}>
-                  <Pressable
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: item.isDone }}
-                    disabled={readOnly}
-                    onPress={() => void toggleItem(checklist.id, item.id, !item.isDone)}
-                    style={({ pressed }) => [
-                      styles.checklistItem,
-                      { opacity: pressed || busyKey === `item.toggle:${item.id}` ? 0.58 : 1 },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.checkbox,
-                        {
-                          backgroundColor: item.isDone ? colors.accent : 'transparent',
-                          borderColor: item.isDone ? colors.accent : colors.border,
-                        },
-                      ]}
-                    >
-                      {item.isDone ? (
-                        <Text style={[styles.checkboxMark, { color: colors.onAccent }]}>✓</Text>
-                      ) : null}
-                    </View>
-                    <Text
-                      style={[
-                        styles.checklistItemText,
-                        {
-                          color: item.isDone ? colors.muted : colors.text,
-                          textDecorationLine: item.isDone ? 'line-through' : 'none',
-                        },
-                      ]}
-                    >
-                      {item.title}
-                    </Text>
-                  </Pressable>
-                  {!readOnly ? <><SmallAction
-                    label="✎"
-                    onPress={() => setEditingItem({
-                      checklistId: checklist.id,
-                      id: item.id,
-                      title: item.title,
-                    })}
-                  />
-                  <SmallAction
-                    label="×"
-                    danger
-                    onPress={() => confirmDeleteItem(checklist.id, item.id, item.title)}
-                  /></> : null}
-                </View>
+                <ChecklistItemRow
+                  key={item.id}
+                  title={item.title}
+                  isDone={item.isDone}
+                  readOnly={readOnly}
+                  busy={busyKey === `item.toggle:${item.id}`}
+                  onToggle={() => void toggleItem(checklist.id, item.id, !item.isDone)}
+                  onEdit={() => setEditingItem({ checklistId: checklist.id, id: item.id, title: item.title })}
+                  onDelete={() => confirmDeleteItem(checklist.id, item.id, item.title)}
+                />
               )
             ))}
             {!checklist.items.length ? (
@@ -720,7 +669,7 @@ export function CardDetailsModal({
             ) : null}
             {!readOnly ? <View style={styles.composerRow}>
               <View style={styles.composerField}>
-                <Field
+                <ChecklistTextField
                   label="Новый пункт"
                   value={newItemByChecklist[checklist.id] || ''}
                   onChangeText={(value) => setNewItemByChecklist((current) => ({
@@ -732,7 +681,7 @@ export function CardDetailsModal({
               </View>
               <Button
                 label="+"
-                compact
+                accessibilityLabel="Добавить пункт"
                 variant="primary"
                 disabled={!(newItemByChecklist[checklist.id] || '').trim()}
                 onPress={() => void createItem(checklist.id)}
@@ -742,7 +691,7 @@ export function CardDetailsModal({
         ))}
         {!readOnly ? <View style={styles.composerRow}>
           <View style={styles.composerField}>
-            <Field
+            <ChecklistTextField
               label="Новый чек-лист"
               value={newChecklistTitle}
               onChangeText={setNewChecklistTitle}
@@ -751,7 +700,7 @@ export function CardDetailsModal({
           </View>
           <Button
             label="+"
-            compact
+            accessibilityLabel="Добавить чек-лист"
             variant="primary"
             disabled={!newChecklistTitle.trim()}
             onPress={() => void createChecklist()}
@@ -993,57 +942,21 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  entityHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  checklistTitle: {
-    flex: 1,
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '800',
-  },
-  checklistItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  checklistItem: {
-    minHeight: 38,
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: 6,
-  },
-  checkboxMark: {
-    fontSize: 14,
-    fontWeight: '900',
-  },
-  checklistItemText: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 19,
-  },
   emptyChecklist: {
     fontSize: 12,
     lineHeight: 17,
   },
   composerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-end',
     gap: spacing.xs,
   },
   composerField: {
-    flex: 1,
+    flexBasis: 176,
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
   inlineEditor: {
     gap: spacing.xs,

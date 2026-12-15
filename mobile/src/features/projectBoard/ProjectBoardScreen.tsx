@@ -119,9 +119,9 @@ function CardDetails({ card }: { card: ProjectBoardCardView }) {
       <Text style={[styles.body, { color: colors.text }]}>{card.description || 'Без описания.'}</Text>
       {card.checklists.map((checklist) => (
         <View key={checklist.id} style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>{checklist.title}</Text>
+          <Text textBreakStrategy="simple" style={[styles.sectionTitle, { color: colors.text }]}>{checklist.title}</Text>
           {checklist.items.map((item) => (
-            <Text key={item.id} style={[styles.body, { color: item.isDone ? colors.muted : colors.text }]}>
+            <Text key={item.id} textBreakStrategy="simple" style={[styles.checklistBody, { color: item.isDone ? colors.muted : colors.text }]}>
               {item.isDone ? '✓' : '○'} {item.title}
             </Text>
           ))}
@@ -159,6 +159,7 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12 },
   details: { gap: spacing.sm },
   body: { fontSize: 14, lineHeight: 20 },
+  checklistBody: { fontSize: 14 },
   section: { gap: 4 },
   sectionTitle: { fontSize: 15, fontWeight: '700', marginTop: spacing.xs },
   comment: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.sm, gap: 2 },
