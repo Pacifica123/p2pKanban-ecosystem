@@ -687,9 +687,20 @@ def launcher_entry_vectors() -> dict:
     }
 
 
+def recovery_vectors() -> dict:
+    tag = "example.r1"
+    parts = [c.sign_event(SK["node"], 1979, body, T0, [["d", tag+".p"]]) for body in ("first", "second")]
+    ids = [e["id"] for e in parts]
+    head = c.sign_event(SK["node"], 1979, json.dumps({"v":1, "ids":ids}), T0+1, [["d", tag]])
+    return {"board-recovery/1/vectors/pages.json": {
+        "head": head, "parts": parts[::-1], "assembled": "firstsecond",
+        "invalid": [{"v":1,"ids":[]}, {"v":1,"ids":ids[:1]*2}, {"v":2,"ids":ids}, {"v":1,"ids":["xyz"]}]
+    }}
+
+
 def build() -> dict:
     out = {}
     for part in (keys_vector, ring_scenarios, sealed_vectors, keyring_vectors, rendezvous_vectors, error_report_vectors,
-                 project_board_vectors, launcher_entry_vectors):
+                 project_board_vectors, launcher_entry_vectors, recovery_vectors):
         out.update(part())
     return out

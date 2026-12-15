@@ -3,6 +3,8 @@ import {useAuth} from '../auth/AuthProvider';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { recoverFromWriters, recoveryDigest } from '../roaming/recovery';
+import { loadJournal, projectJournal, serializeReplica } from '../roaming/journal';
 import { useNetwork } from '../../app/NetworkProvider';
 import { ApiError, isNetworkError } from '../../shared/api/client';
 import { startPullTrace, type PullTrace, type PullTrigger } from '../../shared/debug/pullTrace';
@@ -98,6 +100,7 @@ export interface LocalBoardRuntime {
   canEdit: boolean;
   syncMode: 'node' | 'roaming';
   relayCount: number;
+  recoveryStatus?: 'checking'|'unavailable'|'different'|'matched';
   lastError: string | null;
   refresh: () => Promise<void>;
   retryFailed: () => Promise<void>;
@@ -247,6 +250,14 @@ export function useLocalBoard(
   const [flushing, setFlushing] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
   const [syncMode, setSyncMode] = useState<'node' | 'roaming'>('node');
+  const [proof,setProof] = useState<{targets:string[];incomplete:boolean}|null>(null);
+  const recoveryBusy = useRef<AbortSignal|null>(null);
+  const recoveryStatus = useMemo(() => {
+    if (!proof) return 'checking' as const;
+    if (proof.incomplete || !proof.targets.length || !snapshot) return 'unavailable' as const;
+    const digest = recoveryDigest(snapshot);
+    return proof.targets.every(t => t === digest) ? 'matched' as const : 'different' as const;
+  }, [proof,snapshot]);
   const [relayCount, setRelayCount] = useState(0);
   const [locallyHidden, setLocallyHidden] = useState<LocallyHiddenCard[]>([]);
   const snapshotRef = useRef<LocalBoardSnapshot | null>(null);
@@ -297,6 +308,45 @@ export function useLocalBoard(
       pending.attempt.mark('observed','point',{snapshot:Number(Boolean(snapshot))},'ok');
     }
   });
+
+  // The board repair path does not queue behind a historical scan, flush
+  // or Activity. Only the local projection is serialized with user edits.
+  const checkWriters = useCallback(async () => {
+    const signal = lifecycleRef.current.signal;
+    if (!isOnlineRef.current || signal.aborted || recoveryBusy.current === signal) return;
+    recoveryBusy.current = signal;
+    try {
+      const cap = await loadRoamingCapability(boardId);
+      if (!cap || cap.workspaceId !== workspaceId || signal.aborted) return;
+      const result = await recoverFromWriters(cap,snapshotRef.current,signal);
+      await runSerialized(async () => {
+        throwIfCanceled(signal);
+        const queue = await loadOperationQueue();
+        const journal = await serializeReplica(() => loadJournal(cap,snapshotRef.current));
+        const represented = new Set(journal.events.flatMap(e => [e.eventId,e.payload._replacesLocalOperation]));
+        if (queue.some(op => op.boardId === boardId && !represented.has(op.id))) {
+          setProof({targets:[],incomplete:true});
+          return;
+        }
+        const {snapshot: restored,state} = projectJournal(journal);
+        if (!restored) throw new Error('Нет локальной проекции.');
+        const hidden = await pruneLocallyHiddenCards(boardId,Object.keys(state.tombstones));
+        throwIfCanceled(signal);
+        const visible = applyLocalCardVisibility(restored,hidden);
+        if (JSON.stringify(visible) !== JSON.stringify(snapshotRef.current)) {
+          await persistBoardAndQueue(visible,queue);
+          throwIfCanceled(signal);
+          setLocallyHidden(hidden);
+          applyState(visible,queue);
+        }
+        setProof(result);
+      });
+    } catch {
+      if (!signal.aborted) setProof({targets:[],incomplete:true});
+    } finally {
+      if (recoveryBusy.current === signal) recoveryBusy.current = null;
+    }
+  }, [applyState,boardId,runSerialized,workspaceId]);
 
   const noteResult = useCallback((error: unknown) => {
     if (isSyncCanceled(error) || lifecycleRef.current.signal.aborted) return;
@@ -353,7 +403,7 @@ export function useLocalBoard(
             const queue = await loadOperationQueue();
             // Do not overwrite legacy optimistic edits absent from the roaming
             // journal just to reconcile an unchanged full pull.
-            if (!relay.changed && queue.some(op => op.boardId === boardId && !canPublishThroughRoaming(op))) {
+            if (queue.some(op => op.boardId === boardId && !canPublishThroughRoaming(op))) {
               attempt?.mark('recover','point',{},'skipped');
               return;
             }
@@ -667,6 +717,7 @@ export function useLocalBoard(
     lastFullPullRef.current = 0;
     failuresRef.current = 0;
     retryAtRef.current = 0;
+    setProof(null);
     setHydrated(false);
     snapshotRef.current = null;
     setSnapshot(null);
@@ -732,6 +783,7 @@ export function useLocalBoard(
 
   useEffect(() => {
     if (!isOnline || !hydrated || !screenActive) return;
+    void checkWriters();
     let foreground = AppState.currentState === 'active';
     let running = false;
     const synchronize = async (full: boolean, trigger: PullTrigger) => {
@@ -746,12 +798,13 @@ export function useLocalBoard(
       }
     };
     const timer = setInterval(() => { void synchronize(false, 'interval'); }, SYNC_INTERVAL_MS);
+    const checkTimer = setInterval(() => { if (foreground) void checkWriters(); }, 45_000);
     const subscription = AppState.addEventListener('change', state => {
       foreground = state === 'active';
-      if (foreground) void synchronize(true, 'resume');
+      if (foreground) { void checkWriters(); void synchronize(true, 'resume'); }
     });
-    return () => { clearInterval(timer); subscription.remove(); };
-  }, [hydrated, isOnline, screenActive, networkType]);
+    return () => { clearInterval(timer); clearInterval(checkTimer); subscription.remove(); };
+  }, [hydrated, isOnline, screenActive, networkType, checkWriters]);
 
   const enqueue = useCallback(async (operation: LocalOperation) => {
     operation = {...operation,actor:{userId:user?.id || null,displayName:user?.displayName || null}};
@@ -794,8 +847,8 @@ export function useLocalBoard(
 
   const manualRefresh = useCallback(async () => {
     retryAtRef.current = 0;
-    await refresh({ full: true, trigger: 'manual' });
-  }, [refresh]);
+    await Promise.all([checkWriters(), refresh({ full: true, trigger: 'manual' })]);
+  }, [checkWriters,refresh]);
 
   const pendingCount = operations.filter((operation) => operation.status === 'pending').length;
   const relayPendingCount = operations
@@ -813,6 +866,7 @@ export function useLocalBoard(
     canEdit,
     syncMode,
     relayCount,
+    recoveryStatus,
     lastError,
     refresh: manualRefresh,
     retryFailed,
@@ -1074,6 +1128,7 @@ export function useLocalBoard(
     pendingCount,
     relayPendingCount,
     relayCount,
+    recoveryStatus,
     refresh,
     refreshing,
     retryFailed,

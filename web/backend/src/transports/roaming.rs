@@ -140,6 +140,8 @@ pub async fn run(settings: std::sync::Arc<Settings>, db: PgPool) -> anyhow::Resu
     enqueue_backfill(&db).await?;
     let node_author_public_key = transport.author_public_key();
     ensure_node_authorizations(&db, &node_author_public_key).await?;
+    // A slow history queue must not block recovery publication.
+    tokio::spawn(recovery::run(db.clone(), transport.clone()));
     let poll = Duration::from_millis(settings.transports.worker_poll_interval_ms.max(1_000));
     loop {
         if let Err(error) = ensure_node_authorizations(&db, &node_author_public_key).await {
@@ -2698,3 +2700,6 @@ mod p2_b_tests;
 #[cfg(test)]
 #[path = "p2_c_tests.rs"]
 mod p2_c_tests;
+
+#[path = "recovery.rs"]
+mod recovery;

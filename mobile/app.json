@@ -2,7 +2,7 @@
   "expo": {
     "name": "p2pKanban",
     "slug": "p2pkanban-mobile",
-    "version": "2.1.1",
+    "version": "2.1.2",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "scheme": "p2pkanban",
@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "dev.p2pkanban.mobile",
-      "versionCode": 33,
+      "versionCode": 34,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -57,7 +57,7 @@
     ],
     "extra": {
       "appChannel": "mobile-mvp",
-      "clientVersion": "2.1.1",
+      "clientVersion": "2.1.2",
       "eas": {
         "projectId": "19e01039-73f2-4df3-ac5b-ebe8a587b807"
       }

@@ -566,8 +566,12 @@ export function BoardScreen({ navigation, route }: Props) {
       : 'Нет связи · изменения сохраняются на устройстве';
     syncTone = 'warning';
   } else if (runtime.syncMode === 'roaming') {
-    syncText = `Независимая синхронизация · ${formatCountRu(runtime.relayCount, 'реле', 'реле', 'реле')}`;
-    syncTone = 'success';
+    const status = runtime.recoveryStatus;
+    syncText = status === 'matched' ? 'Карточки и чек-листы совпали с полученной копией'
+      : status === 'checking' ? 'Проверяем содержимое доски'
+      : status === 'different' ? 'Есть различия с полученной копией · повторим сверку'
+      : 'Недостаточно данных для сверки · повторим автоматически';
+    syncTone = status === 'matched' || status === 'checking' ? 'neutral' : 'warning';
   }
 
   if (!runtime.hydrated && !snapshot) {

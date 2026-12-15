@@ -105,6 +105,8 @@ async function publishOne(url: string, event: NostrEvent) {
 function matchesFilter(event: NostrEvent, filter: Filter) {
   return Boolean(event && typeof event === 'object' && typeof event.id === 'string'
     && Array.isArray(event.tags)
+    && (!filter.ids || filter.ids.includes(event.id))
+    && (!filter.authors || filter.authors.includes(event.pubkey))
     && (!filter.kinds || filter.kinds.includes(event.kind))
     && (!filter['#d'] || event.tags.some(tag => tag[0] === 'd' && tag[1] !== undefined && filter['#d']!.includes(tag[1])))
     && (!filter['#p'] || event.tags.some(tag => tag[0] === 'p' && tag[1] !== undefined && filter['#p']!.includes(tag[1])))
@@ -118,7 +120,7 @@ function matchesFilter(event: NostrEvent, filter: Filter) {
  */
 /** Capture already received frames on timeout; EOSE is a query terminator, not an admission rule. */
 async function fetchPage(url: string, filter: Filter, attempt?: PullTrace, relayIndex = 0,
-  acceptPartial = false): Promise<{events: NostrEvent[]; eose: boolean}> {
+  acceptPartial = false, bound?: number): Promise<{events: NostrEvent[]; eose: boolean}> {
   let matched = 0;
   let finishOutcome: PullOutcome | undefined;
   const events: NostrEvent[] = [];
@@ -131,7 +133,10 @@ async function fetchPage(url: string, filter: Filter, attempt?: PullTrace, relay
           const frame = JSON.parse(String(message.data)) as unknown[];
           if (frame[0] === 'EVENT' && frame[1] === subscriptionId) {
             const event = frame[2] as NostrEvent;
-            if (matchesFilter(event, filter)) { events.push(event); matched += 1; }
+            if (matchesFilter(event, filter)) {
+              if (bound && (matched >= bound || typeof event.content !== 'string' || event.content.length > 32768)) return;
+              events.push(event); matched += 1;
+            }
           }
           if (frame[0] === 'EOSE' && frame[1] === subscriptionId) {
             socket.send(JSON.stringify(['CLOSE', subscriptionId]));
@@ -411,4 +416,12 @@ export async function publishEach(relays: string[], event: NostrEvent) {
   const errors = settled.flatMap((r, i) => r.status === 'rejected' ? [`${relays[i]}: ${r.reason instanceof Error ? r.reason.message : 'ошибка WebSocket'}`] : []);
   trace('relay', () => `кольцо: отправка kind ${event.kind} ${event.id.slice(0, 12)}: приняли ${accepted.length} из ${relays.length}`);
   return { accepted, failed: relays.filter(relay => !accepted.includes(relay)), errors };
+}
+
+// Recovery queries are exact, individually signed reads. A disconnect after
+// the last required page is safe. EOSE alone never satisfies a manifest.
+export async function fetchRecoveryRecords(relays: string[], filter: Filter, signal?: AbortSignal) {
+  const results = await Promise.allSettled([...new Set(relays)].map((url, i) =>
+    fetchPage(url, filter, undefined, i, true, filter.limit || 16).then(page => page.events)));
+  return (await verifyCollected(results, {signal})).events;
 }

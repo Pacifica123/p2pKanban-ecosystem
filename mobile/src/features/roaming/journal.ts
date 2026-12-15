@@ -12,6 +12,7 @@ export interface ReplicaJournal {
   events: RoamingBoardEvent[];
   pending: string[];
   clock: number;
+  recovery?: Record<string, {head: string; seq: number; digest: string}>;
   wire?: Record<string, import("nostr-tools/pure").Event>;
   /** Nostr ids already verified, decrypted and merged: never verified again. */
   wireIds?: string[];
@@ -41,6 +42,10 @@ export async function loadJournal(cap: RoamingCapability, seed: LocalBoardSnapsh
   const raw = await AsyncStorage.getItem(key(cap.boardId));
   if (raw) {
     const value = JSON.parse(raw) as ReplicaJournal;
+    // Never let an in-flight read replace a newer epoch or silently
+    // discard a still-unpublished intent at a generation change.
+    if (value.epoch > cap.capabilityEpoch || (value.epoch !== cap.capabilityEpoch && value.pending.length))
+      throw new Error('Смена доступа. Сохранены локальные изменения, требуется сверка журнала.');
     if (value.epoch === cap.capabilityEpoch) return {...value,seed:value.seed || seed};
   }
   return { epoch: cap.capabilityEpoch, seed, events: [], pending: [], clock: 0 } satisfies ReplicaJournal;

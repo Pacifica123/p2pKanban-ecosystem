@@ -16,6 +16,7 @@ contracts/
 
 | Контракт | Каталог | Что описывает | Статус (точно — в [compatibility.json](compatibility.json)) |
 |---|---|---|---|
+| `p2p-kanban-board-recovery/1` | [board-recovery/1](board-recovery/1/SPEC.md) | Выборка исходных операций ПК через отдельный тег реле | Web → Android, приёмка на хосте открыта |
 | `p2p-kanban-account-ring/1` | [account-ring/1](account-ring/1/SPEC.md) | журнал кольца устройств аккаунта, запечатанные записи на relay, отметки присутствия | описан (R1); web — R2, mobile — R3, не приняты на хосте |
 | `p2p-kanban-keyring/1` | [keyring/1](keyring/1/SPEC.md) | связка ключей аккаунта: пространства и доски с ключами | описан (R1); web — R2, mobile — R3, не приняты на хосте |
 | `p2p-kanban-rendezvous/1` | [rendezvous/1](rendezvous/1/SPEC.md) | добавление устройства по QR в двух режимах через почтовый ящик на relay | описан (R1); web и mobile — R4, не приняты на хосте |

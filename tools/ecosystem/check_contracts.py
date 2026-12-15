@@ -482,6 +482,19 @@ def check_vectors() -> int:
             check_launcher_rejections(rel, stored)
         elif rel.startswith("launcher-entry/") and name == "status.json":
             check_launcher_status(rel, stored)
+        elif rel == "board-recovery/1/vectors/pages.json":
+            head = stored["head"]
+            value = json.loads(head["content"])
+            schema = "board-recovery/1/schema/head.schema.json"
+            require_schema(value, schema, rel)
+            if c.verify_event(head, 1979) or head["tags"] != [["d", "example.r1"]]:
+                fail(f"{rel}: invalid head")
+            by_id = {e["id"]: e["content"] for e in stored["parts"] if e["pubkey"] == head["pubkey"]
+                     and not c.verify_event(e, 1979) and e["tags"] == [["d", "example.r1.p"]]}
+            if "".join(by_id.get(k,"") for k in value["ids"]) != stored["assembled"]:
+                fail(f"{rel}: invalid page order")
+            if any(not errors(item, load(CONTRACTS/schema), CONTRACTS/schema) for item in stored["invalid"]):
+                fail(f"{rel}: malformed manifest accepted")
         elif name == "keys.json":
             for key in stored["keys"]:
                 if c.public_key(key["secretKey"]) != key["publicKey"]:

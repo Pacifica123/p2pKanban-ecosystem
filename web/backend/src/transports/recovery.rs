@@ -1,0 +1,125 @@
+// Recovery/1 is an index over this writer's own immutable operations.
+// A current SQL value alone cannot supply its causal version.
+use super::*;
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::time::Instant;
+
+type Sent = HashMap<Uuid, ([u8; 32], Instant)>;
+
+async fn publish(
+    pool: &PgPool,
+    transport: &NostrTransport,
+    id: Uuid,
+    sent: &mut Sent,
+) -> anyhow::Result<()> {
+    // All reads share one MVCC snapshot. Only the original local producer
+    // can package its events. Never promote remote data to local authority.
+    let mut tx = pool.begin().await?;
+    sqlx::query("select pg_advisory_xact_lock(hashtextextended('recovery:'||$1::uuid::text,0))")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    let row = sqlx::query(&format!(r#"
+        with eligible as ({BASELINE_BOARDS_SQL}), frozen as (
+          select event_json e from roaming_board_outbox where board_id=$1
+          union all select event_json from roaming_board_settings_outbox where board_id=$1
+        )
+        select b.*, roaming_board_snapshot(b.id) as goal,
+          coalesce((select jsonb_agg(f.e order by j.replica_seq)
+            from frozen f join roaming_board_events j on j.event_id=(f.e->>'eventId')::uuid
+            where j.author_public_key='local' and j.status='applied'
+              and j.board_id=b.id and j.workspace_id=b.workspace_id and j.replica_id=b.replica_id
+              and j.capability_epoch=b.access_epoch and (f.e->>'capabilityEpoch')::bigint=b.access_epoch
+              and (j.operation='card.delete' or j.operation='board.appearance.put'
+                or exists(select 1 from cards c where c.board_id=b.id and c.id=j.entity_id
+                    and c.deleted_at is null and not exists(select 1 from tombstones t
+                      where t.entity_type='card' and t.entity_id=c.id)))
+              and (j.operation='card.delete' or exists (
+                select 1 from roaming_field_versions v where v.workspace_id=b.workspace_id
+                and v.event_id=j.event_id and v.replica_id=j.replica_id and v.logical_clock=j.logical_clock
+              ))),'[]'::jsonb) as facts
+        from eligible b where b.id=$1 and exists (
+          select 1 from roaming_board_authorizations a
+          where a.board_id=b.id and a.capability_epoch=b.access_epoch and a.revoked_at is null
+          and a.author_public_key=$2 and a.role in ('owner','member')
+          and exists(select 1 from workspaces w where w.id=b.workspace_id and
+            (w.owner_user_id=a.user_id or exists(select 1 from workspace_members m
+             where m.workspace_id=w.id and m.user_id=a.user_id and m.role='member'
+               and m.deactivated_at is null and m.deleted_at is null))))
+    "#)).bind(id).bind(transport.author_public_key()).fetch_optional(&mut *tx).await?;
+    let Some(row) = row else {
+        return Ok(());
+    };
+    let epoch: i64 = row.try_get("access_epoch")?;
+    let replica: Uuid = row.try_get("replica_id")?;
+    let payload =
+        json!({"goal":row.try_get::<Value,_>("goal")?, "facts":row.try_get::<Value,_>("facts")?});
+    let key: String = row.try_get("board_key_base64")?;
+    let digest: [u8; 32] = Sha256::new()
+        .chain_update(key.as_bytes())
+        .chain_update(epoch.to_be_bytes())
+        .chain_update(serde_json::to_vec(&payload)?)
+        .finalize()
+        .into();
+    if sent
+        .get(&id)
+        .is_some_and(|(old, at)| *old == digest && at.elapsed() < Duration::from_secs(6 * 3600))
+    {
+        return Ok(());
+    }
+    let seq: i64 = sqlx::query_scalar("select allocate_roaming_replica_seq($1)")
+        .bind(replica)
+        .fetch_one(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    let envelope = RoamingBoardEvent {
+        protocol_version: ROAMING_PROTOCOL_VERSION.into(),
+        event_id: Uuid::now_v7().to_string(),
+        workspace_id: row.try_get::<Uuid, _>("workspace_id")?.to_string(),
+        board_id: id.to_string(),
+        capability_epoch: epoch,
+        replica_id: replica.to_string(),
+        replica_seq: seq,
+        logical_clock: 1,
+        entity_type: "board".into(),
+        entity_id: id.to_string(),
+        operation: "board.recovery/1".into(),
+        field_mask: vec![],
+        payload,
+        occurred_at: chrono_fallback_timestamp(),
+    };
+    transport.publish_recovery(&envelope, &key).await?;
+    tracing::info!(
+        facts = envelope.payload["facts"].as_array().map_or(0, Vec::len),
+        "board-recovery/1 published"
+    );
+    sent.insert(id, (digest, Instant::now()));
+    Ok(())
+}
+
+pub(super) async fn run(pool: PgPool, transport: NostrTransport) {
+    let mut sent = Sent::new();
+    loop {
+        match sqlx::query_scalar::<_, Uuid>(&format!("select id from ({BASELINE_BOARDS_SQL}) b"))
+            .fetch_all(&pool)
+            .await
+        {
+            Ok(ids) => {
+                sent.retain(|id, _| ids.contains(id));
+                for id in ids {
+                    if let Err(error) = publish(&pool, &transport, id, &mut sent).await {
+                        tracing::warn!(%error, "recovery publication pending");
+                    }
+                }
+            }
+            Err(error) => tracing::warn!(%error,"cannot list recovery boards"),
+        }
+        tokio::time::sleep(Duration::from_secs(15)).await;
+    }
+}
+
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "recovery_test.rs"]
+mod test;

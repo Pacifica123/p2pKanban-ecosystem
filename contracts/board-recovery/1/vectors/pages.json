@@ -1,0 +1,73 @@
+{
+  "head": {
+    "id": "9acd758df05f559f0902ea927e04b7cfafb145832837e461b9150f453f31f0c0",
+    "pubkey": "b999ec6cda9226c00f7e2156fbd65866b4bec7e30fad42773216682deee02a51",
+    "created_at": 1791244801,
+    "kind": 1979,
+    "tags": [
+      [
+        "d",
+        "example.r1"
+      ]
+    ],
+    "content": "{\"v\": 1, \"ids\": [\"6475c1a09c597ff28089c5a32281b26f958daea160a2652e93111c70e4c1992e\", \"652463b86a2612061cba07afd24bba6aa861868a5f10f1861ce6000ea71fda1f\"]}",
+    "sig": "066c6eb29ad8f9a41f0f5750205a366d35fe5f279266205f877f58abc93cbe8cf2c5834ea9eac226babbe161df81f1e121a51e22a44c310e1681997768da3b5d"
+  },
+  "parts": [
+    {
+      "id": "652463b86a2612061cba07afd24bba6aa861868a5f10f1861ce6000ea71fda1f",
+      "pubkey": "b999ec6cda9226c00f7e2156fbd65866b4bec7e30fad42773216682deee02a51",
+      "created_at": 1791244800,
+      "kind": 1979,
+      "tags": [
+        [
+          "d",
+          "example.r1.p"
+        ]
+      ],
+      "content": "second",
+      "sig": "fcc15f88c92a2c7328fcd76ce75daeee771be1b9b89c9c0df02b4bd4b0bb3c8507bba63082b8b49d8b643058151a398b4f4ba941c1f0f480b47678fdfa5fcbcb"
+    },
+    {
+      "id": "6475c1a09c597ff28089c5a32281b26f958daea160a2652e93111c70e4c1992e",
+      "pubkey": "b999ec6cda9226c00f7e2156fbd65866b4bec7e30fad42773216682deee02a51",
+      "created_at": 1791244800,
+      "kind": 1979,
+      "tags": [
+        [
+          "d",
+          "example.r1.p"
+        ]
+      ],
+      "content": "first",
+      "sig": "ef0eb5f7494264a85dc6215eda80a900b2c0997a823e3fd9c01e5a05e3f65aeb27a0546447231b9da3477309f7606b2535c4e0db27081a843354b11fe4bc3883"
+    }
+  ],
+  "assembled": "firstsecond",
+  "invalid": [
+    {
+      "v": 1,
+      "ids": []
+    },
+    {
+      "v": 1,
+      "ids": [
+        "6475c1a09c597ff28089c5a32281b26f958daea160a2652e93111c70e4c1992e",
+        "6475c1a09c597ff28089c5a32281b26f958daea160a2652e93111c70e4c1992e"
+      ]
+    },
+    {
+      "v": 2,
+      "ids": [
+        "6475c1a09c597ff28089c5a32281b26f958daea160a2652e93111c70e4c1992e",
+        "652463b86a2612061cba07afd24bba6aa861868a5f10f1861ce6000ea71fda1f"
+      ]
+    },
+    {
+      "v": 1,
+      "ids": [
+        "xyz"
+      ]
+    }
+  ]
+}

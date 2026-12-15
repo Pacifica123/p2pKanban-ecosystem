@@ -1,0 +1,178 @@
+include!("p2_test_support.inc.rs");
+
+async fn lab() -> anyhow::Result<(PgPool, NostrTransport)> {
+    let url = std::env::var("P2_TEST_DATABASE_URL")?;
+    anyhow::ensure!(url.starts_with("postgres://postgres@127.0.0.1:") && url.contains("/p2_test_"));
+    let pool = PgPool::connect(&url).await?;
+    let transport = NostrTransport::connect(NostrTransportConfig {
+        relays: vec!["ws://127.0.0.1:17391".into(), "ws://127.0.0.1:17392".into()],
+        min_relay_acks: 2,
+        secret_key: "03".repeat(32),
+        master_key: vec![1; 32],
+        event_kind: 1978,
+        fetch_timeout: Duration::from_secs(3),
+    })
+    .await?;
+    Ok((pool, transport))
+}
+
+#[tokio::test]
+#[ignore = "only isolated recovery lab"]
+async fn recovery_send() -> anyhow::Result<()> {
+    let (pool, t) = lab().await?;
+    fresh().await?;
+    sqlx::migrate!().run(&pool).await?;
+    let f = fixture(&pool).await?;
+    let mobile = std::env::var("LAB_MOBILE")?;
+    sqlx::query("update roaming_board_authorizations set author_public_key=$1 where board_id=$2")
+        .bind(t.author_public_key())
+        .bind(f.board)
+        .execute(&pool)
+        .await?;
+    sqlx::query("insert into roaming_board_authorizations(id,workspace_id,board_id,user_id,author_public_key,role,capability_epoch) values(gen_random_uuid(),$1,$2,$3,$4,'owner',2)")
+        .bind(f.workspace).bind(f.board).bind(f.user).bind(mobile).execute(&pool).await?;
+    let dest = Uuid::now_v7();
+    sqlx::query("insert into board_columns(id,board_id,name,position) values($1,$2,'done',2000)")
+        .bind(dest)
+        .bind(f.board)
+        .execute(&pool)
+        .await?;
+    let card = Uuid::now_v7();
+    let gone = Uuid::now_v7();
+    let activity = |cid: Uuid,
+                    kind: &'static str,
+                    ty: &'static str,
+                    entity: Uuid,
+                    mask: Vec<&'static str>| {
+        let p = pool.clone();
+        async move {
+            sqlx::query("insert into activity_entries(id,workspace_id,board_id,card_id,actor_user_id,kind,entity_type,entity_id,field_mask) values(gen_random_uuid(),$1,$2,$3,$4,$5,$6,$7,$8)")
+          .bind(f.workspace).bind(f.board).bind(cid).bind(f.user).bind(kind).bind(ty).bind(entity).bind(mask).execute(&p).await
+        }
+    };
+    for id in [card, gone] {
+        sqlx::query(
+            "insert into cards(id,board_id,column_id,title,position) values($1,$2,$3,'old',1)",
+        )
+        .bind(id)
+        .bind(f.board)
+        .bind(f.column)
+        .execute(&pool)
+        .await?;
+        activity(id, "card.created", "card", id, vec!["title"]).await?;
+    }
+    let seed = freeze_baseline(&pool, f.board).await?.unwrap().0;
+    for n in 1..=501 {
+        sqlx::query("update cards set title=$1 where id=$2")
+            .bind(format!("edit-{n}"))
+            .bind(card)
+            .execute(&pool)
+            .await?;
+        activity(card, "card.updated", "card", card, vec!["title"]).await?;
+    }
+    sqlx::query("update cards set column_id=$1,position=55 where id=$2")
+        .bind(dest)
+        .bind(card)
+        .execute(&pool)
+        .await?;
+    activity(
+        card,
+        "card.moved",
+        "card",
+        card,
+        vec!["columnId", "position"],
+    )
+    .await?;
+    sqlx::query("update cards set deleted_at=now() where id=$1")
+        .bind(gone)
+        .execute(&pool)
+        .await?;
+    activity(gone, "card.deleted", "card", gone, vec!["__lifecycle"]).await?;
+    let ch = Uuid::now_v7();
+    let it = Uuid::now_v7();
+    sqlx::query("insert into checklists(id,card_id,title,position) values($1,$2,'list',1)")
+        .bind(ch)
+        .bind(card)
+        .execute(&pool)
+        .await?;
+    activity(card, "checklist.created", "checklist", ch, vec!["title"]).await?;
+    sqlx::query("insert into checklist_items(id,checklist_id,title,position,is_done) values($1,$2,'item',1,false)").bind(it).bind(ch).execute(&pool).await?;
+    activity(
+        card,
+        "checklist_item.created",
+        "checklist_item",
+        it,
+        vec!["title"],
+    )
+    .await?;
+    sqlx::query("update checklist_items set is_done=true,completed_at=now() where id=$1")
+        .bind(it)
+        .execute(&pool)
+        .await?;
+    activity(
+        card,
+        "checklist_item.updated",
+        "checklist_item",
+        it,
+        vec!["isDone"],
+    )
+    .await?;
+    for n in 0..24 {
+        let id = Uuid::now_v7();
+        sqlx::query(
+            "insert into cards(id,board_id,column_id,title,position) values($1,$2,$3,$4,$5)",
+        )
+        .bind(id)
+        .bind(f.board)
+        .bind(f.column)
+        .bind(format!("new-{n}"))
+        .bind(n as f64 + 100.)
+        .execute(&pool)
+        .await?;
+        activity(id, "card.created", "card", id, vec!["title"]).await?;
+    }
+    let final_snapshot = freeze_baseline(&pool, f.board).await?.unwrap().0;
+    let mut sent = Sent::new();
+    publish(&pool, &t, f.board, &mut sent).await?;
+    assert_eq!(sent.len(), 1);
+    publish(&pool, &t, f.board, &mut sent).await?;
+    std::fs::write(
+        std::env::var("LAB_CASE")?,
+        serde_json::to_vec(
+            &json!({"seed":seed,"end":final_snapshot,"author":t.author_public_key(),"card":card,"gone":gone,"dest":dest,"key":KEY}),
+        )?,
+    )?;
+    println!("Web issued recovery without publishing ordinary deltas");
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "only isolated recovery lab"]
+async fn recovery_return() -> anyhow::Result<()> {
+    let (pool, t) = lab().await?;
+    let case: Value = serde_json::from_slice(&std::fs::read(std::env::var("LAB_CASE")?)?)?;
+    let board = case["seed"]["boardId"].as_str().unwrap();
+    let workspace = Uuid::parse_str(case["seed"]["workspaceId"].as_str().unwrap())?;
+    let received = t.recover_roaming_with_board_key(board, KEY).await?;
+    assert_eq!(received.len(), 1);
+    for ev in received {
+        apply_remote_event(&pool, workspace, &ev).await?;
+    }
+    let snapshot: Value = sqlx::query_scalar("select roaming_board_snapshot($1)")
+        .bind(Uuid::parse_str(board)?)
+        .fetch_one(&pool)
+        .await?;
+    let target = snapshot["cards"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == case["card"])
+        .unwrap();
+    assert_eq!(target["description"], "local-android");
+    assert_eq!(target["title"], "edit-501");
+    assert_eq!(target["columnId"], case["dest"]);
+    std::fs::write(std::env::var("LAB_RESULT")?, serde_json::to_vec(&snapshot)?)?;
+    publish(&pool, &t, Uuid::parse_str(board)?, &mut Sent::new()).await?;
+    println!("PostgreSQL accepted the mobile edit without losing Web edits");
+    Ok(())
+}

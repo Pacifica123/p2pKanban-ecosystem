@@ -1,3 +1,5 @@
+import { recoverFromWriters, recoveryDigest } from './recovery';
+import { applyLocalCardVisibility, loadLocallyHiddenCards } from '../localFirst/localVisibility';
 import type { Board } from '../../shared/types/api';
 import { getApiNodeOrigin } from '../../shared/api/client';
 import { isPrivateNodeOrigin } from '../connection/connection';
@@ -5,10 +7,12 @@ import {
   loadBoardSnapshot,
   loadOperationQueue,
   persistServerSnapshot,
+  persistBoardAndQueue,
   serializeLocalState,
 } from '../localFirst/repository';
 import { fetchBoardSnapshot } from '../localFirst/snapshot';
 import {
+  recoverLocalReplica,
   installRoamingCapability,
   getRoamingAuthorPublicKey,
   loadRoamingCapability,
@@ -55,6 +59,32 @@ export async function primeBoard(workspaceId: string, board: Board, preferLan = 
   return 'prepared' as const;
 }
 
+// On the remote catalog, also repair hydrated replicas. A stale local
+// hydratedAt only proves that the board was usable once. Preserve all queued
+// intents and let the board screen merge them under its normal local lock.
+async function primeRemoteBoard(workspaceId: string, board: Board) {
+  const cap = await loadRoamingCapability(board.id);
+  if (cap?.workspaceId === workspaceId) {
+    const local = await loadBoardSnapshot(board.id);
+    try {
+      const result = await recoverFromWriters(cap,local);
+      const ready = await serializeLocalState(async () => {
+        const queue = await loadOperationQueue();
+        if (queue.some(op => op.boardId === board.id)) return false;
+        const restored = await recoverLocalReplica(cap,local);
+        if (!restored || result.incomplete) return false;
+        const digest = recoveryDigest(restored);
+        if (!result.targets.every(t => t === digest)) return false;
+        const visible = applyLocalCardVisibility(restored,await loadLocallyHiddenCards(board.id));
+        await persistBoardAndQueue(visible,queue);
+        return true;
+      });
+      if (ready) return 'prepared' as const;
+    } catch { /* Older writers still use the ordinary stream. */ }
+  }
+  return primeBoard(workspaceId,board,false);
+}
+
 export async function primeWorkspaceBoards(
   workspaceId: string,
   boards: Board[],
@@ -64,7 +94,7 @@ export async function primeWorkspaceBoards(
   for (let index = 0; index < boards.length; index += 2) {
     const batch = boards.slice(index, index + 2);
     const settled = await Promise.allSettled(
-      batch.map((board) => primeBoard(workspaceId, board, preferLan)),
+      batch.map((board) => preferLan ? primeBoard(workspaceId,board,true) : primeRemoteBoard(workspaceId,board)),
     );
     for (const item of settled) {
       if (item.status === 'rejected') result.failed += 1;

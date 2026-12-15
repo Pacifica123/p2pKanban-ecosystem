@@ -4,6 +4,14 @@
   "note": "implementations.<направление>: null — не реализовано; {since, stage, hostAccepted} — с какой версии направления реализовано и принято ли на хосте. Заполняет патч, который реализует контракт.",
   "contracts": [
     {
+      "id": "p2p-kanban-board-recovery/1",
+      "dir": "board-recovery/1",
+      "status": "specified",
+      "specifiedBy": "2026-12-15-ecosystem-cross-network-recovery",
+      "requires": [],
+      "implementations": {"web": {"since": "2.1.0+r86", "stage": "publisher", "hostAccepted": false}, "mobile": {"since": "2.1.2", "stage": "reader", "hostAccepted": false}, "abl": null}
+    },
+    {
       "id": "p2p-kanban-account-ring/1",
       "dir": "account-ring/1",
       "status": "specified",

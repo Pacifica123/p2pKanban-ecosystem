@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 113,
-        "comments": 211,
+        "cards": 114,
+        "comments": 212,
         "checklists": 40,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-15T09:41:53Z",
+    "generatedAt": "2026-12-15T12:10:00Z",
     "selfHosted": true,
-    "boardRevision": 85,
-    "lastPatchId": "2026-12-15-ecosystem-v3-p3-product-ux",
+    "boardRevision": 86,
+    "lastPatchId": "2026-12-15-ecosystem-cross-network-recovery",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1247,6 +1247,16 @@
         "description": "A: allocator replica_seq, frozen retry, атомарный приём history. B: известные tombstones, scope guards, запрет вывода удаления из частичного snapshot. C: coherence/recovery HOLD. Координатор: Dot 7/7 PG/Rust и restart после исправления Nostr ID фикстуры. Дополнен guard чужой карточки в snapshot; его PG-регрессия и штатный Docker gate требуют запуска. C — остаточные дефекты, HOLD.",
         "priority": "high",
         "position": 52224,
+        "archivedAt": null
+      },
+      {
+        "id": "4a7c9f40-9b31-47dc-9249-320353c753be",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Кольцо устройств. Восстановление Android через мобильную сеть",
+        "description": "Принять на существующей паре после долгой разлуки. ПК публикует операции и отключается. Телефон без Wi-Fi восстанавливает карточки, перенос, удаления и чек-листы, сохраняет локальную правку. Сверить обратное применение и повторное открытие. При неполноте показать статус. См. docs/ecosystem/v3/cross-network-recovery.md.",
+        "priority": "urgent",
+        "position": 100000,
         "archivedAt": null
       }
     ],
@@ -2541,6 +2551,14 @@
       {
         "cardId": "9b4b7585-f759-5d85-8b4b-5ffbf691dad8",
         "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      },
+      {
+        "cardId": "4a7c9f40-9b31-47dc-9249-320353c753be",
+        "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      },
+      {
+        "cardId": "4a7c9f40-9b31-47dc-9249-320353c753be",
+        "labelId": "01a10d38-f90f-7280-90b7-fa74f8206796"
       }
     ],
     "checklists": [
@@ -5453,6 +5471,12 @@
         "cardId": "3f4e4dff-0251-55d8-96ef-9d21fa479f1f",
         "body": "patch 2026-12-15-ecosystem-v3-p3-product-ux: Хранилище customProperties допускает расширение; каталог Board/BoardResponse/BoardSummary не несёт appearance. Не реализован локальный суррогат или N+1 запросы; предложена минимальная спецификация проекции каталога и проверки совместимости в docs/ecosystem/v3/p3-product-ux.md. Решение владельца/координатора остаётся открытым.\nКоординатор: Dot для отдельного P3 — Jest 241/241 после правки селектора, Web 110/110, build и Metro export PASS. Совокупные проверки и Android native OPEN. Итоговый APK 33 / 2.1.1.",
         "createdAt": "2026-12-15T09:41:53Z"
+      },
+      {
+        "id": "210a800c-0159-4da3-a785-aaee2617aceb",
+        "cardId": "4a7c9f40-9b31-47dc-9249-320353c753be",
+        "body": "patch 2026-12-15-ecosystem-cross-network-recovery: Web публикует исходные операции в зашифрованном наборе. Android 2.1.2 (34) читает набор независимо от истории. На изолированном стенде сверены PostgreSQL, мобильный журнал, React и обратная доставка. Проверка оператора, сборка expo.dev и фактическое время на телефоне открыты. O4 остаётся в работе.",
+        "createdAt": "2026-12-15T12:10:00Z"
       }
     ],
     "boardAppearanceSettings": [],

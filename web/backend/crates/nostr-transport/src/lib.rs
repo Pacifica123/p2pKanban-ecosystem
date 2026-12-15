@@ -505,6 +505,29 @@ impl NostrTransport {
             .await
     }
 
+    /// Reuse the board kind and ACK policy, but never mix recovery pages
+    /// into a legacy reader's exact #d subscription.
+    pub async fn publish_recovery(&self, event: &RoamingBoardEvent, key: &str) -> Result<()> {
+        let material = NostrCodec::roaming_capability_from_board_key(&event.board_id, key)?;
+        let sealed = NostrCodec::seal_roaming_with_board_key(event, key)?;
+        // CiphertextRecord consists of ASCII JSON and base64url strings.
+        const PAGE: usize = 32768;
+        if !sealed.is_ascii() || sealed.len() > PAGE * 128 {
+            bail!("recovery set exceeds page budget");
+        }
+        let tag = format!("{}.r1", material.board_tag);
+        let mut ids = Vec::new();
+        for part in sealed.as_bytes().chunks(PAGE) {
+            let receipt = self.publish_roaming_content(
+                format!("{tag}.p"), std::str::from_utf8(part)?.to_owned(),
+            ).await?;
+            ids.push(receipt.nostr_event_id);
+        }
+        // The signed head commits to exact ordered Nostr IDs. No partial head.
+        self.publish_roaming_content(tag, serde_json::json!({"v":1,"ids":ids}).to_string()).await?;
+        Ok(())
+    }
+
     async fn publish_roaming_content(
         &self,
         board_tag: String,
