@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 114,
-        "comments": 212,
+        "cards": 115,
+        "comments": 213,
         "checklists": 40,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-15T12:10:00Z",
+    "generatedAt": "2026-12-16T07:45:00Z",
     "selfHosted": true,
-    "boardRevision": 86,
-    "lastPatchId": "2026-12-15-ecosystem-cross-network-recovery",
+    "boardRevision": 87,
+    "lastPatchId": "2026-12-16-pwa-ring-preview",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1257,6 +1257,16 @@
         "description": "Принять на существующей паре после долгой разлуки. ПК публикует операции и отключается. Телефон без Wi-Fi восстанавливает карточки, перенос, удаления и чек-листы, сохраняет локальную правку. Сверить обратное применение и повторное открытие. При неполноте показать статус. См. docs/ecosystem/v3/cross-network-recovery.md.",
         "priority": "urgent",
         "position": 100000,
+        "archivedAt": null
+      },
+      {
+        "id": "a16d0c45-4617-46f6-b060-b51c933791d7",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "PWA 0.1.0 · автономная доска и вход в кольцо",
+        "description": "На Android установить из Chrome. Проверить холодный запуск без ПК, QR от Web, получение тестовой доски, исходящую очередь при перезапуске и применение на Web и APK. Сверить переносы и чек-листы после отключения сети. Инструкция в pwa/README.md.",
+        "priority": "high",
+        "position": 101024,
         "archivedAt": null
       }
     ],
@@ -2559,6 +2569,10 @@
       {
         "cardId": "4a7c9f40-9b31-47dc-9249-320353c753be",
         "labelId": "01a10d38-f90f-7280-90b7-fa74f8206796"
+      },
+      {
+        "cardId": "a16d0c45-4617-46f6-b060-b51c933791d7",
+        "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
       }
     ],
     "checklists": [
@@ -5477,6 +5491,12 @@
         "cardId": "4a7c9f40-9b31-47dc-9249-320353c753be",
         "body": "patch 2026-12-15-ecosystem-cross-network-recovery: Web публикует исходные операции в зашифрованном наборе. Android 2.1.2 (34) читает набор независимо от истории. На изолированном стенде сверены PostgreSQL, мобильный журнал, React и обратная доставка. Проверка оператора, сборка expo.dev и фактическое время на телефоне открыты. O4 остаётся в работе.",
         "createdAt": "2026-12-15T12:10:00Z"
+      },
+      {
+        "id": "a83d35be-9856-44af-878c-9387839c0643",
+        "cardId": "a16d0c45-4617-46f6-b060-b51c933791d7",
+        "body": "patch 2026-12-16-pwa-ring-preview · Новое направление pwa. Вход по invite кольца, локальный журнал, обмен и восстановление r86. Приёмка на реальной сети и телефоне открыта.",
+        "createdAt": "2026-12-16T07:45:00Z"
       }
     ],
     "boardAppearanceSettings": [],

@@ -13,11 +13,18 @@
       "projectBoard": "web/backend/assets/project-board.json",
       "formerRepository": "kanban (github.com/Pacifica123/p2p_planner)",
       "role": "Self-hosted web-узел: React/Vite + Rust/Axum + PostgreSQL в Docker; координатор прав и источник первичной привязки устройств.",
-      "platforms": ["linux", "windows", "macos"],
+      "platforms": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "versionSource": "web/VERSION",
       "entry": "python bootstrap.py",
       "docs": "web/README.md",
-      "requires": ["python3.11", "docker"],
+      "requires": [
+        "python3.11",
+        "docker"
+      ],
       "install": [
         "Установить и запустить Docker Desktop (Windows, macOS: режим Linux containers) или Docker Engine с Compose v2 (Linux).",
         "Из каталога web/: python bootstrap.py — узел соберётся, выберет свободный порт и откроется в браузере."
@@ -30,7 +37,9 @@
       "projectBoard": "mobile/assets/project-board.json",
       "formerRepository": "kanban_mobile",
       "role": "Android-клиент на React Native/Expo: local-first копия и Nostr roaming после привязки к web-узлу.",
-      "platforms": ["android"],
+      "platforms": [
+        "android"
+      ],
       "versionSource": "mobile/package.json#version",
       "entry": "npm ci && npm run apk",
       "docs": "mobile/README.md",
@@ -40,7 +49,12 @@
         "Сборка из исходников: из каталога mobile/ — npm ci && npm run apk."
       ],
       "distribution": "apk",
-      "eas": {"owner": "pacifica123program", "slug": "p2pkanban-mobile", "projectId": "19e01039-73f2-4df3-ac5b-ebe8a587b807", "profile": "preview"}
+      "eas": {
+        "owner": "pacifica123program",
+        "slug": "p2pkanban-mobile",
+        "projectId": "19e01039-73f2-4df3-ac5b-ebe8a587b807",
+        "profile": "preview"
+      }
     },
     {
       "id": "abl",
@@ -49,11 +63,16 @@
       "projectBoard": "abl/src-tauri/assets/project-board.json",
       "formerRepository": "aaa (p2pkanban-archlinux-native)",
       "role": "Нативный клиент для Arch-based Linux: Tauri 2 + WebKitGTK + Rust core + SQLite, без Docker и localhost-backend.",
-      "platforms": ["arch-linux"],
+      "platforms": [
+        "arch-linux"
+      ],
       "versionSource": "abl/docs/IMPLEMENTATION_STATUS.md",
       "entry": "python3 -B tools/uts_verify.py",
       "docs": "abl/README.md",
-      "requires": ["pacman", "webkit2gtk-4.1"],
+      "requires": [
+        "pacman",
+        "webkit2gtk-4.1"
+      ],
       "install": [
         "Только Arch-based Linux (Arch, Manjaro, EndeavourOS).",
         "Пакет pacman из подписанного репозитория или AppImage; путь сборки и проверки — abl/README.md."
@@ -65,12 +84,21 @@
       "summary": "Конвейер zip-патчей: применяет патчи к экосистеме, проверяет, коммитит и пушит.",
       "formerRepository": "devctl",
       "role": "Конвейер zip-патчей: проверка, применение, commit/push и след для всех направлений.",
-      "platforms": ["linux", "windows", "macos"],
+      "platforms": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "versionSource": "devctl/README.md",
       "entry": "python3 devctl.py self install",
       "docs": "devctl/README.md",
-      "requires": ["python3.11", "git"],
-      "install": ["python3 devctl/devctl.py self install"],
+      "requires": [
+        "python3.11",
+        "git"
+      ],
+      "install": [
+        "python3 devctl/devctl.py self install"
+      ],
       "audience": "developer"
     },
     {
@@ -78,15 +106,43 @@
       "dir": "launcher",
       "summary": "Лаунчер экосистемы: показывает приложения, ставит, запускает и обновляет их собственными командами направлений, сверяет установленное с main.",
       "role": "Дирижёр, а не замена: вызывает только команды, объявленные направлениями; ядро на стандартной библиотеке Python, окно на PySide6 из своего venv (E-ADR-004).",
-      "platforms": ["linux", "windows", "macos"],
+      "platforms": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "versionSource": "launcher/VERSION",
       "entry": "python launcher/launcher.py",
       "docs": "launcher/README.md",
-      "requires": ["python3.11"],
+      "requires": [
+        "python3.11"
+      ],
       "audience": "self",
       "install": [
         "Один раз: sh launcher/install.sh (Windows: launcher\\install.bat) — ставит окно на PySide6 в venv лаунчера.",
         "Дальше: python launcher/launcher.py (на Windows — py launcher\\launcher.py)."
+      ]
+    },
+    {
+      "id": "pwa",
+      "dir": "pwa",
+      "summary": "Автономный браузерный клиент с привязкой к кольцу по QR.",
+      "role": "Пробная PWA. Собственный ключ, локальная копия и очередь, WSS через Web Worker.",
+      "projectBoard": "pwa/public/project-board.json",
+      "platforms": [
+        "android",
+        "linux",
+        "windows",
+        "macos"
+      ],
+      "versionSource": "pwa/package.json#version",
+      "entry": "python -B start.py",
+      "docs": "pwa/README.md",
+      "requires": [
+        "python3.11"
+      ],
+      "install": [
+        "Для пробы с телефоном запустить python -B pwa/start.py --usb на ПК с adb. Для постоянной установки разместить public/ на выделенном HTTPS-адресе."
       ]
     }
   ]
