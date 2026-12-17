@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "updateOrder": ["web", "mobile", "abl"],
+  "note": "implementations.<направление>: null — не реализовано; {since, stage, hostAccepted} — с какой версии направления реализовано и принято ли на хосте. Заполняет патч, который реализует контракт.",
+  "contracts": [
+    {
+      "id": "p2p-kanban-board-recovery/1",
+      "dir": "board-recovery/1",
+      "status": "specified",
+      "specifiedBy": "2026-12-15-ecosystem-cross-network-recovery",
+      "requires": [],
+      "implementations": {"web": {"since": "2.1.0+r86", "stage": "publisher", "hostAccepted": false}, "mobile": {"since": "2.1.2", "stage": "reader", "hostAccepted": false}, "abl": null}
+    },
+    {
+      "id": "p2p-kanban-account-ring/1",
+      "dir": "account-ring/1",
+      "status": "specified",
+      "specifiedBy": "2026-10-06-ecosystem-ring-contracts-r1",
+      "requires": [],
+      "implementations": {"web": {"since": "2.1.0+2026-10-07-web-ring-r2", "stage": "R2", "hostAccepted": false}, "mobile": {"since": "2.1.0+2026-10-22-mobile-ring-r3-r4-qr", "stage": "R3: журнал, запечатанные копии и присутствие на телефоне", "hostAccepted": false}, "abl": null}
+    },
+    {
+      "id": "p2p-kanban-keyring/1",
+      "dir": "keyring/1",
+      "status": "specified",
+      "specifiedBy": "2026-10-06-ecosystem-ring-contracts-r1",
+      "requires": ["p2p-kanban-account-ring/1"],
+      "implementations": {"web": {"since": "2.1.0+2026-10-07-web-ring-r2", "stage": "R2", "hostAccepted": false}, "mobile": {"since": "2.1.0+2026-10-22-mobile-ring-r3-r4-qr", "stage": "R3: связка на телефоне, доски из неё ставятся сами", "hostAccepted": false}, "abl": null}
+    },
+    {
+      "id": "p2p-kanban-rendezvous/1",
+      "dir": "rendezvous/1",
+      "status": "specified",
+      "specifiedBy": "2026-10-06-ecosystem-ring-contracts-r1",
+      "requires": ["p2p-kanban-account-ring/1", "p2p-kanban-keyring/1"],
+      "implementations": {"web": {"since": "2.1.0+2026-10-22-web-ring-r4-rendezvous", "stage": "R4: узел показывает QR в обоих режимах", "hostAccepted": false}, "mobile": {"since": "2.1.0+2026-10-22-mobile-ring-r3-r4-qr", "stage": "R4: телефон сканирует QR в обоих режимах", "hostAccepted": false}, "abl": null}
+    },
+    {
+      "id": "p2p-kanban-error-report/1",
+      "dir": "error-report/1",
+      "status": "specified",
+      "specifiedBy": "2026-10-07-ecosystem-error-report-contract",
+      "requires": [],
+      "implementations": {"web": {"since": "2.1.0+2026-10-07-web-error-details", "stage": "узел и web UI", "hostAccepted": false}, "mobile": {"since": "2.1.0 (versionCode 25)", "stage": "кнопка и буфер журнала", "hostAccepted": false}, "abl": {"since": "0.1.0+2026-10-07-abl-error-details", "stage": "кнопка и буфер журнала", "hostAccepted": false}}
+    },
+    {
+      "id": "p2p-kanban-project-board/1",
+      "dir": "project-board/1",
+      "status": "specified",
+      "specifiedBy": "2026-10-17-ecosystem-project-board-contract",
+      "requires": [],
+      "implementations": {"web": {"since": "2.1.0+2026-10-17-web-project-board", "stage": "узел и web UI", "hostAccepted": false}, "mobile": {"since": "2.1.0+2026-10-17-mobile-project-board", "stage": "экран, копия в APK, кеш с узла", "hostAccepted": false}, "abl": {"since": "0.1.0+2026-10-17-abl-project-board", "stage": "панель, копия в бинарнике; без узла", "hostAccepted": false}}
+    },
+    {
+      "id": "p2p-kanban-launcher-entry/1",
+      "dir": "launcher-entry/1",
+      "status": "specified",
+      "specifiedBy": "2026-10-20-ecosystem-launcher-entry-contract",
+      "requires": [],
+      "consumers": ["launcher"],
+      "note": "Производители — направления с командами (web, abl); mobile команд не объявляет: APK приходит из EAS (E-ADR-004 п.6), поэтому mobile здесь всегда null.",
+      "implementations": {"web": {"since": "2.1.0+2026-10-20-web-launcher-entry", "stage": "launcher.json и status --json; второй узел — нет", "hostAccepted": false}, "mobile": null, "abl": {"since": "0.1.0+2026-10-20-abl-launcher-entry", "stage": "user_install.py: makepkg и pacman -U из checkout", "hostAccepted": false}}
+    }
+  ],
+  "legacy": [
+    {
+      "id": "p2p-kanban-roaming/1",
+      "rule": "Не меняется. Кольцо только раздаёт ключи досок через keyring/1; события досок идут тем же roaming/1, поэтому устройство без кольца продолжает синхронизировать доски."
+    },
+    {
+      "id": "p2p-kanban-device-link/2",
+      "rule": "Читается до R5 включительно. Web-узел продолжает принимать writer-ключи из действующих цепочек device-link/2 и показывает такие устройства на экране кольца отдельной строкой «вне кольца, старая версия, доступ до <expiresAt>»."
+    },
+    {
+      "id": "p2p-kanban-web-node-link/1",
+      "rule": "Читается до R5 включительно; перенос узла в кольцо делает R2 записью add с via=migration."
+    }
+  ]
+}

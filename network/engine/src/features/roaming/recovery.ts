@@ -1,0 +1,192 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+import type { Event } from 'nostr-tools/pure';
+import { throwIfCanceled } from '../../shared/lib/uiBudget';
+import type { LocalBoardSnapshot } from '../localFirst/model';
+import { defaultBoardAppearance } from '../appearance/boardTheme';
+import { ringWriters } from '../ring/writers';
+import { decodeBoardKey, deriveBoardTag, openRoamingEvent } from './codec';
+import { loadJournal, mergeJournal, projectJournal, saveJournal, serializeReplica } from './journal';
+import { fetchRecoveryRecords } from '../../transport';
+import { loadRoamingCapability } from './storage';
+import { ROAMING_PROTOCOL_VERSION, type RoamingBoardEvent, type RoamingCapability } from './types';
+
+const fail = () => new Error('Неполный или несовместимый набор восстановления. Локальная копия сохранена.');
+const uuid = (id: unknown) => typeof id === 'string' && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id);
+const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
+const sorted = <T extends {id: string}>(items: T[]) => [...items].sort((a,b) => a.id.localeCompare(b.id));
+const date = (x?: string | null) => x ? Date.parse(x) : null;
+
+// Compare only the named user-visible scope, never HTTP timestamps, history or receipt counts.
+export function recoveryDigest(s: LocalBoardSnapshot) {
+  const value = [
+    s.workspaceId, s.board.id, s.board.name,
+    sorted(s.columns).map(c => [c.id,c.name,c.position]),
+    sorted(s.cards).map(c => [c.id,c.boardId,c.columnId,c.parentCardId,c.title,c.description,
+      c.priority,c.position,date(c.startAt),date(c.dueAt),c.isArchived,
+      sorted(s.checklistsByCardId[c.id] || []).map(h => [h.id,h.cardId,h.title,h.position,
+        sorted(h.items).map(i => [i.id,i.checklistId,i.title,i.isDone,i.position])])]),
+  ];
+  return bytesToHex(sha256(utf8ToBytes(JSON.stringify(value))));
+}
+
+function scope(e: RoamingBoardEvent, cap: RoamingCapability) {
+  return e.protocolVersion === ROAMING_PROTOCOL_VERSION && e.workspaceId === cap.workspaceId &&
+    e.boardId === cap.boardId && e.capabilityEpoch === cap.capabilityEpoch && uuid(e.eventId) &&
+    uuid(e.entityId) && uuid(e.replicaId) && positive(e.replicaSeq) && positive(e.logicalClock) &&
+    Array.isArray(e.fieldMask) && e.payload && typeof e.payload === 'object';
+}
+
+function validate(bundle: RoamingBoardEvent, cap: RoamingCapability) {
+  if (!scope(bundle,cap) || (bundle.operation as string) !== 'board.recovery/1' ||
+    bundle.entityType !== 'board' || bundle.entityId !== cap.boardId) throw fail();
+  const goal = bundle.payload.goal as LocalBoardSnapshot;
+  const facts = bundle.payload.facts as RoamingBoardEvent[];
+  if (goal.workspaceId !== cap.workspaceId || goal.board.id !== cap.boardId ||
+    goal.board.workspaceId !== cap.workspaceId || !Array.isArray(facts) ||
+    !goal.columns.every(c => uuid(c.id) && c.boardId === cap.boardId) ||
+    !goal.cards.every(c => uuid(c.id) && c.boardId === cap.boardId)) throw fail();
+  if (new Set(goal.columns.map(c=>c.id)).size !== goal.columns.length ||
+    new Set(goal.cards.map(c=>c.id)).size !== goal.cards.length) throw fail();
+  let last = 0;
+  const ids = new Set<string>();
+  for (const e of facts) {
+    if (!scope(e,cap) || e.replicaId !== bundle.replicaId || e.replicaSeq <= last ||
+      e.replicaSeq >= bundle.replicaSeq || ids.has(e.eventId) || e.payload._replacesLocalOperation ||
+      e.payload.fieldVersions || !e.fieldMask.every(x => typeof x === 'string')) throw fail();
+    last = e.replicaSeq;
+    ids.add(e.eventId);
+    if (e.operation === 'board.appearance.put') {
+      if (e.entityType !== 'board' || e.entityId !== cap.boardId ||
+        (e.payload.appearance as {boardId:string}).boardId !== cap.boardId) throw fail();
+    } else {
+      if (e.entityType !== 'card') throw fail();
+      if (e.operation === 'card.delete') continue;
+      const card = e.payload.card as LocalBoardSnapshot['cards'][number];
+      if (e.operation !== 'card.put' || card.id !== e.entityId || card.boardId !== cap.boardId ||
+        !uuid(card.columnId) || typeof card.title !== 'string' || !Number.isFinite(card.position) ||
+        (card.parentCardId && (!uuid(card.parentCardId) || card.parentCardId === card.id))) throw fail();
+      const delta = e.payload.checklistDelta as Record<string,unknown> | undefined;
+      if (delta && (delta.cardId !== card.id || !uuid(delta.itemId || delta.checklistId) ||
+        !['checklist.put','checklist.delete','checklist_item.put','checklist_item.delete'].includes(String(delta.kind)))) throw fail();
+    }
+  }
+  return {goal, facts, digest: recoveryDigest(goal)};
+}
+
+function canonical(x: unknown): string {
+  if (Array.isArray(x)) return '[' + x.map(canonical).join(',') + ']';
+  if (!x || typeof x !== 'object') return JSON.stringify(x);
+  const fields = x as Record<string,unknown>;
+  return '{' + Object.keys(fields).sort().map(k => JSON.stringify(k)+':'+canonical(fields[k])).join(',') + '}';
+}
+
+async function unpack(head: Event, cap: RoamingCapability, signal?: AbortSignal) {
+  const {v,ids} = JSON.parse(head.content) as {v:number;ids:string[]};
+  if (v !== 1 || !Array.isArray(ids) || !ids.length || ids.length > 128 ||
+    new Set(ids).size !== ids.length || !ids.every(id => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id))) throw fail();
+  const pages = new Map<string,string>();
+  for (let i=0; i<ids.length; i+=32) {
+    const batch = ids.slice(i,i+32);
+    let missing = batch;
+    // A relay may cap a response below limit. Only request missing IDs and
+    // require strict progress on each round.
+    while (missing.length) {
+      throwIfCanceled(signal);
+      const received = await fetchRecoveryRecords(cap.relays, {
+        kinds:[cap.eventKind],authors:[head.pubkey],ids:missing,'#d':[cap.boardTag+'.r1.p'],limit:missing.length,
+      },signal);
+      for (const page of received) pages.set(page.id,page.content);
+      const remaining = missing.filter(id => !pages.has(id));
+      if (remaining.length === missing.length) throw fail();
+      missing = remaining;
+    }
+  }
+  const bundle = openRoamingEvent(ids.map(id => pages.get(id)).join(''),decodeBoardKey(cap.boardKey),cap.boardTag);
+  return {...validate(bundle,cap),bundle};
+}
+
+async function permitted(cap: RoamingCapability) {
+  return new Set([...cap.writerPublicKeys, ...await ringWriters()].map(k => k.toLowerCase()));
+}
+
+export async function recoverFromWriters(cap: RoamingCapability, current: LocalBoardSnapshot|null, signal?: AbortSignal) {
+  if (deriveBoardTag(decodeBoardKey(cap.boardKey),cap.boardId) !== cap.boardTag ||
+    cap.protocolVersion !== ROAMING_PROTOCOL_VERSION || cap.formatVersion !== 1 || !positive(cap.capabilityEpoch)) throw fail();
+  const writers = await permitted(cap);
+  const heads = await fetchRecoveryRecords(cap.relays, {
+    kinds:[cap.eventKind], '#d':[cap.boardTag+'.r1'], limit:16,
+  },signal);
+  const latest = new Map<string,Event>();
+  for (const head of heads.sort((a,b) => b.created_at-a.created_at || b.id.localeCompare(a.id))) {
+    if (writers.has(head.pubkey) && !latest.has(head.pubkey)) latest.set(head.pubkey,head);
+  }
+  if (!latest.size) throw fail();
+  const targets: string[] = [];
+  let incomplete = false;
+  for (const head of latest.values()) {
+    throwIfCanceled(signal);
+    try {
+      const known = await serializeReplica(async () => (await loadJournal(cap,current)).recovery?.[head.pubkey]);
+      if (known?.head === head.id) { targets.push(known.digest); continue; }
+      const {bundle,facts,goal,digest} = await unpack(head,cap,signal);
+      await serializeReplica(async () => {
+        const active = await loadRoamingCapability(cap.boardId);
+        if (!active || active.capabilityEpoch !== cap.capabilityEpoch || active.boardKey !== cap.boardKey ||
+          active.workspaceId !== cap.workspaceId || !(await permitted(active)).has(head.pubkey)) throw fail();
+        const journal = await loadJournal(cap,current);
+        const previous = journal.recovery?.[head.pubkey];
+        if (previous?.head === head.id) return;
+        if (previous && previous.seq >= bundle.replicaSeq) throw fail();
+        const existing = new Map(journal.events.map(e => [e.eventId,e]));
+        for (const e of facts) {
+          const old = existing.get(e.eventId);
+          if (old && canonical(old) !== canonical(e)) throw fail();
+        }
+        // Never replace a local board or derive deletions from the goal.
+        // Only borrow missing column definitions and a shell for an empty replica.
+        const seed = journal.seed ?? projectJournal(journal).snapshot ?? {
+          schemaVersion:6 as const, workspaceId:cap.workspaceId, board:goal.board, columns:[],
+          cards:[],checklistsByCardId:{},cachedAt:goal.cachedAt,lastServerRefreshAt:null,
+          checklistsHydratedAt:null,appearance:defaultBoardAppearance(cap.boardId),
+        };
+        if (seed.board.id !== cap.boardId || seed.workspaceId !== cap.workspaceId) throw fail();
+        const columns = [...seed.columns,...goal.columns.filter(c => !seed.columns.some(old => old.id === c.id))];
+        const next = mergeJournal({...journal,seed:{...seed,columns}},facts);
+        next.recovery = {...journal.recovery,[head.pubkey]:{head:head.id,seq:bundle.replicaSeq,digest}};
+        const view = projectJournal(next).snapshot;
+        if (!view || view.cards.some(c => c.boardId !== cap.boardId ||
+          !columns.some(col => col.id === c.columnId) ||
+          (c.parentCardId && !view.cards.some(p => p.id === c.parentCardId)))) throw fail();
+        const identities = new Set<string>();
+        const parents = new Map(view.cards.map(c => [c.id,c.parentCardId]));
+        for (const c of view.cards) {
+          const seen = new Set<string>();
+          let id: string | null | undefined = c.id;
+          while (id) {
+            if (seen.has(id)) throw fail();
+            seen.add(id);
+            id = parents.get(id);
+          }
+          for (const list of view.checklistsByCardId[c.id] || []) {
+            if (list.cardId !== c.id || identities.has(list.id)) throw fail();
+            identities.add(list.id);
+            for (const item of list.items) {
+              if (item.checklistId !== list.id || identities.has(item.id)) throw fail();
+              identities.add(item.id);
+            }
+          }
+        }
+        throwIfCanceled(signal);
+        const live = await loadRoamingCapability(cap.boardId);
+        if (!live || live.capabilityEpoch !== cap.capabilityEpoch || live.boardKey !== cap.boardKey ||
+          live.workspaceId !== cap.workspaceId || !(await permitted(live)).has(head.pubkey)) throw fail();
+        throwIfCanceled(signal);
+        await saveJournal(cap.boardId,next);
+      });
+      targets.push(digest);
+    } catch { throwIfCanceled(signal); incomplete = true; }
+  }
+  if (!targets.length) throw fail();
+  return {targets,incomplete};
+}

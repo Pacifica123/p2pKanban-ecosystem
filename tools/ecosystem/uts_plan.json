@@ -700,6 +700,41 @@
           ]
         }
       ]
+    },
+    {
+      "id": "network",
+      "title": "Network · лаборатория",
+      "dir": "network",
+      "checks": [
+        {
+          "id": "integrity",
+          "title": "Состав движка, эталон и HTML",
+          "level": "static",
+          "run": [
+            "{python}",
+            "-B",
+            "verify.py",
+            "--static"
+          ]
+        },
+        {
+          "id": "offline",
+          "title": "Два прогона L0–L5 без реле и установки пакетов",
+          "level": "host",
+          "run": [
+            "{python}",
+            "-B",
+            "verify.py",
+            "--strict"
+          ],
+          "needs": [
+            "integrity"
+          ],
+          "requires": [
+            "node"
+          ]
+        }
+      ]
     }
   ]
 }

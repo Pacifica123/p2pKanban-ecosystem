@@ -13,9 +13,9 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 115,
-        "comments": 213,
-        "checklists": 40,
+        "cards": 116,
+        "comments": 214,
+        "checklists": 41,
         "attachments": 0
       },
       "includesActivityHistory": false,
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-16T07:45:00Z",
+    "generatedAt": "2026-12-17T13:44:00Z",
     "selfHosted": true,
-    "boardRevision": 87,
-    "lastPatchId": "2026-12-16-pwa-ring-preview",
+    "boardRevision": 88,
+    "lastPatchId": "2026-12-17-network-n0-lab",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1268,6 +1268,16 @@
         "priority": "high",
         "position": 101024,
         "archivedAt": null
+      },
+      {
+        "id": "c0064631-cc8b-43f0-a342-09acaae039bd",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Network N0 · изолированная лаборатория L0–L6",
+        "description": "Принять автономный стенд на ПК и телефоне. Сравнить r87 и N0 с одной нагрузкой. Дальше изменять движок в network, проверить кандидата с оболочками и подключить отдельным патчем. См. network/README.md. Связь с O1, O2. Доставка между реальными устройствами остаётся открытой.",
+        "priority": "high",
+        "position": 102048,
+        "archivedAt": null
       }
     ],
     "labels": [
@@ -1375,6 +1385,13 @@
         "name": "Мета",
         "color": "#be185d",
         "description": "Качество исполнителя v3"
+      },
+      {
+        "id": "01a10d38-f90f-7280-90b7-fa74f8229189",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "name": "network",
+        "color": "#13786d",
+        "description": "Сетевой движок и лаборатория"
       }
     ],
     "cardLabels": [
@@ -2573,6 +2590,18 @@
       {
         "cardId": "a16d0c45-4617-46f6-b060-b51c933791d7",
         "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      },
+      {
+        "cardId": "c0064631-cc8b-43f0-a342-09acaae039bd",
+        "labelId": "01a10d38-f90f-7280-90b7-fa74f8229189"
+      },
+      {
+        "cardId": "c0064631-cc8b-43f0-a342-09acaae039bd",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "c0064631-cc8b-43f0-a342-09acaae039bd",
+        "labelId": "72b33efb-162e-5c13-9c15-811438ad12af"
       }
     ],
     "checklists": [
@@ -2815,6 +2844,12 @@
         "cardId": "01a1434b-bf0c-79fd-b6a1-8441075228c5",
         "title": "Минимум v3: результаты",
         "position": 4096
+      },
+      {
+        "id": "bac9d0ce-ab76-4972-9f7d-2cfb10fdd86c",
+        "cardId": "c0064631-cc8b-43f0-a342-09acaae039bd",
+        "title": "Приёмка N0",
+        "position": 1024
       }
     ],
     "checklistItems": [
@@ -4217,6 +4252,34 @@
         "title": "Разработать нормальную методологию построения учебников",
         "isDone": false,
         "position": 3072
+      },
+      {
+        "id": "ea6aadb0-a147-49dc-91ea-b5652180cf30",
+        "checklistId": "bac9d0ce-ab76-4972-9f7d-2cfb10fdd86c",
+        "title": "Изолированный движок и воспроизведение L0–L5",
+        "isDone": true,
+        "position": 1024
+      },
+      {
+        "id": "ea6aadb0-a147-49dc-91ea-b5652180cf31",
+        "checklistId": "bac9d0ce-ab76-4972-9f7d-2cfb10fdd86c",
+        "title": "L6 в Chromium на стенде с интерфейсом r87",
+        "isDone": true,
+        "position": 2048
+      },
+      {
+        "id": "ea6aadb0-a147-49dc-91ea-b5652180cf32",
+        "checklistId": "bac9d0ce-ab76-4972-9f7d-2cfb10fdd86c",
+        "title": "На хосте сравнить эталон и кандидата на одинаковом профиле",
+        "isDone": false,
+        "position": 3072
+      },
+      {
+        "id": "ea6aadb0-a147-49dc-91ea-b5652180cf33",
+        "checklistId": "bac9d0ce-ab76-4972-9f7d-2cfb10fdd86c",
+        "title": "Проверить автономный HTML на Android и сохранить JSON",
+        "isDone": false,
+        "position": 4096
       }
     ],
     "comments": [
@@ -5497,6 +5560,12 @@
         "cardId": "a16d0c45-4617-46f6-b060-b51c933791d7",
         "body": "patch 2026-12-16-pwa-ring-preview · Новое направление pwa. Вход по invite кольца, локальный журнал, обмен и восстановление r86. Приёмка на реальной сети и телефоне открыта.",
         "createdAt": "2026-12-16T07:45:00Z"
+      },
+      {
+        "id": "753d9d38-fc37-46a2-bc52-cd8322fab59f",
+        "cardId": "c0064631-cc8b-43f0-a342-09acaae039bd",
+        "body": "patch 2026-12-17-network-n0-lab · network 0.1.0, извлечение из 8fd95b8. Зафиксированы общая очередь, ожидание таймаута и CLOSED. Нет изменений в рабочих клиентах. Внешняя сеть и приёмка у владельца открыты.",
+        "createdAt": "2026-12-17T13:44:00Z"
       }
     ],
     "boardAppearanceSettings": [],

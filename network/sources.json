@@ -1,0 +1,290 @@
+{
+  "base": "8fd95b8",
+  "board": 87,
+  "baselineSuite": "60cd17e64257dba2a1e98a53bdc2fe1277ab5023ca25bef1ca8960d8fee0058f",
+  "mirrors": [
+    {
+      "source": "contracts/account-ring/1/vectors/keys.json",
+      "copy": "reference/web/contracts/account-ring/1/vectors/keys.json",
+      "sha256": "92705265f64697aca7f316f6613ccf7e8e5019247e6aa85aa2f048055823e0ba"
+    },
+    {
+      "source": "contracts/account-ring/1/vectors/presence.json",
+      "copy": "reference/web/contracts/account-ring/1/vectors/presence.json",
+      "sha256": "b65f4fda15ce861c24d841e26849f67ea034dbb9885b18eb437d829cb0a101ce"
+    },
+    {
+      "source": "contracts/account-ring/1/vectors/ring-concurrent-add.json",
+      "copy": "reference/web/contracts/account-ring/1/vectors/ring-concurrent-add.json",
+      "sha256": "39f3915dd83204f6fe465c501c4dc943e6fbf8aff18e15d3dc61e9aee8642361"
+    },
+    {
+      "source": "contracts/account-ring/1/vectors/ring-linear.json",
+      "copy": "reference/web/contracts/account-ring/1/vectors/ring-linear.json",
+      "sha256": "21d3fbdd74082c01670ba8f0a15996b9f661d966747fc6d22e2c448cd38f5d2e"
+    },
+    {
+      "source": "contracts/account-ring/1/vectors/ring-mutual-remove.json",
+      "copy": "reference/web/contracts/account-ring/1/vectors/ring-mutual-remove.json",
+      "sha256": "df9b5091e7f0f9f650b36a4f8b6372f9c809b1d7578b042aa9ced49fd42cd782"
+    },
+    {
+      "source": "contracts/account-ring/1/vectors/ring-newer-writer.json",
+      "copy": "reference/web/contracts/account-ring/1/vectors/ring-newer-writer.json",
+      "sha256": "28dc925b38cbdf313536d6c58e91587d3b977f59fecf16427c36a6624f07c2f4"
+    },
+    {
+      "source": "contracts/account-ring/1/vectors/ring-rejections.json",
+      "copy": "reference/web/contracts/account-ring/1/vectors/ring-rejections.json",
+      "sha256": "3b588f35c077b41cc054915f62076d485d3c528a1aa504d2df62fbffcd9ee8c7"
+    },
+    {
+      "source": "contracts/account-ring/1/vectors/ring-remove-after-seen-add.json",
+      "copy": "reference/web/contracts/account-ring/1/vectors/ring-remove-after-seen-add.json",
+      "sha256": "da8949b41c3d621d0e6b188a31a9c480774c193ae693f6531b6948785c2e1bfd"
+    },
+    {
+      "source": "contracts/account-ring/1/vectors/ring-stolen-phone.json",
+      "copy": "reference/web/contracts/account-ring/1/vectors/ring-stolen-phone.json",
+      "sha256": "916c8ca5feafb537f8d2c2411dfa0963eaeb21dee8ce01c719cc41e27c6a0a0b"
+    },
+    {
+      "source": "contracts/account-ring/1/vectors/sealed-ring-log.json",
+      "copy": "reference/web/contracts/account-ring/1/vectors/sealed-ring-log.json",
+      "sha256": "85e100ab2fc0fdd9ea26f8faef09b855e38291d47f3c7e06c92ccc833588b8a3"
+    },
+    {
+      "source": "contracts/compatibility.json",
+      "copy": "reference/web/contracts/compatibility.json",
+      "sha256": "52633759d8939d653bd09702cc8c6aa20af319bd93aa2ab293c6dace84f5ca8b"
+    },
+    {
+      "source": "contracts/keyring/1/vectors/merge.json",
+      "copy": "reference/web/contracts/keyring/1/vectors/merge.json",
+      "sha256": "8a577a8d2690218df5a5a9e5de3169dcafad6f68018deacf2493484da6067b1f"
+    },
+    {
+      "source": "contracts/keyring/1/vectors/sealed-keyring.json",
+      "copy": "reference/web/contracts/keyring/1/vectors/sealed-keyring.json",
+      "sha256": "aea4dd5c6ac2e07a2471f541be66b30229b4a7034a41181e8da5c3272d658942"
+    },
+    {
+      "source": "contracts/rendezvous/1/vectors/invite-mode.json",
+      "copy": "reference/web/contracts/rendezvous/1/vectors/invite-mode.json",
+      "sha256": "d28e77edaa2ee865aa6e898d8b5bf70d3c202b72a2ea8d58fb54357f84eead5d"
+    },
+    {
+      "source": "contracts/rendezvous/1/vectors/join-mode.json",
+      "copy": "reference/web/contracts/rendezvous/1/vectors/join-mode.json",
+      "sha256": "7a53cbe857502bc7caf45088a1cd631cab2a1baaceb39e6beb5d9576d7ed42b7"
+    },
+    {
+      "source": "contracts/rendezvous/1/vectors/refuse-ring-merge.json",
+      "copy": "reference/web/contracts/rendezvous/1/vectors/refuse-ring-merge.json",
+      "sha256": "ea9659af707940f47764d0c7496f23ab6594cb2297d39a90a8c4e1a4ce9f7635"
+    },
+    {
+      "source": "mobile/src/features/roaming/nostrRelay.ts",
+      "copy": "reference/android/features/roaming/nostrRelay.ts",
+      "sha256": "70b0e99517f43f838a3f2e73a99bfd2869dddb0d2aabd9bd0bba8cda863ee8ce"
+    },
+    {
+      "source": "pwa/public/NOTICE.txt",
+      "copy": "lab/shell/NOTICE.txt",
+      "sha256": "0e2d84a889066c9be980ad343713193d56910c10f89e88807c8818fb7ff0e212"
+    },
+    {
+      "source": "pwa/public/app.css",
+      "copy": "lab/shell/app.css",
+      "sha256": "644cc70611a796f0a301276b644c10585aeaa3f05b05738488046f5890322eb8"
+    },
+    {
+      "source": "pwa/public/app.js",
+      "copy": "lab/shell/app.js",
+      "sha256": "374c1fa1761b5c6c1877cf55e0ae61b52c9c67c075bb4096dc3bd22612dc518f"
+    },
+    {
+      "source": "pwa/public/engine.js",
+      "copy": "baseline/engine.js",
+      "sha256": "be6650cae0eec751fe2229edeb152c868ca0c57038a81b4387d758d7b95ca4a4"
+    },
+    {
+      "source": "pwa/public/icon-192.png",
+      "copy": "lab/shell/icon-192.png",
+      "sha256": "0dffcfa8c8e888caccf53eb6073e85a8ee501840c7603317ad4e8e5222445ca7"
+    },
+    {
+      "source": "pwa/public/index.html",
+      "copy": "lab/shell/index.html",
+      "sha256": "6a6189f9a45f6157ed9d8cbbe30326ecb0c42319e7eaf808fb202f7c538f68c2"
+    },
+    {
+      "source": "web/backend/Cargo.lock",
+      "copy": "reference/web/Cargo.lock",
+      "sha256": "3a6843beb32fd44669be5d52da48f8c83ad487e622aa51a8f3639b658c277446"
+    },
+    {
+      "source": "web/backend/crates/nostr-transport/Cargo.toml",
+      "copy": "reference/web/crates/nostr-transport/Cargo.toml",
+      "sha256": "278d3d1c29739a10f7040aa6cacf892cbe92f6fc08662daf2ad6ea7761ea5ea5"
+    },
+    {
+      "source": "web/backend/crates/nostr-transport/src/device_link.rs",
+      "copy": "reference/web/crates/nostr-transport/src/device_link.rs",
+      "sha256": "1be8317fbbc56d4b30e8aab1c94bf86414bb9a64b28068d86eec4883aaa260ce"
+    },
+    {
+      "source": "web/backend/crates/nostr-transport/src/lib.rs",
+      "copy": "reference/web/crates/nostr-transport/src/lib.rs",
+      "sha256": "42f494c32edbba8db4ee78324ac7fef9c7e02bf5e816e6f721ce40a6309c3631"
+    },
+    {
+      "source": "web/backend/crates/nostr-transport/src/rendezvous.rs",
+      "copy": "reference/web/crates/nostr-transport/src/rendezvous.rs",
+      "sha256": "149159f464e3d8244c007310293b0338a9e00350ceb51e5d7150ea960652ee11"
+    },
+    {
+      "source": "web/backend/crates/nostr-transport/src/ring.rs",
+      "copy": "reference/web/crates/nostr-transport/src/ring.rs",
+      "sha256": "ef6d718114d67798e4a16e62d1528c41754ff6b6c9d47afd554ad04283d6db7b"
+    },
+    {
+      "source": "web/backend/crates/nostr-transport/tests/ring_contract_vectors.rs",
+      "copy": "reference/web/crates/nostr-transport/tests/ring_contract_vectors.rs",
+      "sha256": "086b9638aa98d830aa8dfb207e1ba4171c6d8d2da610db4344c64c2fc83a2091"
+    },
+    {
+      "source": "web/backend/crates/sync-core/Cargo.toml",
+      "copy": "reference/web/crates/sync-core/Cargo.toml",
+      "sha256": "bf1f078b328fb21b8afb2b2dc557b47cd9ec52e787d1ebd443aa68d219abc1a0"
+    },
+    {
+      "source": "web/backend/crates/sync-core/src/auth.rs",
+      "copy": "reference/web/crates/sync-core/src/auth.rs",
+      "sha256": "5dd2654e6cdf39572fe224b4968271630e3d935267c313bfb5c3c92e08de8fd7"
+    },
+    {
+      "source": "web/backend/crates/sync-core/src/envelope.rs",
+      "copy": "reference/web/crates/sync-core/src/envelope.rs",
+      "sha256": "94fb11808a0a25a96792521f4919b7afa0db7506af179c8652eacf6467ef6dbd"
+    },
+    {
+      "source": "web/backend/crates/sync-core/src/lib.rs",
+      "copy": "reference/web/crates/sync-core/src/lib.rs",
+      "sha256": "8b6b7e20b9ac849b8274adb5488bc062c15315edf98140cf3bbec42b6e00f02f"
+    },
+    {
+      "source": "web/backend/crates/sync-core/src/merge.rs",
+      "copy": "reference/web/crates/sync-core/src/merge.rs",
+      "sha256": "635f5ad23ecadc184697aa56c4e209a185729e1a076bdb4b186de386f1eee179"
+    },
+    {
+      "source": "web/backend/crates/sync-core/src/validation.rs",
+      "copy": "reference/web/crates/sync-core/src/validation.rs",
+      "sha256": "dc14c98e41e134d9251a548fc8efc606fd46da20d19819db7e212acc45fd2be3"
+    },
+    {
+      "source": "web/backend/tests/regression/fixtures/frozen-card.json",
+      "copy": "reference/web/tests/regression/fixtures/frozen-card.json",
+      "sha256": "533ba403da489093450f8c3af51dff1dd5c58f7f9fbe723d71acac3e61851be2"
+    }
+  ],
+  "extracted": [
+    {
+      "source": "pwa/src/engine.ts",
+      "sha256": "a834db22cd20acf8c6139517a645d8e923bec11c0ebbc1f978064f52ae399bc5"
+    },
+    {
+      "source": "pwa/src/features/appearance/boardTheme.ts",
+      "sha256": "e4d862237c022d74b2a720fac6cce7704b6fb32a97f6ab0499cbbd7ae1836128"
+    },
+    {
+      "source": "pwa/src/features/deviceLink/protocol.ts",
+      "sha256": "1a685963fc36e09b3d8f0cacb8a8ddeacc6da081f3d28a4d7a8ce6af91bebb82"
+    },
+    {
+      "source": "pwa/src/features/localFirst/model.ts",
+      "sha256": "e7e21d05768eb6f59b65a369d5cea1a68658b45232a36603b765aa0ce32ff342"
+    },
+    {
+      "source": "pwa/src/features/ring/protocol.ts",
+      "sha256": "c038bc10f56e9404288c60ccf0051cd036310ea7dc2313464b7d4eab2afabcdc"
+    },
+    {
+      "source": "pwa/src/features/ring/rendezvous.ts",
+      "sha256": "a7a49dae970769268765fd59106439642de34ab31d332a3d8d3dc8535a17b92d"
+    },
+    {
+      "source": "pwa/src/features/ring/service.ts",
+      "sha256": "6f09c4bdf83c21436dc30ba68db98682534fb1669d92305f9fcbadff8e83a6e0"
+    },
+    {
+      "source": "pwa/src/features/ring/state.ts",
+      "sha256": "5b32ba2505b4817f378b1540b578bcc11cfabcc7c7b33a977ccacb2777637bf1"
+    },
+    {
+      "source": "pwa/src/features/ring/writers.ts",
+      "sha256": "e97f80c7391915d217095665ba943bcf3f777d00d5e3ca68ce08330bf56a0daa"
+    },
+    {
+      "source": "pwa/src/features/roaming/activity.ts",
+      "sha256": "0f1e059c0e704f08ce997d3da53135df0a4c7a21ebc92d6af1f63e9cf68bae68"
+    },
+    {
+      "source": "pwa/src/features/roaming/codec.ts",
+      "sha256": "6093d9857622c375d83403f467a2ed6e68854603af3bcbb1ea9716ba438cc0fd"
+    },
+    {
+      "source": "pwa/src/features/roaming/journal.ts",
+      "sha256": "ecb60cda336e3f5d68b06ae7b0fa718de7fa8a51628bf61674b25b12c907bc54"
+    },
+    {
+      "source": "pwa/src/features/roaming/merge.ts",
+      "sha256": "bb83406d392c79b8f571ae9fac33c0c99a94503c9cdf2fd7d14647bb22e57ac0"
+    },
+    {
+      "source": "pwa/src/features/roaming/nostrRelay.ts",
+      "sha256": "ec5f586361cd57232bdd7c651741d8ba789df40111f3be3c1113e50df88bb4fc"
+    },
+    {
+      "source": "pwa/src/features/roaming/recovery.ts",
+      "sha256": "1b6dffd630bf213e621133a5474375a6c4a155f2c50138be6183eef5e89516a3"
+    },
+    {
+      "source": "pwa/src/features/roaming/service.ts",
+      "sha256": "af46decc8f0ef41ca856094c89cfbf13160c5815954f085f107a0901fa696da7"
+    },
+    {
+      "source": "pwa/src/features/roaming/storage.ts",
+      "sha256": "65c50ddc6cc48bc72682eb36cd4005cf30b0026ce9bbcac1c9c0a90f78c2cd16"
+    },
+    {
+      "source": "pwa/src/features/roaming/types.ts",
+      "sha256": "2d28698f46c14324227fa5412da2ee8c4afc70d8963202a73cb6b24a6082c401"
+    },
+    {
+      "source": "pwa/src/shared/debug/pullTrace.ts",
+      "sha256": "d24888e71a9d94f54fb8e75e8c067597ca2f2f2efab78a0e5c255ae30cb7eac2"
+    },
+    {
+      "source": "pwa/src/shared/errorReport/journal.ts",
+      "sha256": "f7ed37286db9bc7f5f8e442e012cf7ce4e83467f3f081b09bba36d8873518406"
+    },
+    {
+      "source": "pwa/src/shared/lib/random.ts",
+      "sha256": "86fb574c9c36f0121056a8f4f6589b5f7ad6d2bc96192a1da0a4a1e0d6111098"
+    },
+    {
+      "source": "pwa/src/shared/lib/uiBudget.ts",
+      "sha256": "e62e627e774073ea3e6c8ca143e53db12b8e39f107e46f933a593d988b753b4d"
+    },
+    {
+      "source": "pwa/src/shared/storage/storage.ts",
+      "sha256": "332a66d8b2e259ca4d3d71a916687ed1f8d694512903d2f8516e3d556fffd73a"
+    },
+    {
+      "source": "pwa/src/shared/types/api.ts",
+      "sha256": "d6b6e360150c928e118feaa31d44260668b32eb14ce180a06c91f3855bc25f18"
+    }
+  ]
+}

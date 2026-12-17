@@ -3,13 +3,14 @@
 [Браузерный клиент PWA](pwa/README.md) · шестое направление, предварительная версия. Установка на Android по USB или через HTTPS, автономные доски и вход в кольцо через Web.
 
 
-Один репозиторий, шесть самостоятельных направлений. Снаружи это одно место,
+Один репозиторий, семь самостоятельных направлений. Снаружи это одно место,
 где живёт весь канбан; внутри каждое направление остаётся собой: со своим
 стеком, своими командами, своей документацией и своей философией.
 
 | Каталог | Направление | Что это | Как запустить |
 |---|---|---|---|
 | [`web/`](web/README.md) | web | Self-hosted узел: React/Vite + Rust/Axum + PostgreSQL в Docker | `cd web && python bootstrap.py` |
+| [`network/`](network/README.md) | Network | Движок, эталон r87 и испытания L0–L6 | В расходуемой копии `cd network && python -B lab.py serve --open` |
 | [`pwa/`](pwa/README.md) | PWA | Браузерная реплика с автономным журналом | `cd pwa && python -B start.py --usb` |
 | [`mobile/`](mobile/README.md) | Android | React Native/Expo-клиент, local-first + Nostr roaming | `cd mobile && npm ci && npm run apk` |
 | [`abl/`](abl/README.md) | Arch-based Linux | Нативный Tauri 2 + Rust + SQLite клиент без Docker | `cd abl && python3 -B tools/uts_verify.py` |

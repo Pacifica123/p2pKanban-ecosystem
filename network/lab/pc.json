@@ -1,0 +1,11 @@
+[
+ {"host":"relay.primal.net","round":1,"open_ms":960,"first_ms":111},
+ {"host":"relay.damus.io","round":1,"open_ms":1293,"first_ms":227},
+ {"host":"nos.lol","round":1,"open_ms":null},
+ {"host":"relay.primal.net","round":2,"open_ms":373,"first_ms":122},
+ {"host":"relay.damus.io","round":2,"open_ms":687,"closed_ms":912},
+ {"host":"nos.lol","round":2,"open_ms":null},
+ {"host":"relay.primal.net","round":3,"open_ms":420,"first_ms":124},
+ {"host":"relay.damus.io","round":3,"open_ms":701,"first_ms":232},
+ {"host":"nos.lol","round":3,"open_ms":null}
+]

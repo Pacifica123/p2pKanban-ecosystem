@@ -3,7 +3,7 @@
   "patchId": "YYYY-MM-DD-направление-короткое-имя",
   "title": "Короткое название",
   "summary": "Что меняется и зачем — одним-двумя предложениями. Какое направление владеет изменением.",
-  "kind": "web | mobile | abl | devctl | ecosystem",
+  "kind": "web | mobile | abl | devctl | launcher | pwa | network | ecosystem",
   "createdAt": "YYYY-MM-DDTHH:MM:SSZ",
   "base": {"branch": "main"},
   "target": {

@@ -15,6 +15,7 @@
 | `mobile/` | Expo-клиент, local-first хранилище, Nostr roaming на Android, сборка APK | backend и миграции |
 | `abl/` | Tauri-оболочка, Rust core, SQLite-профиль, pacman/AppImage-упаковка, UTS-проверки | Docker и localhost-backend |
 | `devctl/` | формат патча, конвейер `start`, приём патчей, эволюционный архив | смысл патчей конкретного продукта |
+| `network/` | Изолированный движок и лаборатория L0–L6. [Порядок переноса](adr/E-ADR-005-network.md) | Установленные клиенты и их данные |
 | `pwa/` | автономный браузерный клиент, собственный ключ, Web Worker, IndexedDB, кеш установки | сервер Web, секреты APK и выдача приглашений остаются у других участников |
 | `launcher/` | окно лаунчера, его CLI, реестр установок на машине пользователя, сверка с `main`, лента APK и её GitHub Action `.github/workflows/launcher-*.yml` (этот путь требует GitHub) ([E-ADR-004](adr/E-ADR-004-ecosystem-launcher.md)) | шаги развёртки направлений: лаунчер только вызывает объявленные ими команды |
 | корень | `docs/ecosystem/`, `contracts/`, `board/`, `ecosystem.json`, `tools/ecosystem/`, `.devctl/`, `AGENTS.md` | код и документация направлений |

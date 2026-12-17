@@ -144,6 +144,28 @@
       "install": [
         "Для пробы с телефоном запустить python -B pwa/start.py --usb на ПК с adb. Для постоянной установки разместить public/ на выделенном HTTPS-адресе."
       ]
+    },
+    {
+      "id": "network",
+      "dir": "network",
+      "audience": "developer",
+      "summary": "Сетевой движок и испытания L0–L6 без рабочих данных.",
+      "role": "Изолированное сравнение доставки, синхронизации и оболочек перед переносом в клиенты.",
+      "projectBoard": "network/board.json",
+      "platforms": [
+        "linux",
+        "windows",
+        "macos"
+      ],
+      "versionSource": "network/VERSION",
+      "entry": "python -B lab.py serve --open",
+      "docs": "network/README.md",
+      "requires": [
+        "python3.11"
+      ],
+      "install": [
+        "Из отдельной копии network/ в UserTestSpace запустить python -B lab.py serve --open. Для телефона экспортировать автономный HTML."
+      ]
     }
   ]
 }

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; frame-src 'self'; connect-src 'self' wss://relay.damus.io wss://nos.lol wss://relay.primal.net; base-uri 'none'">
+<title>p2pKanban · Сетевая лаборатория</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:920px;padding:24px clamp(15px,4vw,36px) 60px;background:#10171e;color:#eef4f7;font:15px/1.5 system-ui,sans-serif;color-scheme:dark}
+header,.bar,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{color:#8ce4ce;font:600 14px monospace;border-bottom:1px solid #2a3845;padding-bottom:18px}
+header span{font-weight:400;color:#9eb3c3}h1{font-size:clamp(25px,4vw,36px);line-height:1.15;letter-spacing:-.03em;margin:28px 0 10px}
+p,small{color:#aec0cf}p{margin:6px 0 16px;max-width:77ch}
+button,select{background:#20303f;border:1px solid #395060;color:inherit;padding:12px 15px;min-height:44px;font:600 14px system-ui;border-radius:10px;cursor:pointer}
+button:hover{border-color:#86ecd1}button:disabled,select:disabled{opacity:.5;cursor:default}
+.primary{color:#0a2e2c;background:#85e4cc;border:0;flex:1}
+.bar{margin:22px 0 14px;flex-wrap:wrap;gap:9px}
+label{font-size:13px;color:#c3d3de}select{display:block;margin-top:5px;width:100%}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+progress{width:100%;height:7px;accent-color:#7ee1c5}
+#state{color:#9fe2d4;margin:8px 0 22px}
+section{background:#17222d;padding:2px 18px;border:1px solid #293948;border-radius:14px}
+article{border-bottom:1px solid #2d3b49;padding:15px 0}article:last-child{border:0}
+b{color:#9ebcdf;font:600 14px monospace;margin-right:10px}strong{font-weight:600}
+i{font-style:normal;color:#9eafbf;font-size:13px;white-space:nowrap}i.pass{color:#84e4c9}i.fail{color:#ffb5a2}i.running{color:#ffe0a4}
+small{display:block;font-variant-numeric:tabular-nums;margin:5px 0 0 30px;font-size:14px;overflow-wrap:anywhere}
+details{margin-top:20px}summary{cursor:pointer;color:#a8c9dd;padding:7px 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:300px;overflow:auto;background:#0b1118;padding:12px}
+iframe{width:100%;height:520px;border:1px solid #3c5260;border-radius:14px;margin-top:18px}
+#liveRows{white-space:pre-line;font-variant-numeric:tabular-nums;margin:14px 0}
+@media(max-width:520px){body{font-size:14px}.line{gap:4px}small{font-size:13px}section{padding:0 12px}select,button{padding:10px 8px}header{font-size:12px}.bar{gap:6px}.choices{gap:7px}}
+</style></head>
+<body>
+<header>p2pKanban / network<span>N0 · 0.1.0</span></header>
+<h1>Сетевая лаборатория</h1>
+<p id="intro"></p>
+<div class="choices"><label>Движок<select id="variant"><option value="assets">Кандидат N0</option><option value="baseline">Эталон r87</option></select></label>
+<label>История<select id="count"><option value="100">100 событий</option><option selected value="250">250 событий</option><option value="1251">1 251 событие</option></select></label></div>
+<div class="bar"><button id="go" class="primary">Запустить</button><button id="stop" disabled>Стоп</button><button id="save" disabled>Скачать JSON</button></div>
+<progress id="progress" value="0" max="7"></progress>
+<div id="state" role="status">Готово к запуску</div>
+<section id="rows"></section>
+<div id="shell"></div>
+<details><summary>Проверить публичные реле отдельно</summary>
+<p>Три подключения к каждому из relay.damus.io, nos.lol и relay.primal.net. Только чтение с одноразовыми тегами. Реле увидят сетевой адрес. При запуске из файла сервер может отклонить источник. Оставьте вкладку открытой.</p>
+<button id="live">Запустить сетевую пробу</button>
+<div id="liveRows"></div></details>
+<details><summary>Методика измерений</summary><p>«Пройдено» означает, что сценарий отработал и проверки корректности прошли. В N0 задержки r87 воспроизводятся намеренно. Эталон L0–L5 зафиксирован в момент извлечения и пока совпадает с кандидатом. На L6 сравниваются разные сборки Worker.</p><p>L0 использует виртуальное время. L1 и L2 замеряют возврат данных. L3 проверяет 100 подписей и шифрование. L4 читает журнал из памяти. L5 и L6 измеряют время до первого применения перемещения имитатором реле. Набор из 1 251 события добавляет пакет 10 МиБ на L1.</p><p>В L6 локальная оболочка создаёт временное кольцо. Проверяются редактор, Worker, IndexedDB и применение на тестовом получателе. Ничего вводить не нужно.</p></details>
+<details><summary>Отчёт текущего запуска</summary><pre id="report"></pre></details>
+<script>const payload=__NETWORK_PAYLOAD__;</script>
+<script>/*NETWORK_UI*/</script>
+</body></html>
