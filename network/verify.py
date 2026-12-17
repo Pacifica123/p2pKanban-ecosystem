@@ -22,7 +22,7 @@ def static(update):
     for item in pinned['mirrors']:
         require(sums[item['copy']]==item['sha256'],item['copy'])
     require(sums['baseline/suite.js']==pinned['baselineSuite'],'frozen harness')
-    require(json.loads((ROOT/'board.json').read_bytes())['origin']['boardRevision']>=89,'board')
+    require(json.loads((ROOT/'board.json').read_bytes())['origin']['boardRevision']>=90,'board')
     files=routes()
     for v in ('assets','baseline'):
         prefix='/'+v+'/shell/'
@@ -32,6 +32,9 @@ def static(update):
         require(b'__NETWORK_PAYLOAD__' not in data and b'/*NETWORK_UI*/' not in data,'HTML')
     paired=files['/study'][1]
     require(b'__STUDY__' not in paired and b'/*STUDY_CODE*/' not in paired,'study template')
+    for element in ('auto','plan','resume','save','matrix','manual'):
+        require(('id="'+element+'"').encode() in paired,'missing batch control '+element)
+    require(sums['assets/engine.js']=='9cba7f75148602d8cfd51d2cd8214f5f7391f9dcbf7e35d9b14f13e543248e13','N1.1 must preserve N1 worker')
     for v in ('assets','baseline'):
         require(sums[v+'/engine.js'].encode() in paired,'paired worker')
     require(b'a.invalid' not in (ROOT/'assets/engine.js').read_bytes(),'fixture crossed into worker')
@@ -84,6 +87,7 @@ if __name__=='__main__':
     if not (args.static or args.refresh):
         node=shutil.which('node')
         if node and int(subprocess.check_output([node,'-p','process.versions.node.split(".")[0]']))>=18:
+            subprocess.run([node,'lab/plan-tests.mjs'],cwd=ROOT,check=True,timeout=15)
             for baseline in (True,False):
                 runtime(node,sums,baseline)
         else:

@@ -1,4 +1,4 @@
-"""Network N1. Local, in-memory allowlist. No installed clients required."""
+"""Network N1.1. Local, in-memory allowlist. No installed clients required."""
 import argparse, base64, hashlib, json, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -103,7 +103,7 @@ def main():
     s=subs.add_parser('serve',help='L0–L6 on 127.0.0.1')
     s.add_argument('--open',action='store_true')
     subs.add_parser('export',help='L0–L5 in one offline HTML file').add_argument('file',type=Path)
-    subs.add_parser('study',help='N1 offline paired study').add_argument('file',type=Path)
+    subs.add_parser('study',help='N1.1 offline batch and paired study').add_argument('file',type=Path)
     args=parser.parse_args()
     if args.action in ('export','study'):
         if args.file.suffix.lower()!='.html' or args.file.resolve().is_relative_to(ROOT):

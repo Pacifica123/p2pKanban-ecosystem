@@ -1,3 +1,4 @@
+import { plans, armOrder, historyKey, attempts, estimate, totals } from './plans.mjs';
 import { fixture } from './peer';
 import { verifyEvent } from 'nostr-tools/pure';
 import { openRoamingEvent, sealRoamingEvent } from '../engine/src/features/roaming/codec';
@@ -114,7 +115,7 @@ async function scenario(p, signal) {
     fingerprint: await digest(new TextEncoder().encode(JSON.stringify([...history, late].map((w) => w.id)))),
   };
 }
-let current, report;
+let current, report, batch, activeTrial;
 async function trial(p, sc, row, signal) {
   const { peer, history, initial, late, tail, expected } = sc;
   peer.resetMailbox();
@@ -365,6 +366,8 @@ async function trial(p, sc, row, signal) {
       first = await call('sync');
     row.cold_ms = ms(time() - cold);
     row.cold_received = first.received;
+    row.cold_partial = first.partial;
+    row.cold_relays = first.relays;
     const view = await call('view');
     row.cold_count = view.count;
     check(
@@ -564,27 +567,201 @@ function summarize() {
     html +
     '<p>Время T8 показано для успешных попыток. Сбои и таймауты входят в знаменатель. Прогрев исключён из таблицы.</p>';
 }
-$('start').onclick = async () => {
-  if (!$('settings').reportValidity() || current) return;
-  const p = Object.fromEntries([...new FormData($('settings'))].map(([k, v]) => [k, k === 'mode' ? v : +v]));
-  const signal = (current = new AbortController()).signal;
-  const order = ['ACB', 'CBA', 'BAC', 'BCA', 'CAB', 'ABC'];
-  report = {
+const stamp = () => new Date().toISOString();
+const hashes = { r87: input.baseline.sha, N1: input.assets.sha, study: input.sha };
+const checkpoint = 'network.batch/1.' + hashes.study;
+const desc = (p) =>
+  ({ clear: 'Без паузы', hold: 'EOSE +' + p.hold + ' мс', deny: 'Отказ 2 из 3', closed: 'CLOSED' })[p.mode];
+const tr = (target, cells) => {
+  const el = document.createElement('tr');
+  for (const value of cells) {
+    const td = document.createElement('td');
+    td.textContent = value;
+    el.append(td);
+  }
+  $(target).append(el);
+  return el;
+};
+function preview() {
+  const list = plans[$('plan').value];
+  $('preview').replaceChildren();
+  for (const { name, params: p } of list)
+    tr('preview', [name, p.n, p.pad, p.rate, p.jitter, p.blocks, p.seed, desc(p)]);
+  const seconds = list.reduce((s, x) => s + estimate(x.params), 0);
+  $('planinfo').textContent =
+    totals([], list).planned +
+    ' попыток с прогревом · ориентир ' +
+    Math.ceil(seconds / 60) +
+    ' мин. На телефоне может занять больше времени.';
+}
+function draw() {
+  if (!batch) return;
+  const t = (batch.totals = totals(batch.runs, batch.plan));
+  $('progress').value = t.finished;
+  $('counter').textContent =
+    t.finished +
+    ' / ' +
+    t.planned +
+    ' попыток · профилей ' +
+    t.completed +
+    ' / ' +
+    t.profiles +
+    ' · прервано ' +
+    t.interrupted;
+  $('results').hidden = false;
+  $('summary').textContent = 'До обновления DOM · медиана, мс';
+  $('matrix').replaceChildren();
+  batch.comparison = batch.plan.map(({ name, params: p }, i) => {
+    const run = batch.runs[i];
+    const median = (k) => run?.summary?.[k]?.T8?.median ?? null;
+    const failures = run?.rows.filter((x) => !x.ok).length ?? 0;
+    const total = run?.rows.length ?? 0;
+    const el = tr('matrix', [
+      name,
+      ...[...'ACB'].map((k) => median(k) ?? '—'),
+      total ? failures + '/' + total : '—',
+    ]);
+    const tag = document.createElement('small');
+    tag.textContent = p.n + ' соб. · ' + desc(p);
+    el.firstChild.append(tag);
+    if (run?.status === 'running') el.dataset.current = '';
+    if (failures) el.dataset.failed = '';
+    return {
+      name,
+      status: run?.status ?? 'waiting',
+      failures,
+      total,
+      t8_ms: { r87: median('A'), repeat: median('C'), N1: median('B') },
+      pairs: run?.summary?.ba?.n ?? 0,
+      delta_ms: run?.summary?.ba?.median ?? null,
+      noise_ms: run?.summary?.aa?.median ?? null,
+      amplification: run?.summary?.B?.amplification?.median ?? null,
+    };
+  });
+}
+function persist() {
+  if (!batch) return;
+  batch.updated = stamp();
+  try {
+    sessionStorage.setItem(checkpoint, JSON.stringify(batch));
+  } catch {
+    $('note').textContent = 'Хранилище вкладки недоступно. Скачайте JSON до перезагрузки.';
+  }
+}
+function record() {
+  if (batch) {
+    draw();
+    persist();
+  } else $('progress').value = report.rows.length;
+}
+function buttons(running) {
+  for (const id of ['start', 'auto', 'plan']) $(id).disabled = running;
+  for (const el of $('settings').elements) el.disabled = running;
+  $('cancel').disabled = !running;
+  $('save').disabled = !(batch || report);
+  $('resume').hidden =
+    running ||
+    !batch ||
+    batch.status === 'complete' ||
+    (batch.runs.every((r) => r.status === 'complete') && batch.runs.length === batch.plan.length);
+}
+function visible(signal) {
+  signal.throwIfAborted();
+  if (!document.hidden) return Promise.resolve();
+  $('state').textContent = 'Пауза · вернитесь во вкладку';
+  return new Promise((ok, no) => {
+    function end() {
+      if (document.hidden && !signal.aborted) return;
+      document.removeEventListener('visibilitychange', end);
+      signal.removeEventListener('abort', end);
+      if (signal.aborted) no(signal.reason);
+      else ok();
+    }
+    document.addEventListener('visibilitychange', end);
+    signal.addEventListener('abort', end, { once: true });
+  });
+}
+function makeReport(params) {
+  return {
     schema: 'network.study/1',
-    created: new Date().toISOString(),
-    params: p,
-    sha256: { r87: input.baseline.sha, N1: input.assets.sha, study: input.sha },
+    created: stamp(),
+    params,
+    sha256: hashes,
     rows: [],
+    interrupted: [],
     status: 'running',
-    hidden: document.hidden,
+    hidden: false,
     arms: { A: 'r87', C: 'r87', B: 'N1' },
   };
+}
+async function measure(sc, block, arm, label, signal) {
+  const p = report.params;
+  for (;;) {
+    await visible(signal);
+    signal.throwIfAborted();
+    const row = { block, arm, started: stamp() };
+    $('state').textContent =
+      label +
+      ' · ' +
+      (block ? 'Блок ' + block + ' / ' + p.blocks : 'Прогрев') +
+      ' · ' +
+      { A: 'r87', C: 'r87′', B: 'N1' }[arm];
+    const local = (activeTrial = new AbortController());
+    try {
+      await trial(p, sc, row, local.signal);
+    } finally {
+      activeTrial = null;
+    }
+    if (local.signal.aborted) {
+      row.interrupted_by = local.signal.reason;
+      report.interrupted.push(row);
+      record();
+      signal.throwIfAborted();
+      await visible(signal);
+      await wait(300);
+      continue;
+    }
+    report.rows.push(row);
+    summarize();
+    record();
+    if (!batch) $('counter').textContent = report.rows.length + ' / ' + attempts(p) + ' попыток';
+    return;
+  }
+}
+async function run(kind, manual) {
+  if (current) return;
+  const signal = (current = new AbortController()).signal;
+  const single = kind === 'manual';
+  let sc, previousKey;
+  report = null;
+  if (single) batch = null;
+  else if (kind !== 'resume') {
+    batch = {
+      schema: 'network.batch/1',
+      created: stamp(),
+      kind,
+      sha256: hashes,
+      plan: plans[kind],
+      runs: [],
+      previous: [],
+      status: 'running',
+    };
+  } else {
+    if (batch.runs.at(-1)?.status !== 'complete' && batch.runs.length) batch.previous.push(batch.runs.pop());
+    batch.status = 'running';
+    delete batch.error;
+    delete batch.ended;
+  }
+  const list = single ? [{ name: 'Один опыт', params: manual }] : batch.plan;
+  $('progress').max = totals([], list).planned;
   $('progress').value = 0;
-  $('progress').max = 3 * (p.blocks + 1);
-  $('out').textContent = '';
-  $('start').disabled = $('save').disabled = true;
-  $('cancel').disabled = false;
-  for (const el of $('settings').elements) el.disabled = true;
+  for (const k of ['summary', 'out', 'note', 'counter']) $(k).textContent = '';
+  $('results').hidden = true;
+  $('profiles').open = false;
+  $('manual').open = false;
+  $('remote').textContent = 'Ожидание истории';
+  $('state').textContent = 'Проверка сборок';
+  buttons(true);
   try {
     check(
       isSecureContext && navigator.locks && indexedDB,
@@ -592,47 +769,116 @@ $('start').onclick = async () => {
     );
     for (const key of ['assets', 'baseline'])
       check((await digest(decode(input[key].code))) === input[key].sha, 'Worker hash');
-    const sc = await scenario(p, signal);
-    report.history_sha256 = sc.fingerprint;
-    for (let block = 0; block <= p.blocks; block++) {
-      for (const arm of order[(block + 5 + 3 * (p.seed % 2)) % 6]) {
-        signal.throwIfAborted();
-        const row = { block, arm };
-        report.rows.push(row);
-        $('state').textContent =
-          (block ? 'Блок ' + block + ' / ' + p.blocks : 'Прогрев') + ' · ' + (arm === 'B' ? 'N1' : 'r87');
-        await trial(p, sc, row, signal);
-        $('progress').value++;
-        summarize();
-        if (!row.ok && row.error === 'stop') signal.throwIfAborted();
+    if (batch) record();
+    for (let i = batch?.runs.length ?? 0; i < list.length; i++) {
+      signal.throwIfAborted();
+      const { name, params: p } = list[i],
+        label = (single ? '' : i + 1 + '/' + list.length + ' · ') + name;
+      report = makeReport(p);
+      if (batch) {
+        batch.runs.push(report);
+        record();
       }
+      $('out').textContent = '';
+      await visible(signal);
+      // Keep an identical history across adjacent profiles that change only timing.
+      if (previousKey !== historyKey(p)) {
+        sc = null;
+        sc = await scenario(p, signal);
+        previousKey = historyKey(p);
+      }
+      report.history_sha256 = sc.fingerprint;
+      for (let b = 0; b <= p.blocks; b++)
+        for (const arm of armOrder(p, b)) await measure(sc, b, arm, label, signal);
+      report.status = 'complete';
+      report.ended = stamp();
+      record();
     }
-    report.status = 'complete';
-    const failures = report.rows.filter((r) => !r.ok);
-    $('state').textContent =
-      'Готово · сбоев ' +
-      failures.length +
-      (failures.length ? ' · ' + failures[0].error : '') +
-      (report.hidden ? ' · вкладка была скрыта' : '');
+    if (batch) {
+      batch.status = 'complete';
+      batch.ended = stamp();
+      record();
+    }
+    const failures = batch ? batch.totals.failed : report.rows.filter((r) => !r.ok).length;
+    $('state').textContent = 'Готово · сбоев ' + failures + ' · можно скачать JSON';
+    if (failures)
+      $('note').textContent =
+        'Ошибки сохранены в JSON. Первая — ' +
+        (batch ? batch.totals.errors[0].error : report.rows.find((r) => !r.ok).error);
   } catch (e) {
-    report.status = signal.aborted ? 'stopped' : 'failed';
-    report.error = signal.aborted ? 'Остановлено' : e.message;
-    $('state').textContent = report.error;
+    const status = signal.aborted ? 'stopped' : 'failed',
+      error = signal.aborted ? 'Остановлено' : String(e.message).slice(0, 160);
+    for (const obj of [batch, report])
+      if (obj && obj.status !== 'complete') Object.assign(obj, { status, error, ended: stamp() });
+    $('state').textContent = error;
+    if (batch) record();
   } finally {
     current = null;
-    $('start').disabled = $('save').disabled = false;
-    $('cancel').disabled = true;
-    for (const el of $('settings').elements) el.disabled = false;
+    buttons(false);
   }
-};
+}
 document.addEventListener('visibilitychange', () => {
-  if (current && document.hidden) report.hidden = true;
+  if (!current || !document.hidden) return;
+  if (report) report.hidden = true;
+  activeTrial?.abort('hidden');
+  $('state').textContent = 'Пауза · вернитесь во вкладку';
 });
-$('cancel').onclick = () => current?.abort();
+$('start').onclick = () => {
+  if (!$('settings').reportValidity()) return;
+  const p = Object.fromEntries([...new FormData($('settings'))].map(([k, v]) => [k, k === 'mode' ? v : +v]));
+  run('manual', p);
+};
+$('auto').onclick = () => run($('plan').value);
+$('plan').onchange = preview;
+$('resume').onclick = () => {
+  $('plan').value = batch.kind;
+  preview();
+  run('resume');
+};
+$('cancel').onclick = () => {
+  current?.abort();
+  activeTrial?.abort('stop');
+};
 $('save').onclick = () => {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
-  link.download = 'network-study-' + report.params.mode + '-' + Date.now() + '.json';
+  const data = batch || report;
+  if (!data) return;
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  link.download =
+    (batch ? 'network-batch-' + batch.kind : 'network-study-' + report.params.mode) +
+    '-' +
+    Date.now() +
+    '.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
+function restore() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(checkpoint));
+    if (
+      !saved ||
+      saved.schema !== 'network.batch/1' ||
+      !Object.hasOwn(plans, saved.kind) ||
+      JSON.stringify(saved.plan) !== JSON.stringify(plans[saved.kind]) ||
+      JSON.stringify(saved.sha256) !== JSON.stringify(hashes)
+    )
+      return;
+    batch = saved;
+    if (batch.status === 'running') {
+      batch.status = 'stopped';
+      if (batch.runs.at(-1)?.status === 'running') batch.runs.at(-1).status = 'stopped';
+    }
+    $('plan').value = batch.kind;
+    $('progress').max = totals([], batch.plan).planned;
+    draw();
+    $('state').textContent =
+      batch.status === 'complete'
+        ? 'Восстановлен последний отчёт'
+        : 'Восстановлена часть серии · можно продолжить';
+  } catch {
+    batch = null;
+  }
+}
+restore();
+preview();
+buttons(false);
