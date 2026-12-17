@@ -1,0 +1,26 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>p2pKanban · Доставка N1</title>
+<style>
+*{box-sizing:border-box}body{max-width:780px;padding:24px 16px 70px;margin:auto;background:#10171e;color:#edf3fa;font:16px/1.5 system-ui}header,em{color:#8fe3cd;font:15px monospace}h1{font-size:clamp(25px,5vw,36px);line-height:1.15;margin:24px 0 12px;letter-spacing:-.03em}p,label,small{color:#b0c1d2}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px}label{font-size:14px}input,select,button{display:block;color:inherit;background:#203044;border:1px solid #374b5e;border-radius:10px;padding:12px;width:100%;margin-top:5px;font:inherit}input,select{color:white;font-size:16px}button{cursor:pointer;font-weight:600;flex:1}button:disabled{opacity:.5}#start{background:#87e2cc;color:#10242c;flex:1.6}nav{display:flex;gap:8px;margin:12px 0}progress{width:100%;accent-color:#87e2cc}section{border-block:1px solid #374b5e;padding:12px 0;margin:16px 0}#state{white-space:pre-line;overflow-wrap:anywhere}#out{font-variant-numeric:tabular-nums}table{width:100%;text-align:right;font-size:14px}td,th{padding:5px 2px}td:first-child,th:first-child{text-align:left}summary{cursor:pointer;color:#87e2cc}#remote{border-left:3px solid #87e2cc;padding-left:9px}a{color:#87e2cc}
+</style>
+<header>p2pKanban / network · N1</header>
+<h1>Когда перемещение видно получателю?</h1>
+<p>Два запуска r87 и один N1 в каждом блоке. Одна история, три имитатора реле и отдельная база получателя. Весь опыт проходит на этом устройстве. Оставьте вкладку открытой.</p>
+<form id="settings">
+<label>Событий в истории<select name="n"><option>0</option><option selected>100</option><option>250</option><option>1251</option></select></label>
+<label>Блоков после прогрева<select name="blocks"><option value="1">1 · проба</option><option selected>3</option><option>6</option><option>12</option></select></label>
+<label>Сценарий<select name="mode"><option value="hold">Пауза EOSE</option><option value="clear">Без паузы</option><option value="closed">EVENT + CLOSED</option><option value="deny">Отказ 2 из 3</option></select></label>
+<label>Пауза, мс<input name="hold" type="number" value="1200" min="0" max="5000" required></label>
+<label>Наполнение, байт<input type="number" name="pad" min="0" max="4096" value="256" required></label>
+<label>Загрузка, Мбит/с<input type="number" name="rate" min="1" max="1000" value="50" required></label>
+<label>Джиттер до, мс<input type="number" name="jitter" min="0" max="200" value="15" required></label>
+<label>Seed<input name="seed" type="number" value="87" min="1" max="2147483647" required></label>
+</form>
+<nav><button id="start">Запустить</button><button id="cancel" disabled>Стоп</button><button id="save" disabled>JSON</button></nav>
+<progress id="progress" value="0"></progress><div id="state" role="status">Готово к запуску</div>
+<section><small>Тестовая доска получателя</small><div id="remote">Ожидание истории</div></section>
+<div id="out"></div>
+<details><summary>Как читать результат</summary><p>Время T8 заканчивается проверкой текста в DOM тестовой доски после записи в IndexedDB. Вывод пикселей и реальная сеть здесь не измеряются. A и A′ запускают один и тот же Worker r87. Их разность показывает разброс. B запускает N1. Порядок меняется от блока к блоку.</p>
+<p>Один блок нужен для проверки работы. Для сравнения выберите 6 блоков. Прогрев и неудачные попытки сохраняются в JSON. Время успешных попыток и доля сбоев показаны отдельно. Сравните также сценарий без паузы. Только в режиме EOSE задерживается конец ответа третьего реле. В режиме отказа проверяем очередь и повтор. Третье подтверждение записи приходит с дополнительной задержкой 180 мс во всех режимах.</p>
+<p>Профиль ограничивает общий поток входящих ответов доски. Наполнение задаёт размер добавочного поля до шифрования. Seed определяет распределение правок и задержек. Ключи и идентификаторы одноразовые. При большом объёме работа может занять несколько минут. Нужны Web Locks, Web Crypto и IndexedDB. Если открытие из файла ограничено, используйте локальный сервер лаборатории.</p></details>
+<script>const input=__STUDY__;</script><script>/*STUDY_CODE*/</script></html>

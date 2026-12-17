@@ -74,4 +74,5 @@ export interface RoamingPublishResult {
   eventId: string;
   acceptedRelays: string[];
   failedRelays: string[];
+  pendingRelays: string[];
 }

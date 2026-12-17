@@ -31,7 +31,11 @@ export const wireTotals = {
 };
 function withRelay<T>(
   url: string,
-  run: (socket: WebSocket, finish: (value: T) => void, fail: (reason: unknown) => void) => void,
+  run: (
+    socket: WebSocket,
+    finish: (value: T) => void,
+    fail: (reason: unknown, outcome?: PullOutcome) => void,
+  ) => void,
   observe?: (outcome: PullOutcome, frames: number, opened: boolean) => void,
 ) {
   return new Promise<T>((resolve, reject) => {
@@ -145,18 +149,18 @@ async function publishOne(url: string, event: NostrEvent) {
 function matchesFilter(event: NostrEvent, filter: Filter) {
   return Boolean(
     event &&
-    typeof event === 'object' &&
-    typeof event.id === 'string' &&
-    Array.isArray(event.tags) &&
-    (!filter.ids || filter.ids.includes(event.id)) &&
-    (!filter.authors || filter.authors.includes(event.pubkey)) &&
-    (!filter.kinds || filter.kinds.includes(event.kind)) &&
-    (!filter['#d'] ||
-      event.tags.some((tag) => tag[0] === 'd' && tag[1] !== undefined && filter['#d']!.includes(tag[1]))) &&
-    (!filter['#p'] ||
-      event.tags.some((tag) => tag[0] === 'p' && tag[1] !== undefined && filter['#p']!.includes(tag[1]))) &&
-    (!filter['#s'] ||
-      event.tags.some((tag) => tag[0] === 's' && tag[1] !== undefined && filter['#s']!.includes(tag[1]))),
+      typeof event === 'object' &&
+      typeof event.id === 'string' &&
+      Array.isArray(event.tags) &&
+      (!filter.ids || filter.ids.includes(event.id)) &&
+      (!filter.authors || filter.authors.includes(event.pubkey)) &&
+      (!filter.kinds || filter.kinds.includes(event.kind)) &&
+      (!filter['#d'] ||
+        event.tags.some((tag) => tag[0] === 'd' && tag[1] !== undefined && filter['#d']!.includes(tag[1]))) &&
+      (!filter['#p'] ||
+        event.tags.some((tag) => tag[0] === 'p' && tag[1] !== undefined && filter['#p']!.includes(tag[1]))) &&
+      (!filter['#s'] ||
+        event.tags.some((tag) => tag[0] === 's' && tag[1] !== undefined && filter['#s']!.includes(tag[1]))),
   );
 }
 
@@ -201,6 +205,10 @@ async function fetchPage(
                 matched += 1;
               }
             }
+            if (frame[0] === 'CLOSED' && frame[1] === subscriptionId) {
+              fail(new Error('Реле завершило подписку без EOSE.'), 'subscription_closed');
+              return;
+            }
             if (frame[0] === 'EOSE' && frame[1] === subscriptionId) {
               socket.send(JSON.stringify(['CLOSE', subscriptionId]));
               finish();
@@ -214,7 +222,10 @@ async function fetchPage(
       (outcome, frames, opened) => {
         finishOutcome = outcome;
         const usable =
-          acceptPartial && ['quiet_timeout', 'total_timeout', 'closed', 'socket_error'].includes(outcome);
+          acceptPartial &&
+          ['quiet_timeout', 'total_timeout', 'closed', 'socket_error', 'subscription_closed'].includes(
+            outcome,
+          );
         attempt?.mark(
           'relay',
           'end',
@@ -237,7 +248,9 @@ async function fetchPage(
       !acceptPartial ||
       !events.length ||
       !finishOutcome ||
-      !['quiet_timeout', 'total_timeout', 'closed', 'socket_error'].includes(finishOutcome)
+      !['quiet_timeout', 'total_timeout', 'closed', 'socket_error', 'subscription_closed'].includes(
+        finishOutcome,
+      )
     )
       throw error;
     return { events, eose: false };
@@ -484,29 +497,38 @@ export async function publishToRelays(relays: string[], event: NostrEvent, minim
   if (!relays.length || !Number.isInteger(minimumAcks) || minimumAcks < 1 || minimumAcks > relays.length) {
     throw new Error('Некорректный набор relay или число обязательных подтверждений.');
   }
-  const settled = await Promise.allSettled(relays.map((relay) => publishOne(relay, event)));
-  const acceptedRelays = settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
-  const failedRelays = relays.filter((relay) => !acceptedRelays.includes(relay));
-  trace(
-    'relay',
-    () =>
-      `отправка ${event.id.slice(0, 12)}: приняли ${acceptedRelays.length} из ${relays.length}, нужно ${minimumAcks}` +
-      settled
-        .flatMap((result, index) =>
-          result.status === 'rejected'
-            ? [
-                `; ${relays[index]}: ${result.reason instanceof Error ? result.reason.message : 'ошибка WebSocket'}`,
-              ]
-            : [],
-        )
-        .join(''),
+  // The caller can commit quorum without classifying a slow relay as failed.
+  // Leave the remaining socket its original deadline. Do not mutate the receipt.
+  return new Promise<{ acceptedRelays: string[]; failedRelays: string[]; pendingRelays: string[] }>(
+    (resolve, reject) => {
+      const pending = new Set(relays),
+        accepted: string[] = [],
+        failed: string[] = [];
+      function record(url: string, ok: boolean) {
+        pending.delete(url);
+        (ok ? accepted : failed).push(url);
+        if (ok && accepted.length === minimumAcks)
+          resolve({ acceptedRelays: [...accepted], failedRelays: [...failed], pendingRelays: [...pending] });
+        if (!pending.size) {
+          trace(
+            'relay',
+            () => `отправка: приняли ${accepted.length} из ${relays.length}, нужно ${minimumAcks}`,
+          );
+          if (accepted.length < minimumAcks)
+            reject(
+              new Error(
+                `Relay-журнал принят: ${accepted.length} из ${minimumAcks} обязательных подтверждений.`,
+              ),
+            );
+        }
+      }
+      for (const url of relays)
+        publishOne(url, event).then(
+          () => record(url, true),
+          () => record(url, false),
+        );
+    },
   );
-  if (acceptedRelays.length < minimumAcks) {
-    throw new Error(
-      `Relay-журнал принят: ${acceptedRelays.length} из ${minimumAcks} обязательных подтверждений.`,
-    );
-  }
-  return { acceptedRelays, failedRelays };
 }
 
 export async function fetchFromRelays(

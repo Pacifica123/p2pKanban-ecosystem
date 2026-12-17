@@ -30,11 +30,11 @@ iframe{width:100%;height:520px;border:1px solid #3c5260;border-radius:14px;margi
 @media(max-width:520px){body{font-size:14px}.line{gap:4px}small{font-size:13px}section{padding:0 12px}select,button{padding:10px 8px}header{font-size:12px}.bar{gap:6px}.choices{gap:7px}}
 </style></head>
 <body>
-<header>p2pKanban / network<span>N0 · 0.1.0</span></header>
+<header>p2pKanban / network<span>N1 · 0.2.0</span></header>
 <h1>Сетевая лаборатория</h1>
-<p id="intro"></p>
-<div class="choices"><label>Движок<select id="variant"><option value="assets">Кандидат N0</option><option value="baseline">Эталон r87</option></select></label>
-<label>История<select id="count"><option value="100">100 событий</option><option selected value="250">250 событий</option><option value="1251">1 251 событие</option></select></label></div>
+<p id="intro"></p><p id="pair" hidden><a style="color:#84e4c9" href="/study">Открыть парный эксперимент N1 →</a></p>
+<div class="choices"><label>Движок<select id="variant"><option value="assets">Кандидат N1</option><option value="baseline">Эталон r87</option></select></label>
+<label>Размер L1 / L2 / L4<select id="count"><option value="100">100 событий</option><option selected value="250">250 событий</option><option value="1251">1 251 событие</option></select></label></div>
 <div class="bar"><button id="go" class="primary">Запустить</button><button id="stop" disabled>Стоп</button><button id="save" disabled>Скачать JSON</button></div>
 <progress id="progress" value="0" max="7"></progress>
 <div id="state" role="status">Готово к запуску</div>
@@ -44,7 +44,7 @@ iframe{width:100%;height:520px;border:1px solid #3c5260;border-radius:14px;margi
 <p>Три подключения к каждому из relay.damus.io, nos.lol и relay.primal.net. Только чтение с одноразовыми тегами. Реле увидят сетевой адрес. При запуске из файла сервер может отклонить источник. Оставьте вкладку открытой.</p>
 <button id="live">Запустить сетевую пробу</button>
 <div id="liveRows"></div></details>
-<details><summary>Методика измерений</summary><p>«Пройдено» означает, что сценарий отработал и проверки корректности прошли. В N0 задержки r87 воспроизводятся намеренно. Эталон L0–L5 зафиксирован в момент извлечения и пока совпадает с кандидатом. На L6 сравниваются разные сборки Worker.</p><p>L0 использует виртуальное время. L1 и L2 замеряют возврат данных. L3 проверяет 100 подписей и шифрование. L4 читает журнал из памяти. L5 и L6 измеряют время до первого применения перемещения имитатором реле. Набор из 1 251 события добавляет пакет 10 МиБ на L1.</p><p>В L6 локальная оболочка создаёт временное кольцо. Проверяются редактор, Worker, IndexedDB и применение на тестовом получателе. Ничего вводить не нужно.</p></details>
+<details><summary>Методика измерений</summary><p>«Пройдено» означает, что сценарий отработал и проверки корректности прошли. В N0 задержки r87 воспроизводятся намеренно. Эталон L0–L5 заморожен. В N1 отправка может опередить EOSE. L5 и L6 всегда используют одну карточку. L6 опрашивает DOM каждые 12 мс, без замера вывода на экран. На L6 сравниваются разные сборки Worker.</p><p>L0 использует виртуальное время. L1 и L2 замеряют возврат данных. L3 проверяет 100 подписей и шифрование. L4 читает журнал из памяти. L5 и L6 измеряют время до первого применения перемещения имитатором реле. Набор из 1 251 события добавляет пакет 10 МиБ на L1.</p><p>В L6 локальная оболочка создаёт временное кольцо. Проверяются редактор, Worker, IndexedDB и применение на тестовом получателе. Ничего вводить не нужно.</p></details>
 <details><summary>Отчёт текущего запуска</summary><pre id="report"></pre></details>
 <script>const payload=__NETWORK_PAYLOAD__;</script>
 <script>/*NETWORK_UI*/</script>

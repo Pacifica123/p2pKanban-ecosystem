@@ -278,12 +278,30 @@ async function edit(m: any) {
   await commitLocked(cap, op as any, s, base!);
   return entityId;
 }
-const running = new Map();
+// Pull can wait on I/O while the local queue drains. Both paths still
+// reload and mutate the same journal inside serializeReplica.
+const running = new Map<string, Promise<unknown>>();
+const drains = new Map<string, Promise<void>>();
+async function drain(cap: Awaited<ReturnType<typeof access>>) {
+  const id = cap.boardId;
+  // Always re-read pending after the previous batch, even on failure.
+  const next = (drains.get(id) ?? Promise.resolve())
+    .catch(() => {})
+    .then(async () => {
+      await flushReplicaJournal(cap);
+    });
+  drains.set(id, next);
+  try {
+    await next;
+  } finally {
+    if (drains.get(id) === next) drains.delete(id);
+  }
+}
 async function exchange(m: any) {
   const cap = await access(m.id);
   need(!cap.local);
   if (m.action === 'send') {
-    await flushReplicaJournal(cap);
+    await drain(cap);
     return;
   }
   let proof: any,
@@ -310,7 +328,7 @@ async function exchange(m: any) {
       err = String(e);
     }
     try {
-      await flushReplicaJournal(cap);
+      await drain(cap);
     } catch {
       err = 'Есть неотправленные изменения. Повторите обмен.';
     }
@@ -331,7 +349,7 @@ async function exchange(m: any) {
     stopMeter();
   }
 }
-export async function run(m: any) {
+export async function run(m: any): Promise<any> {
   switch (m.action) {
     case 'boot':
       await init();
@@ -349,9 +367,15 @@ export async function run(m: any) {
     case 'send':
     case 'sync': {
       need(!swapping, 'Идёт обмен ключами');
-      if (running.has(m.id)) return running.get(m.id).then(() => run(m));
-      const p = exchange(m).finally(() => running.delete(m.id));
-      running.set(m.id, p);
+      const key = m.action + ':' + m.id;
+      const previous = running.get(key);
+      if (previous)
+        return previous.then(
+          () => run(m),
+          () => run(m),
+        );
+      const p = exchange(m).finally(() => running.delete(key));
+      running.set(key, p);
       return p;
     }
     case 'hello':

@@ -13,10 +13,9 @@ import { applyRoamingEvents, EMPTY_ROAMING_APPLY_STATE } from '../engine/src/fea
 const uid = () => crypto.randomUUID(),
   rand = (n) => crypto.getRandomValues(new Uint8Array(n)),
   now = () => Math.floor(Date.now() / 1000);
-export function fixture(report = () => {}) {
+export function fixture(report = () => {}, urls = ['wss://a.invalid', 'wss://b.invalid']) {
   const sec = generateSecretKey(),
-    pub = getPublicKey(sec),
-    urls = ['wss://a.invalid', 'wss://b.invalid'];
+    pub = getPublicKey(sec);
   const device = { publicKey: pub, name: 'Web fixture', kind: 'web', role: 'admin' };
   const genesis = makeEntry(
     sec,
@@ -24,8 +23,8 @@ export function fixture(report = () => {}) {
     now(),
   );
   const accountId = genesis.id;
-  const { qr, secret } = newQr('invite', pub, 'Web fixture', 'web', urls, now(), rand);
-  const session = sessionId(secret);
+  let { qr, secret } = newQr('invite', pub, 'Web fixture', 'web', urls, now(), rand);
+  let session = sessionId(secret);
   const key = rand(32),
     boardId = uid(),
     workspaceId = uid(),
@@ -104,8 +103,8 @@ export function fixture(report = () => {}) {
     operation: 'board.recovery/1',
     payload: { goal, facts: [fact] },
   };
-  const wire = (suffix, content, sk = sec) =>
-    finalizeEvent({ created_at: now(), kind: 1979, tags: [['d', tag + suffix]], content }, sk);
+  const wire = (suffix, content, sk = sec, created_at = now()) =>
+    finalizeEvent({ created_at, kind: 1979, tags: [['d', tag + suffix]], content }, sk);
   const page = wire('.r1.p', sealRoamingEvent(event, key, tag, rand(24)));
   const head = wire('.r1', JSON.stringify({ v: 1, ids: [page.id] }));
   const fake = wire(
@@ -211,7 +210,15 @@ export function fixture(report = () => {}) {
         const update = openRoamingEvent(m.content, key, tag);
         if (fresh) replies.push(update);
         const r = applyRoamingEvents(goal, EMPTY_ROAMING_APPLY_STATE, replies);
-        const moved = r.snapshot.cards[0].columnId === col2;
+        const received = r.snapshot.cards[0];
+        if (
+          r.snapshot.cards.length !== 1 ||
+          received.id !== cardId ||
+          received.title !== card.title ||
+          ![col, col2].includes(received.columnId)
+        )
+          throw Error('unexpected receiver state');
+        const moved = received.columnId === col2;
         rx.push({ at: performance.now(), relay: this.index, moved, wire: m.id });
         report('rx', moved);
       }
@@ -220,7 +227,19 @@ export function fixture(report = () => {}) {
   }
   return {
     Socket,
-    invite: qrEncode(qr),
+    get invite() {
+      return qrEncode(qr);
+    },
+    sponsor: pub,
+    get author() {
+      return joined;
+    },
+    resetMailbox() {
+      events.splice(3);
+      joined = '';
+      ({ qr, secret } = newQr('invite', pub, 'Web fixture', 'web', urls, now(), rand));
+      session = sessionId(secret);
+    },
     boardId,
     cardId,
     col,

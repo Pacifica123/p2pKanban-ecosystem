@@ -22,7 +22,7 @@ def static(update):
     for item in pinned['mirrors']:
         require(sums[item['copy']]==item['sha256'],item['copy'])
     require(sums['baseline/suite.js']==pinned['baselineSuite'],'frozen harness')
-    require(json.loads((ROOT/'board.json').read_bytes())['origin']['boardRevision']>=88,'board')
+    require(json.loads((ROOT/'board.json').read_bytes())['origin']['boardRevision']>=89,'board')
     files=routes()
     for v in ('assets','baseline'):
         prefix='/'+v+'/shell/'
@@ -30,6 +30,10 @@ def static(update):
         require(b'bridge.js' in files[prefix][1] and b'wss:' not in files[prefix][1],'shell isolation')
     for data in (page(False),files['/'][1]):
         require(b'__NETWORK_PAYLOAD__' not in data and b'/*NETWORK_UI*/' not in data,'HTML')
+    paired=files['/study'][1]
+    require(b'__STUDY__' not in paired and b'/*STUDY_CODE*/' not in paired,'study template')
+    for v in ('assets','baseline'):
+        require(sums[v+'/engine.js'].encode() in paired,'paired worker')
     require(b'a.invalid' not in (ROOT/'assets/engine.js').read_bytes(),'fixture crossed into worker')
     if update:
         record.write_bytes((json.dumps(sums,indent=2)+'\n').encode())
@@ -55,6 +59,9 @@ def runtime(node,sums,baseline):
         if baseline or name=='android-r87':
             require([r['finish_ms'] for r in sample]==[10000,1520,10000,8912,10000,933],'r87 deadlines')
             require([r['first_ms'] for r in sample if r['mode']=='all']==[1071,495,544],'r87 EOSE')
+        else:
+            require([r['finish_ms'] for r in sample]==[10000,1520,10000,912,10000,933],'CLOSED deadlines')
+            require(any(e['state']=='subscription_closed' and e['ms']==912 for e in sample[2]['ends']),'CLOSED outcome')
     require([r['bytes_each_way'] for r in l1['rows']]==[1024,65536,1048576],'bytes')
     require(l2['count']==250 and l3['count']==100 and l3['tamper_rejected'] and l3['wrong_key_rejected'],'codec')
     require(l4['received']==500 and l4['unique']==250 and l4['last_wins'],'journal')
@@ -62,6 +69,9 @@ def runtime(node,sums,baseline):
     require(len(l5['trials'])==2 and all(r['applied'] for r in l5['trials']),'delivery')
     if baseline:
         require(l5['trials'][1]['before_eose'] is False,'baseline changed')
+    else:
+        require(l5['transport']==dict(continuous_ms=30000,kept=4,partial_verified=1,quorum_ms=20,late_receipt_stable=True),'transport cases')
+        require(l5['trials'][1]['before_eose'] is True,'send queued behind pull')
     print('L0–L5 OK ·',variant,'· first RX ms',[r['first_rx_ms'] for r in l5['trials']])
 
 if __name__=='__main__':

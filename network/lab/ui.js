@@ -17,7 +17,8 @@ const tips = [
   'Контроль, пауза 1 200 мс и повтор отправки',
   'Тестовая доска · две колонки',
 ];
-const served = payload.served;
+const served = payload.served && location.protocol === 'http:' && location.hostname === '127.0.0.1';
+$('pair').hidden = !served;
 $('intro').textContent = served
   ? 'L0–L6 · Локальные проверки с HTTP и оболочкой PWA. Все доски и ключи синтетические.'
   : 'L0–L5 · Автономные проверки без доступа к сети и доскам. Для L6 запустите lab.py serve в отдельной копии network.';
@@ -157,6 +158,8 @@ $('go').onclick = () => {
     variant = payload[report.variant];
   report.sha256 = variant.sha256;
   report.engine_sha256 = variant.engine;
+  report.schema = 'network.controls/2';
+  report.fixed = {L3_signatures:100,L5_cards:1,L6_cards:1,hold_ms:1200};
   const n = Number($('count').value);
   report.n = n;
   const url = URL.createObjectURL(

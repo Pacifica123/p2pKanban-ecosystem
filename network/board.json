@@ -13,9 +13,9 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 116,
-        "comments": 214,
-        "checklists": 41,
+        "cards": 117,
+        "comments": 215,
+        "checklists": 42,
         "attachments": 0
       },
       "includesActivityHistory": false,
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-17T13:44:00Z",
+    "generatedAt": "2026-12-17T14:40:00Z",
     "selfHosted": true,
-    "boardRevision": 88,
-    "lastPatchId": "2026-12-17-network-n0-lab",
+    "boardRevision": 89,
+    "lastPatchId": "2026-12-17-network-n1-delivery",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1277,6 +1277,16 @@
         "description": "Принять автономный стенд на ПК и телефоне. Сравнить r87 и N0 с одной нагрузкой. Дальше изменять движок в network, проверить кандидата с оболочками и подключить отдельным патчем. См. network/README.md. Связь с O1, O2. Доставка между реальными устройствами остаётся открытой.",
         "priority": "high",
         "position": 102048,
+        "archivedAt": null
+      },
+      {
+        "id": "f686b254-e713-5da1-96d6-6963d2799877",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Network N1 · отправка во время чтения и приём второй репликой",
+        "description": "Сравнить r87, повтор r87 и N1 в /study. Сверить T0–T8, очередь, позднюю запись, сетевое усиление и отказы. Рабочие клиенты остаются на прежней реализации. См. network/N1.md.",
+        "priority": "high",
+        "position": 103072,
         "archivedAt": null
       }
     ],
@@ -2602,6 +2612,18 @@
       {
         "cardId": "c0064631-cc8b-43f0-a342-09acaae039bd",
         "labelId": "72b33efb-162e-5c13-9c15-811438ad12af"
+      },
+      {
+        "cardId": "f686b254-e713-5da1-96d6-6963d2799877",
+        "labelId": "01a10d38-f90f-7280-90b7-fa74f8229189"
+      },
+      {
+        "cardId": "f686b254-e713-5da1-96d6-6963d2799877",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "f686b254-e713-5da1-96d6-6963d2799877",
+        "labelId": "72b33efb-162e-5c13-9c15-811438ad12af"
       }
     ],
     "checklists": [
@@ -2849,6 +2871,12 @@
         "id": "bac9d0ce-ab76-4972-9f7d-2cfb10fdd86c",
         "cardId": "c0064631-cc8b-43f0-a342-09acaae039bd",
         "title": "Приёмка N0",
+        "position": 1024
+      },
+      {
+        "id": "8f768604-36f6-5e69-90ea-d1fe7bae0511",
+        "cardId": "f686b254-e713-5da1-96d6-6963d2799877",
+        "title": "Приёмка N1",
         "position": 1024
       }
     ],
@@ -4271,7 +4299,7 @@
         "id": "ea6aadb0-a147-49dc-91ea-b5652180cf32",
         "checklistId": "bac9d0ce-ab76-4972-9f7d-2cfb10fdd86c",
         "title": "На хосте сравнить эталон и кандидата на одинаковом профиле",
-        "isDone": false,
+        "isDone": true,
         "position": 3072
       },
       {
@@ -4280,6 +4308,34 @@
         "title": "Проверить автономный HTML на Android и сохранить JSON",
         "isDone": false,
         "position": 4096
+      },
+      {
+        "id": "6aa18333-bbf0-5204-9363-f284908faa80",
+        "checklistId": "8f768604-36f6-5e69-90ea-d1fe7bae0511",
+        "title": "Проверить частичную выдачу, отказ и повтор с тем же wire ID",
+        "position": 1024,
+        "isDone": true
+      },
+      {
+        "id": "65f7f003-128e-5c3d-8f12-3b414b5e5ce9",
+        "checklistId": "8f768604-36f6-5e69-90ea-d1fe7bae0511",
+        "title": "Сверить замороженный Worker и N1 в Chromium с отдельной базой получателя",
+        "position": 2048,
+        "isDone": true
+      },
+      {
+        "id": "a3e40efb-a2de-5a29-9829-a26b254380d4",
+        "checklistId": "8f768604-36f6-5e69-90ea-d1fe7bae0511",
+        "title": "На ПК прогнать по 6 блоков с паузой и без неё, сохранить два JSON",
+        "position": 3072,
+        "isDone": false
+      },
+      {
+        "id": "b8d66ae5-8a90-5cd7-8daf-a3fe9bb21dda",
+        "checklistId": "8f768604-36f6-5e69-90ea-d1fe7bae0511",
+        "title": "Проверить автономную страницу на Android и сравнить с контрольными сериями на этом же устройстве",
+        "position": 4096,
+        "isDone": false
       }
     ],
     "comments": [
@@ -5566,6 +5622,12 @@
         "cardId": "c0064631-cc8b-43f0-a342-09acaae039bd",
         "body": "patch 2026-12-17-network-n0-lab · network 0.1.0, извлечение из 8fd95b8. Зафиксированы общая очередь, ожидание таймаута и CLOSED. Нет изменений в рабочих клиентах. Внешняя сеть и приёмка у владельца открыты.",
         "createdAt": "2026-12-17T13:44:00Z"
+      },
+      {
+        "id": "91fe07b7-88f1-56ac-93ff-68912df37998",
+        "cardId": "f686b254-e713-5da1-96d6-6963d2799877",
+        "body": "patch 2026-12-17-network-n1-delivery · шесть отчётов N0 подтверждают ожидание EOSE на хосте. В network разделены чтение и отправка, учтены CLOSED, кворум и независимые журналы. Проверка реальных устройств и перенос в клиенты остаются открыты.",
+        "createdAt": "2026-12-17T14:40:00Z"
       }
     ],
     "boardAppearanceSettings": [],

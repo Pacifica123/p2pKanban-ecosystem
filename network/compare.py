@@ -5,7 +5,7 @@ import argparse, json
 
 def read(path):
     report=json.loads(path.read_bytes())
-    if report.get('schema')!=1 or report.get('status','pass')!='pass':
+    if report.get('schema') not in (1,'network.controls/2') or report.get('status','pass')!='pass':
         raise ValueError(f'{path} · нет завершённого прогона')
     rows=report['rows']
     if [x['level'] for x in rows] not in [list(range(6)),list(range(7))] or any(x['status']!='pass' for x in rows):
@@ -40,10 +40,16 @@ def main():
         if len({x[1] for x in group})!=1:
             parser.error('Внутри серии разные сборки')
         print(name,len(group),'×',group[0][1][:16],group[0][1][64:80])
-    print(f"{'Медианы, мс':<26} {'A':>10} {'B':>10} {'B − A':>10}")
+    if min(len(before),len(after))<3:
+        print('Только диагностика · менее трёх повторов. Для парных выводов используйте /study.')
+    def center(group,k):
+        v=[x[2][k] for x in group]
+        m=median(v)
+        return m,median(abs(x-m) for x in v)
+    print(f"{'Медианы, мс':<26} {'A':>10} {'B':>10} {'B − A':>10} {'MAD A':>10} {'MAD B':>10}")
     for k in before[0][2]:
-        a,b=(median(row[2][k] for row in group) for group in (before,after))
-        print(f'{k:<26} {a:10.2f} {b:10.2f} {b-a:+10.2f}')
+        (a,ma),(b,mb)=(center(group,k) for group in (before,after))
+        print(f'{k:<26} {a:10.2f} {b:10.2f} {b-a:+10.2f} {ma:10.2f} {mb:10.2f}')
 
 if __name__=='__main__':
     main()

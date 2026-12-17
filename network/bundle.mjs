@@ -6,6 +6,7 @@ for (const [entry, name] of [
   ['engine/src/engine.ts', 'engine'],
   ['lab/main.js', 'suite'],
   ['lab/shell-peer.js', 'peer'],
+  ['lab/study.js', 'study'],
 ]) {
   const plugins =
     name !== 'suite'

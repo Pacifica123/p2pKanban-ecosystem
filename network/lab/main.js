@@ -1,3 +1,4 @@
+import { transportCases } from './transportCases';
 import { fixture } from './peer';
 import { replay } from './replay';
 import { run } from '../engine/src/core';
@@ -224,7 +225,13 @@ async function contention() {
     peer.deny(false);
     await call('send');
     check((await call('view')).pending === 0 && peer.rx.at(-1).wire === wire, 'L5 retry');
-    return { trials, retry_same_wire: true, quorum: 2, recovery_verified: true };
+    return {
+      transport: await transportCases(peer),
+      trials,
+      retry_same_wire: true,
+      quorum: 2,
+      recovery_verified: true,
+    };
   } finally {
     restore();
   }
