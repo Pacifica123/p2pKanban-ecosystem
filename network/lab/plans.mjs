@@ -30,6 +30,10 @@ const faults = [
   profile('Два отказа', 100, 128, 100, 0, 1, 'deny'),
 ];
 export const plans = {
+  boundary: ['page', 'stream'].map((delivery) => ({
+    name: 'RA 7 · ' + (delivery === 'page' ? 'пачка' : 'поток'),
+    params: { ...ra[6].params, blocks: 1, delivery },
+  })),
   main: [
     profile('Контроль', 100, 256, 50, 15, 3, 'clear', 1200, 87),
     profile('Пауза EOSE', 100, 256, 50, 15, 3, 'hold', 1200, 87),

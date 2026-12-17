@@ -199,7 +199,7 @@ async function edit(m: any) {
     need(boardThemePresets.some((x) => x.id === input.themePreset));
     const optimistic = { ...original, ...input, isCustomized: true };
     const op = { id: uuid(), kind, entityId: m.id, createdAt: time(), payload: { optimistic } };
-    await commitLocked(cap, op as any, s, base!);
+    await commitLocked(cap, op as any, s, base!, false, journal);
     return m.id;
   }
   const at = time(),
@@ -275,7 +275,7 @@ async function edit(m: any) {
     createdAt: at,
     payload: { card: old, cardId, checklistId, input },
   };
-  await commitLocked(cap, op as any, s, base!);
+  await commitLocked(cap, op as any, s, base!, false, journal);
   return entityId;
 }
 // Pull can wait on I/O while the local queue drains. Both paths still

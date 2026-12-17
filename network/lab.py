@@ -1,4 +1,4 @@
-"""Network N1.1. Local, in-memory allowlist. No installed clients required."""
+"""Network N2. Local, in-memory allowlist. No installed clients required."""
 import argparse, base64, hashlib, json, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -25,14 +25,20 @@ def study():
     proxy=(LAB/'proxy.js').read_text('utf8')
     data={'proxy':proxy,'sha':digest(js+proxy.encode())}
     for v in VARIANTS:
-        worker=(ROOT/v/'engine.js').read_bytes()
+        worker=(ROOT/v/('n1.js' if v=='baseline' else 'engine.js')).read_bytes()
         data[v]=dict(sha=digest(worker),code=base64.b64encode(worker).decode())
     template=(LAB/'study.html').read_text('utf8')
     html=template.replace('__STUDY__',json.dumps(data)).replace('/*STUDY_CODE*/',js.decode().replace('</script','<\\/script'))
     return (html+'\n<!--'+(ROOT/'assets/NOTICE.txt').read_text('utf8').replace('--','- -')+'-->').encode()
 
+def field():
+    js=(ROOT/'assets/field.js').read_bytes()
+    template=(LAB/'field.html').read_text('utf8')
+    html=template.replace('__FIELD_SHA__',digest(js)).replace('/*FIELD_CODE*/',js.decode().replace('</script','<\\/script'))
+    return (html+'\n<!--'+(ROOT/'assets/FIELD-NOTICE.txt').read_text('utf8').replace('--','- -')+'-->').encode()
+
 def routes():
-    files = {'/': ('text/html', page(True)), '/study': ('text/html', study())}
+    files = {'/': ('text/html', page(True)), '/study': ('text/html', study()), '/field': ('text/html',field())}
     shell = LAB/'shell'
     index = (shell/'index.html').read_text('utf8').replace(' wss:;', ';')
     index = index.replace('<script defer', '<script defer src="./bridge.js"></script><script defer')
@@ -74,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Cross-Origin-Resource-Policy','same-origin')
         self.send_header('Referrer-Policy','no-referrer')
-        self.send_header('Content-Security-Policy',"frame-ancestors 'self'; base-uri 'none'; object-src 'none'"+("; connect-src 'self'" if self.path!='/' else ""))
+        self.send_header('Content-Security-Policy',"frame-ancestors 'self'; base-uri 'none'; object-src 'none'"+("; connect-src 'self'" if self.path not in ('/','/field') else ""))
         self.end_headers()
         self.wfile.write(body)
     def do_GET(self):
@@ -103,13 +109,14 @@ def main():
     s=subs.add_parser('serve',help='L0–L6 on 127.0.0.1')
     s.add_argument('--open',action='store_true')
     subs.add_parser('export',help='L0–L5 in one offline HTML file').add_argument('file',type=Path)
-    subs.add_parser('study',help='N1.1 offline batch and paired study').add_argument('file',type=Path)
+    subs.add_parser('field',help='N2 opt-in relay experiment').add_argument('file',type=Path)
+    subs.add_parser('study',help='N2 offline batch and paired study').add_argument('file',type=Path)
     args=parser.parse_args()
-    if args.action in ('export','study'):
+    if args.action in ('export','study','field'):
         if args.file.suffix.lower()!='.html' or args.file.resolve().is_relative_to(ROOT):
             parser.error('Выберите новый .html вне network/')
         with args.file.open('xb') as f:
-            f.write(study() if args.action=='study' else page(False))
+            f.write(field() if args.action=='field' else study() if args.action=='study' else page(False))
         print(args.file)
         return
     with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:

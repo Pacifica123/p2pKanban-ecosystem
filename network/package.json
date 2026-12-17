@@ -1,7 +1,7 @@
 {
   "name": "p2pkanban-network",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "scripts": {
     "bundle": "tsc && node bundle.mjs"
   },
@@ -10,7 +10,8 @@
     "@noble/curves": "2.0.1",
     "@noble/hashes": "2.2.0",
     "jsqr": "1.4.0",
-    "nostr-tools": "2.24.1"
+    "nostr-tools": "2.24.1",
+    "qrcode-generator": "1.4.4"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

@@ -159,6 +159,9 @@ async function trial(p, sc, row, signal) {
     store: new Map(history.map((w) => [w.id, w])),
     acks: new Set(),
   }));
+  const streaming = p.delivery !== 'page';
+  const lines = [0, 0, 0];
+  row.delivery = streaming ? 'stream' : 'page';
   const jitter = random(p.seed + row.block);
   const delays = relay.map(() => Array.from({ length: 40 }, () => Math.floor(jitter() * p.jitter)));
   row.jitter_ms = delays.map((a) => a.slice(0, 3));
@@ -259,6 +262,28 @@ async function trial(p, sc, row, signal) {
       const closed = special && p.mode === 'closed';
       const end = JSON.stringify(closed ? ['CLOSED', a, 'error'] : ['EOSE', a]);
       const size = frames.reduce((n, x) => n + bytes(x), bytes(end));
+      if (streaming) {
+        // Share the nominal bandwidth equally. No time credit from idle links.
+        const clock = time(),
+          j = delays[i][page % 40];
+        const sendPart = (pack, terminal) => {
+          const length = pack.reduce((n, x) => n + bytes(x), 0);
+          lines[i] = Math.max(lines[i], clock) + (length * 8 * 3) / (p.rate * 1000);
+          const due = lines[i] - clock + j + (terminal && special && p.mode === 'hold' ? p.hold : 0);
+          set(() => {
+            if (!sockets.has(m.socket)) return;
+            if (terminal && special) clocks.terminal = time();
+            for (const raw of pack) send({ socket: m.socket, raw });
+            count.rx += length;
+            if (!terminal) count.events += pack.length;
+          }, due);
+        };
+        // At most eight ordered EVENTs in each scheduling quantum.
+        for (let off = 0; off < frames.length; off += 8) sendPart(frames.slice(off, off + 8), false);
+        sendPart([end], true);
+        if (special) held.resolve();
+        return;
+      }
       const t = time();
       nextFree = Math.max(t, nextFree) + (size * 8) / (p.rate * 1000);
       const delay = nextFree - t + delays[i][page % 40];
@@ -360,7 +385,7 @@ async function trial(p, sc, row, signal) {
     };
     await ready.promise;
     await call('boot');
-    await call('hello', { text: peer.invite, name: 'N1' });
+    await call('hello', { text: peer.invite, name: 'N2' });
     check((await call('poll')).step === 'done', 'join');
     const cold = time(),
       first = await call('sync');
@@ -467,6 +492,7 @@ async function trial(p, sc, row, signal) {
       (stats.hot.tx + stats.hot.rx + (stats.retry?.tx || 0) + (stats.retry?.rx || 0)) / row.useful_bytes,
     );
     row.known_skipped = sync.skipped;
+    row.hot_bytes = stats.hot.rx;
     row.integrity = {
       cold_events: first.received,
       late_unique: true,
@@ -533,11 +559,11 @@ function summarize() {
       v[k] = stats(good.map((x) => x.ms[k]));
     for (const k of ['local', 'prepare', 'queue_after_sign', 'first_ok', 'quorum', 'committed', 'dom'])
       v[k] = stats(good.map((x) => x.milestones[k]));
-    for (const k of ['elapsed_ms', 'cold_ms', 'amplification'])
+    for (const k of ['elapsed_ms', 'cold_ms', 'amplification', 'hot_bytes'])
       v[k] = stats((k === 'elapsed_ms' ? all : good).map((x) => x[k]));
     html +=
       '<tr><td>' +
-      { A: 'A · r87', C: 'A′ · r87', B: 'B · N1' }[arm] +
+      { A: 'A · N1', C: 'A′ · N1', B: 'B · N2' }[arm] +
       '</td><td>' +
       good.length +
       '/' +
@@ -568,8 +594,8 @@ function summarize() {
     '<p>Время T8 показано для успешных попыток. Сбои и таймауты входят в знаменатель. Прогрев исключён из таблицы.</p>';
 }
 const stamp = () => new Date().toISOString();
-const hashes = { r87: input.baseline.sha, N1: input.assets.sha, study: input.sha };
-const checkpoint = 'network.batch/1.' + hashes.study;
+const hashes = { N1: input.baseline.sha, N2: input.assets.sha, study: input.sha };
+const checkpoint = 'network.batch/2.' + hashes.study;
 const desc = (p) =>
   ({ clear: 'Без паузы', hold: 'EOSE +' + p.hold + ' мс', deny: 'Отказ 2 из 3', closed: 'CLOSED' })[p.mode];
 const tr = (target, cells) => {
@@ -586,7 +612,17 @@ function preview() {
   const list = plans[$('plan').value];
   $('preview').replaceChildren();
   for (const { name, params: p } of list)
-    tr('preview', [name, p.n, p.pad, p.rate, p.jitter, p.blocks, p.seed, desc(p)]);
+    tr('preview', [
+      name,
+      p.n,
+      p.pad,
+      p.rate,
+      p.jitter,
+      p.blocks,
+      p.seed,
+      desc(p),
+      p.delivery === 'page' ? 'Пачка' : 'Поток',
+    ]);
   const seconds = list.reduce((s, x) => s + estimate(x.params), 0);
   $('planinfo').textContent =
     totals([], list).planned +
@@ -624,6 +660,14 @@ function draw() {
     const tag = document.createElement('small');
     tag.textContent = p.n + ' соб. · ' + desc(p);
     el.firstChild.append(tag);
+    if (run?.summary?.A?.hot_bytes && run?.summary?.B?.hot_bytes) {
+      const size = document.createElement('small');
+      size.textContent =
+        [run.summary.A.hot_bytes.median, run.summary.B.hot_bytes.median]
+          .map((n) => Math.round(n / 1024))
+          .join(' → ') + ' КиБ';
+      el.firstChild.append(size);
+    }
     if (run?.status === 'running') el.dataset.current = '';
     if (failures) el.dataset.failed = '';
     return {
@@ -631,10 +675,12 @@ function draw() {
       status: run?.status ?? 'waiting',
       failures,
       total,
-      t8_ms: { r87: median('A'), repeat: median('C'), N1: median('B') },
+      t8_ms: { N1: median('A'), repeat: median('C'), N2: median('B') },
       pairs: run?.summary?.ba?.n ?? 0,
       delta_ms: run?.summary?.ba?.median ?? null,
       noise_ms: run?.summary?.aa?.median ?? null,
+      rx_bytes: run?.summary?.B?.hot_bytes?.median ?? null,
+      rx_reference: run?.summary?.A?.hot_bytes?.median ?? null,
       amplification: run?.summary?.B?.amplification?.median ?? null,
     };
   });
@@ -683,7 +729,7 @@ function visible(signal) {
 }
 function makeReport(params) {
   return {
-    schema: 'network.study/1',
+    schema: 'network.study/2',
     created: stamp(),
     params,
     sha256: hashes,
@@ -691,7 +737,7 @@ function makeReport(params) {
     interrupted: [],
     status: 'running',
     hidden: false,
-    arms: { A: 'r87', C: 'r87', B: 'N1' },
+    arms: { A: 'N1', C: 'N1', B: 'N2' },
   };
 }
 async function measure(sc, block, arm, label, signal) {
@@ -705,7 +751,7 @@ async function measure(sc, block, arm, label, signal) {
       ' · ' +
       (block ? 'Блок ' + block + ' / ' + p.blocks : 'Прогрев') +
       ' · ' +
-      { A: 'r87', C: 'r87′', B: 'N1' }[arm];
+      { A: 'N1', C: 'N1′', B: 'N2' }[arm];
     const local = (activeTrial = new AbortController());
     try {
       await trial(p, sc, row, local.signal);
@@ -737,7 +783,7 @@ async function run(kind, manual) {
   if (single) batch = null;
   else if (kind !== 'resume') {
     batch = {
-      schema: 'network.batch/1',
+      schema: 'network.batch/2',
       created: stamp(),
       kind,
       sha256: hashes,
@@ -825,7 +871,9 @@ document.addEventListener('visibilitychange', () => {
 });
 $('start').onclick = () => {
   if (!$('settings').reportValidity()) return;
-  const p = Object.fromEntries([...new FormData($('settings'))].map(([k, v]) => [k, k === 'mode' ? v : +v]));
+  const p = Object.fromEntries(
+    [...new FormData($('settings'))].map(([k, v]) => [k, k === 'mode' || k === 'delivery' ? v : +v]),
+  );
   run('manual', p);
 };
 $('auto').onclick = () => run($('plan').value);
@@ -857,7 +905,7 @@ function restore() {
     const saved = JSON.parse(sessionStorage.getItem(checkpoint));
     if (
       !saved ||
-      saved.schema !== 'network.batch/1' ||
+      saved.schema !== 'network.batch/2' ||
       !Object.hasOwn(plans, saved.kind) ||
       JSON.stringify(saved.plan) !== JSON.stringify(plans[saved.kind]) ||
       JSON.stringify(saved.sha256) !== JSON.stringify(hashes)

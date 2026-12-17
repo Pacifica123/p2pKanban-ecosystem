@@ -37,6 +37,12 @@ for (const [id, count] of Object.entries({ smoke: 24, main: 72, full: 264 })) {
   );
   assert.equal(bad.finished, count);
 }
+assert.equal(totals([], plans.boundary).planned, 12);
+assert.deepEqual(
+  plans.boundary.map((p) => p.params.delivery),
+  ['page', 'stream'],
+);
+assert.deepEqual({ ...plans.boundary[0].params, delivery: 'stream' }, plans.boundary[1].params);
 const main = plans.main.map((x) => x.params);
 assert.equal(historyKey(main[0]), historyKey(main[1]));
 const ra = plans.full.map((x) => x.params);

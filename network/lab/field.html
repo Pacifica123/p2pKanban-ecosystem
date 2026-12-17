@@ -1,0 +1,36 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src wss://relay.damus.io wss://nos.lol wss://relay.primal.net; base-uri 'none'; form-action 'none'">
+<title>p2pKanban · N2 · Интернет</title>
+<style>
+*{box-sizing:border-box}body{max-width:740px;margin:auto;background:#0f171e;color:#edf4fa;padding:24px 16px 52px;font:16px/1.48 system-ui;font-variant-numeric:tabular-nums}header{font:14px monospace;color:#8ce4ca;display:flex;justify-content:space-between}h1{font-size:clamp(26px,5vw,36px);line-height:1.13;letter-spacing:-.03em;margin:28px 0 12px}p,label,small{color:#b2c5d5}p{margin:8px 0 14px}small{display:block;font-size:14px}section{margin:16px 0;padding-top:14px;border-top:1px solid #354450}button,select,input:not([type=checkbox]){background:#203142;color:#e5f1fb;font:inherit;width:100%;padding:11px 9px;border:1px solid #3a5266;border-radius:10px;display:block;margin:4px 0 10px}button{font-weight:620;cursor:pointer}button:disabled{opacity:.42}#go{background:#88e2ca;color:#101e21}#code{font:16px monospace;text-align:center}#qr{display:block;width:195px;max-width:100%;margin:12px auto;border-radius:8px;image-rendering:pixelated}nav,.inputs{display:flex;gap:8px}nav button,.inputs label{flex:1;min-width:0}label{font-size:14px}select{font-size:16px}#consent{background:#332c21;color:#ffe1ad;padding:12px;display:block;border-radius:9px;margin:12px 0}input[type=checkbox]{width:17px;height:17px;vertical-align:middle;accent-color:#8ce4ca}#status{font-weight:600;white-space:pre-line}#card{margin-top:8px;border-left:3px solid #8ce4ca;padding:6px 12px;background:#1a2934}article{padding:10px 0;border-bottom:1px solid #354450}strong{color:#89dcc5}details{margin-top:22px}summary{cursor:pointer;color:#9aceed}pre{max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}[hidden]{display:none!important}#file,#reports{max-width:100%}#diagnosis{white-space:pre-line;overflow-wrap:anywhere}#tip{font-size:15px}#qrHelp{color:#e6c286}
+</style>
+<header>p2pKanban / network<span>N2 · Интернет</span></header>
+<h1>Доставка через реле</h1>
+<p>Откройте этот файл на обоих устройствах. Оставьте вкладки на экране. Для проверки одного подключения есть режим «Одно устройство».</p>
+<label>Режим<select id="role"><option value="receive">1 · Получать на этом устройстве</option><option value="send">2 · Отправлять с этого устройства</option><option value="loop">Одно устройство · два соединения</option><option value="read">Доступность · только чтение</option></select></label>
+<div class="inputs"><label>Устройство<select id="device"><option>ПК</option><option>Android</option><option>Другое</option></select></label><label>Сеть<select id="net"><option>Домашняя</option><option>Мобильная</option><option>Другая</option></select></label></div>
+<p id="tip"></p>
+<div id="pair"><div id="showqr"><canvas id="qr"></canvas></div>
+<div id="scan" hidden><label>Снимок QR с экрана получателя<input id="file" type="file" accept="image/*" capture="environment"></label><small id="qrHelp"></small></div>
+<label>Одноразовый код<input id="code" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<button id="new">Новый код</button>
+<small>Код даёт доступ к тестовой паре. Не публикуйте его. Камера нужна только для снимка QR. Можно ввести код вручную.</small></div>
+<label id="size">Добавка к записи<select id="pad"><option value="128">128 байт</option><option value="4095">4 095 байт</option></select></label>
+<section><small>Публичные реле relay.damus.io, nos.lol и relay.primal.net увидят сетевой адрес, временные публичные ключи и метаданные. Зашифрованные тестовые записи могут сохраниться. Рабочие доски и кольцо не используются.</small>
+<label id="consent"><input type="checkbox" id="allow"> Разрешаю отправку тестовых данных через три публичных реле для этого запуска. По одной записи и одному ответу на реле для пары.</label>
+<button id="go">Начать приём</button>
+<nav><button disabled id="stop">Стоп</button><button disabled id="save">Скачать JSON</button></nav>
+<div id="status" role="status">Соединений нет</div><div id="card">Тестовая карточка · Планы</div>
+<div id="results"></div></section>
+<details id="compare"><summary>Сопоставить два JSON</summary>
+<p>Выберите отчёты отправителя и получателя одного запуска. Файлы обрабатываются здесь, без подключения к сети.</p>
+<label>Отчёты пары<input type="file" id="reports" multiple accept=".json,application/json"></label>
+<div id="diagnosis" role="status"></div>
+</details>
+<details><summary>Что проверяется</summary>
+<p>Устройства используют отдельные WebSocket. Получатель проверяет автора, подпись, код сеанса и область события, расшифровывает перемещение, применяет его в памяти и обновляет DOM. Только затем возвращает подписанную квитанцию по тому же маршруту. На отправителе RTT измеряет путь туда и обратно. Синхронизация часов не требуется.</p>
+<p>OK показывает принятие публикации реле. Через 3 секунды после публикации движок N2 открывает новое соединение, запрашивает историю тестовой доски и ищет в ответе это же перемещение. Пара отвечает за один перенос. Два OK на разных реле образуют кворум теста. Это не гарантия длительного хранения или работы фонового опроса клиентов.</p>
+<p>В режиме «Одно устройство» обе стороны работают здесь через публичные реле. В режиме «Только чтение» запрашивается одноразовый тег без публикации. Причины закрытия подписки и ошибки сохраняются в отчёте. После скрытия вкладки опыт придётся повторить с новым кодом.</p></details>
+<details><summary>Данные отчёта</summary><pre id="json"></pre></details>
+<script>const buildId="__FIELD_SHA__";/*FIELD_CODE*/</script></html>

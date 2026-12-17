@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 118,
-        "comments": 216,
+        "cards": 119,
+        "comments": 217,
         "checklists": 43,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-17T15:22:00Z",
+    "generatedAt": "2026-12-17T19:26:00Z",
     "selfHosted": true,
-    "boardRevision": 90,
-    "lastPatchId": "2026-12-17-network-n1-auto",
+    "boardRevision": 91,
+    "lastPatchId": "2026-12-18-network-n2",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1297,6 +1297,16 @@
         "description": "Запустить основной набор из восьми профилей на ПК и телефоне. Сохранить общий JSON для каждого устройства. Проверить прерывание при скрытии, продолжение и отказы. Расширенный план включает 12 строк red-axis и два сценария отказа. См. network/AUTO.md.",
         "priority": "high",
         "position": 104096,
+        "archivedAt": null
+      },
+      {
+        "id": "22b69364-aeb5-537c-9072-0accf3aa291d",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Network N2 · доставка между сетями и повторное чтение",
+        "description": "На ПК и Android открыть N2 Интернет. Проверить обе стороны, поменять роли и сохранить JSON с обоих устройств. Сравнить OK, подтверждение применения и новое чтение. Отдельно выполнить RA 7 и основной набор N1/N2 локально. Инструкция в network/N2.md.",
+        "priority": "high",
+        "position": 105120,
         "archivedAt": null
       }
     ],
@@ -2645,6 +2655,18 @@
       },
       {
         "cardId": "39d66ac4-efb6-515c-8dcb-e9817cb664c2",
+        "labelId": "72b33efb-162e-5c13-9c15-811438ad12af"
+      },
+      {
+        "cardId": "22b69364-aeb5-537c-9072-0accf3aa291d",
+        "labelId": "01a10d38-f90f-7280-90b7-fa74f8229189"
+      },
+      {
+        "cardId": "22b69364-aeb5-537c-9072-0accf3aa291d",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "22b69364-aeb5-537c-9072-0accf3aa291d",
         "labelId": "72b33efb-162e-5c13-9c15-811438ad12af"
       }
     ],
@@ -5690,6 +5712,12 @@
         "cardId": "39d66ac4-efb6-515c-8dcb-e9817cb664c2",
         "body": "patch 2026-12-17-network-n1-auto · все три серии N1 владельца содержали hidden=true. Автопрогон исключает скрытые попытки из времён, сохраняет их отдельно и повторяет после возвращения. Хеши движков сохранены. Сокращение повторного трафика остаётся задачей N2.",
         "createdAt": "2026-12-17T15:22:00Z"
+      },
+      {
+        "id": "acb6a8dc-c7a9-5027-afbb-5d36f39c91db",
+        "cardId": "22b69364-aeb5-537c-9072-0accf3aa291d",
+        "body": "patch 2026-12-18-network-n2 · отдельный опыт через публичные реле по явному запуску, синтетическая карточка и одноразовые ключи. Кандидат N2 сокращает повторное чтение до 32 событий с возвратом к глубокому обходу. Нужны данные реальных сетей. Клиенты не менялись.",
+        "createdAt": "2026-12-17T19:26:00Z"
       }
     ],
     "boardAppearanceSettings": [],

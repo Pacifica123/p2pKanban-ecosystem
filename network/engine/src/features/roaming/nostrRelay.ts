@@ -1,3 +1,4 @@
+import { HEAD_LIMIT } from './readPolicy';
 import { io } from '../../io';
 import type { Event as NostrEvent, Filter } from 'nostr-tools';
 import { finalizeEvent, verifyEvent } from 'nostr-tools/pure';
@@ -314,11 +315,13 @@ async function collectBoardRelay(
     boundaryTies = 0,
     capped = false,
     stalled = false;
+  const compact = maxPages === 1 && !!knownIds?.size;
+  let pageSize = compact ? HEAD_LIMIT : BOARD_PAGE_LIMIT;
   const started = io.now();
   while (pages < maxPages && io.now() - started < BOARD_PAGE_BUDGET_MS) {
     throwIfCanceled(signal);
     const requestedUntil = until;
-    const filter: Filter = { ...base, limit: BOARD_PAGE_LIMIT, ...(until === undefined ? {} : { until }) };
+    const filter: Filter = { ...base, limit: pageSize, ...(until === undefined ? {} : { until }) };
     let page: { events: NostrEvent[]; eose: boolean };
     try {
       page = await fetchPage(url, filter, attempt, relayIndex, true);
@@ -343,6 +346,14 @@ async function collectBoardRelay(
       nextUntil = requestedUntil ?? resumeUntil; // incomplete HEAD must not erase older hint
       break;
     }
+    // No overlap is a reason to expand, never a proof of completeness.
+    // Re-fetch the original head so equal timestamps at a short boundary survive.
+    if (compact && pages === 1 && page.events.length >= HEAD_LIMIT &&
+        !page.events.some(item => knownIds!.has(item.id))) {
+      pageSize = BOARD_PAGE_LIMIT;
+      maxPages = BOARD_MAX_PAGES;
+      continue;
+    }
     // Frames are untrusted until their signatures verify. An invalid oldest
     // timestamp must not be allowed to steer the scan across valid history.
     const ordered = page.events
@@ -362,7 +373,7 @@ async function collectBoardRelay(
       }
     }
     const tie = oldest === undefined ? 0 : ordered.filter((item) => item.created_at === oldest).length;
-    if (page.events.length >= BOARD_PAGE_LIMIT && tie > 1) boundaryTies++;
+    if (page.events.length >= pageSize && tie > 1) boundaryTies++;
     if (page.events.length > 0 && oldest === undefined) {
       stalled = true;
       break;
@@ -390,7 +401,7 @@ async function collectBoardRelay(
     const allKnown = Boolean(
       knownIds && page.events.length && page.events.every((item) => knownIds.has(item.id)),
     );
-    if (page.events.length < BOARD_PAGE_LIMIT && !allKnown) break;
+    if (page.events.length < pageSize && !allKnown) break;
   }
   if ((pages >= maxPages && maxPages > 1) || io.now() - started >= BOARD_PAGE_BUDGET_MS) capped = true;
   attempt?.mark(
@@ -603,7 +614,8 @@ export async function fetchFromRelays(
   if (input.depth !== 'head')
     settled.forEach((result, index) => {
       if (result.status !== 'fulfilled') return;
-      const until = result.value.nextUntil;
+      // A completed pass must not seed a future jump over delayed rows.
+      const until = result.value.partial || result.value.capped ? result.value.nextUntil : undefined;
       if (until === undefined) delete scanHints[input.relays[index]!];
       else scanHints[input.relays[index]!] = until;
     });

@@ -1,3 +1,4 @@
+import { beginRead } from './readPolicy';
 import { startPullTrace, type PullTrace, type PullTrigger } from '../../shared/debug/pullTrace';
 import { operationActivity } from './activity';
 import { verifyReplicationChain } from '../deviceLink/protocol';
@@ -319,8 +320,10 @@ export async function commitLocked(
   snapshot: LocalBoardSnapshot,
   previousSnapshot: LocalBoardSnapshot = snapshot,
   recoverLegacy = false,
+  // Optional snapshot read under the very same serializeReplica critical section.
+  locked?: Awaited<ReturnType<typeof loadJournal>>,
 ) {
-  let journal = await loadJournal(capability, previousSnapshot);
+  let journal = locked ? {...locked, seed:locked.seed || previousSnapshot} : await loadJournal(capability, previousSnapshot);
   const existing = journal.events.find(
     (event) => event.eventId === operation.id || event.payload._replacesLocalOperation === operation.id,
   );
@@ -409,14 +412,15 @@ async function pullRoamingBoardInternal(
     // deliberately not used to exclude old (possibly late-published) events.
     const pulledAt = Math.floor(Date.now() / 1000);
     attempt?.mark('journal_read', 'end', { known: knownIds.size, since: 0, coverage_unproven: 1 }, 'ok');
+    const policy = beginRead(JSON.stringify([capability.boardId,capability.capabilityEpoch,capability.boardTag,capability.relays]),options.mode==='incremental',knownIds.size);
     const response = await fetchFromRelays({
       relays: capability.relays,
       kind: capability.eventKind,
       boardTag: capability.boardTag,
       knownIds,
       scanHints,
-      depth: options.mode === 'incremental' ? 'head' : 'deep',
-      // Never use an unproven temporal cursor: incremental samples the head only.
+      depth: policy.depth,
+      // No temporal exclusion, including when a short read is promoted.
       since: undefined,
       signal,
       attempt,
@@ -578,6 +582,8 @@ async function pullRoamingBoardInternal(
         changed: fresh.length > 0,
       };
     });
+    policy.committed(response.relayCount===capability.relays.length &&
+      !response.partialCount && !response.truncated && !response.boundaryTies);
     attempt?.mark('cursor_persist', 'point', { coverage_unproven: 1 }, 'skipped');
     attempt?.mark(
       'pull_result',

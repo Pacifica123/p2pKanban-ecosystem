@@ -22,7 +22,7 @@ def static(update):
     for item in pinned['mirrors']:
         require(sums[item['copy']]==item['sha256'],item['copy'])
     require(sums['baseline/suite.js']==pinned['baselineSuite'],'frozen harness')
-    require(json.loads((ROOT/'board.json').read_bytes())['origin']['boardRevision']>=90,'board')
+    require(json.loads((ROOT/'board.json').read_bytes())['origin']['boardRevision']>=91,'board')
     files=routes()
     for v in ('assets','baseline'):
         prefix='/'+v+'/shell/'
@@ -30,13 +30,15 @@ def static(update):
         require(b'bridge.js' in files[prefix][1] and b'wss:' not in files[prefix][1],'shell isolation')
     for data in (page(False),files['/'][1]):
         require(b'__NETWORK_PAYLOAD__' not in data and b'/*NETWORK_UI*/' not in data,'HTML')
+    field=files['/field'][1]
+    require(sums['assets/field.js'].encode() in field and b'/*FIELD_CODE*/' not in field,'field')
     paired=files['/study'][1]
     require(b'__STUDY__' not in paired and b'/*STUDY_CODE*/' not in paired,'study template')
     for element in ('auto','plan','resume','save','matrix','manual'):
         require(('id="'+element+'"').encode() in paired,'missing batch control '+element)
-    require(sums['assets/engine.js']=='9cba7f75148602d8cfd51d2cd8214f5f7391f9dcbf7e35d9b14f13e543248e13','N1.1 must preserve N1 worker')
+    require(sums['baseline/n1.js']=='9cba7f75148602d8cfd51d2cd8214f5f7391f9dcbf7e35d9b14f13e543248e13','N2 must preserve N1 worker')
     for v in ('assets','baseline'):
-        require(sums[v+'/engine.js'].encode() in paired,'paired worker')
+        require(sums[v+('/n1.js' if v=='baseline' else '/engine.js')].encode() in paired,'paired worker')
     require(b'a.invalid' not in (ROOT/'assets/engine.js').read_bytes(),'fixture crossed into worker')
     if update:
         record.write_bytes((json.dumps(sums,indent=2)+'\n').encode())
@@ -74,6 +76,7 @@ def runtime(node,sums,baseline):
         require(l5['trials'][1]['before_eose'] is False,'baseline changed')
     else:
         require(l5['transport']==dict(continuous_ms=30000,kept=4,partial_verified=1,quorum_ms=20,late_receipt_stable=True),'transport cases')
+        require(l5['recovery']==dict(limits=[250,32,32,32,250,32,250],late_rank=41,expanded=33),'N2 recovery')
         require(l5['trials'][1]['before_eose'] is True,'send queued behind pull')
     print('L0–L5 OK ·',variant,'· first RX ms',[r['first_rx_ms'] for r in l5['trials']])
 
