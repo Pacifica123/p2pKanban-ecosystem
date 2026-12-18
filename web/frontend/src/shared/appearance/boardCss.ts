@@ -2,6 +2,7 @@ const targets = new Map([
   ['.board', ':is(.board-themed-surface,.board-preview-surface)'],
   ['.board-title', ':is([data-testid="board-title"],.board-preview-surface__topbar > strong)'],
   ['.column', ':is(.columns-strip--board-surface,.board-preview-columns) > :is(.column-card,.board-preview-column)'],
+  ['.column-card__header', '.column-card__header'],
   ['.column-title', '.column-card__header :is(h3,strong)'],
   ['.card', '.card-tile'],
   ['.card-title', ':is(.card-tile__header,.card-tile) > strong'],
@@ -49,7 +50,7 @@ export function compileCss(source: string, preview = false) {
       if (!item.trim()) continue;
       const split = item.indexOf(':');
       const key = item.slice(0, split).trim().toLowerCase();
-      const value = item.slice(split + 1).trim();
+      const value = item.slice(split + 1).trim().replace(/!\s*important$/i, '').trimEnd();
       const simple = value.replace(/\b(?:rgba?|hsla?|linear-gradient|radial-gradient)\(/gi, '');
       if (split < 1 || !properties.has(key) || !/^[\p{L}\d\s#%.,'"_+)\-]+$/u.test(simple)
           || !CSS.supports(key, value)) {
@@ -64,4 +65,12 @@ export function compileCss(source: string, preview = false) {
 
 export function savedRules(id: string) {
   try { return compileCss(readCss(id)); } catch { return ''; }
+}
+
+export function previewCss(source: string, previous = '') {
+  try {
+    return { rules: compileCss(source, true), error: '' };
+  } catch (e) {
+    return { rules: previous, error: e instanceof Error ? e.message : String(e) };
+  }
 }

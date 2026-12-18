@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 120,
-        "comments": 218,
+        "cards": 121,
+        "comments": 219,
         "checklists": 43,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-18T16:10:00Z",
+    "generatedAt": "2026-12-18T16:45:00Z",
     "selfHosted": true,
-    "boardRevision": 92,
-    "lastPatchId": "2026-12-18-web-board-css",
+    "boardRevision": 93,
+    "lastPatchId": "2026-12-18-web-css-header",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1317,6 +1317,16 @@
         "description": "Зачем: настроить шрифты, фон, колонки, карточки и индикаторы.\n\nГотово, когда: на хосте проверить пример, перезагрузку, независимость двух досок и удаление CSS.",
         "priority": "medium",
         "position": 106144,
+        "archivedAt": null
+      },
+      {
+        "id": "fdca0138-5d38-4633-91a6-ee6b9e5bd920",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Web · фон шапки колонки в CSS",
+        "description": "Зачем: устранить сброс предпросмотра при вводе CSS.\n\nГотово, когда: проверить .column-card__header с background: none !important на доске и в предпросмотре, затем незакрытое правило.",
+        "priority": "medium",
+        "position": 107168,
         "archivedAt": null
       }
     ],
@@ -2681,6 +2691,10 @@
       },
       {
         "cardId": "cb32884b-7f7d-4862-893c-93884209ecba",
+        "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      },
+      {
+        "cardId": "fdca0138-5d38-4633-91a6-ee6b9e5bd920",
         "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
       }
     ],
@@ -5738,6 +5752,12 @@
         "cardId": "cb32884b-7f7d-4862-893c-93884209ecba",
         "createdAt": "2026-12-18T16:10:00Z",
         "body": "patch 2026-12-18-web-board-css: добавлены локальный CSS-редактор и предпросмотр прогресса. Требуется приёмка web на хосте."
+      },
+      {
+        "id": "65089048-2a4f-4208-b0c9-8a1f58dfe609",
+        "cardId": "fdca0138-5d38-4633-91a6-ee6b9e5bd920",
+        "createdAt": "2026-12-18T16:45:00Z",
+        "body": "patch 2026-12-18-web-css-header: поддержаны шапка колонки и явный !important, при ошибке остаётся последний корректный вид."
       }
     ],
     "boardAppearanceSettings": [],

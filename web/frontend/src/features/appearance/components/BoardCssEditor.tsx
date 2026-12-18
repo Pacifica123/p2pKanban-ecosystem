@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { compileCss, cssKey, readCss } from '@/shared/appearance/boardCss';
+import { previewCss, cssKey, readCss } from '@/shared/appearance/boardCss';
 import type { BoardAppearanceSettings } from '@/shared/types/api';
 import { BoardAppearancePreview } from './AppearancePreview';
 
@@ -7,6 +7,7 @@ const sample = `.board { background: #171d29; border: 1px solid #465269; }
 .board-title { color: #97e4ce; font: bold 22px Georgia, serif; }
 .column { background: #273246; border: 1px solid #47556e; }
 .column:nth-child(2) { background: #22403e; }
+.column-card__header { background: none; }
 .column-title { color: #def6ff; letter-spacing: 1px; }
 .card { background: #141d2a; border: 1px solid #45536b; border-radius: 9px; }
 .card-title { font-family: "Inter", sans-serif; color: white; }
@@ -21,12 +22,11 @@ export function BoardCssEditor({ id, appearance }: { id: string; appearance: Boa
   const [saved, setSaved] = useState(() => readCss(id));
   const [draft, setDraft] = useState(saved);
   const [message, setMessage] = useState('');
-  let rules = '';
-  let error = '';
-  try { rules = compileCss(draft, true); } catch (e) { error = String(e); }
+  const [{ rules, error }, setPreview] = useState(() => previewCss(saved));
 
   function edit(value: string) {
     setDraft(value);
+    setPreview(previous => previewCss(value, previous.rules));
     setMessage('');
   }
   function save() {
@@ -52,10 +52,10 @@ export function BoardCssEditor({ id, appearance }: { id: string; appearance: Boa
         <button type="button" className="button" onClick={() => edit('')}>Очистить</button>
         <button type="button" className="button" onClick={() => edit(draft ? draft + '\n' + sample : sample)}>Добавить пример</button>
       </div>
-      <div role="status">{error || message}</div>
+      <div role="status">{error ? error + ' · Показан последний корректный вариант.' : message}</div>
       <details><summary>Селекторы и свойства</summary>
         <pre style={{ whiteSpace: 'pre-wrap' }}>{sample}</pre>
-        <p>Доступны фон, цвет, рамки, тени, шрифт, оформление текста, padding и gap. Без URL, @import и внешних шрифтов.</p>
+        <p>Доступны фон, цвет, рамки, тени, шрифт, оформление текста, padding и gap. Приоритет !important добавляется автоматически. Без URL, @import и внешних шрифтов.</p>
       </details>
     </details>
     <div data-css-preview="" style={{ minWidth: 0 }}>
