@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 119,
-        "comments": 217,
+        "cards": 120,
+        "comments": 218,
         "checklists": 43,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-17T19:26:00Z",
+    "generatedAt": "2026-12-18T16:10:00Z",
     "selfHosted": true,
-    "boardRevision": 91,
-    "lastPatchId": "2026-12-18-network-n2",
+    "boardRevision": 92,
+    "lastPatchId": "2026-12-18-web-board-css",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1307,6 +1307,16 @@
         "description": "На ПК и Android открыть N2 Интернет. Проверить обе стороны, поменять роли и сохранить JSON с обоих устройств. Сравнить OK, подтверждение применения и новое чтение. Отдельно выполнить RA 7 и основной набор N1/N2 локально. Инструкция в network/N2.md.",
         "priority": "high",
         "position": 105120,
+        "archivedAt": null
+      },
+      {
+        "id": "cb32884b-7f7d-4862-893c-93884209ecba",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Web · CSS для отдельной доски",
+        "description": "Зачем: настроить шрифты, фон, колонки, карточки и индикаторы.\n\nГотово, когда: на хосте проверить пример, перезагрузку, независимость двух досок и удаление CSS.",
+        "priority": "medium",
+        "position": 106144,
         "archivedAt": null
       }
     ],
@@ -2668,6 +2678,10 @@
       {
         "cardId": "22b69364-aeb5-537c-9072-0accf3aa291d",
         "labelId": "72b33efb-162e-5c13-9c15-811438ad12af"
+      },
+      {
+        "cardId": "cb32884b-7f7d-4862-893c-93884209ecba",
+        "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
       }
     ],
     "checklists": [
@@ -5718,6 +5732,12 @@
         "cardId": "22b69364-aeb5-537c-9072-0accf3aa291d",
         "body": "patch 2026-12-18-network-n2 · отдельный опыт через публичные реле по явному запуску, синтетическая карточка и одноразовые ключи. Кандидат N2 сокращает повторное чтение до 32 событий с возвратом к глубокому обходу. Нужны данные реальных сетей. Клиенты не менялись.",
         "createdAt": "2026-12-17T19:26:00Z"
+      },
+      {
+        "id": "8d8cd072-e700-4273-b7fd-35e62aed3bf2",
+        "cardId": "cb32884b-7f7d-4862-893c-93884209ecba",
+        "createdAt": "2026-12-18T16:10:00Z",
+        "body": "patch 2026-12-18-web-board-css: добавлены локальный CSS-редактор и предпросмотр прогресса. Требуется приёмка web на хосте."
       }
     ],
     "boardAppearanceSettings": [],

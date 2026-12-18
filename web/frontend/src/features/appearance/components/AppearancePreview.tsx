@@ -114,10 +114,13 @@ export function BoardAppearancePreview({ appearance }: { appearance: BoardAppear
                 {Array.from({ length: cards }).map((_, cardIndex) => (
                   <article key={`${title}-${cardIndex}`} className="card-tile">
                     <strong>{cardIndex === 0 ? 'Черновик оформления' : 'Карточка'}</strong>
-                    {appearance.showCardDescription ? <p className="muted">Описание карточки.</p> : null}
+                    {appearance.showCardDescription && appearance.cardPreviewMode !== "compact" ? <p className="muted">Описание карточки.</p> : null}
+                    {appearance.showChecklistProgress && <div className="card-checklist-progress">
+                      <div className="card-checklist-progress__track"><span style={{ width: "60%" }} /></div>
+                      <span className="card-checklist-progress__value">3/5</span>
+                    </div>}
                     <div className="card-tile__footer">
                       {appearance.showCardDates ? <Badge tone="default">дата</Badge> : null}
-                      {appearance.showChecklistProgress ? <Badge tone="done">чек-лист</Badge> : null}
                     </div>
                   </article>
                 ))}

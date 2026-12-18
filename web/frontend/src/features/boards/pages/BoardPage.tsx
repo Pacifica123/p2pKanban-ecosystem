@@ -1,3 +1,4 @@
+import { savedRules } from "@/shared/appearance/boardCss";
 import {DevctlPanel} from '@/features/integrations/components/DevctlPanel';
 import {orderCards} from '@/shared/lib/cardOrder';
 import {PriorityStars} from '@/shared/ui/PriorityStars';
@@ -51,6 +52,7 @@ interface DragSessionState extends CardMoveIntent {
 export function BoardPage() {
   const navigate = useNavigate();
   const { workspaceId, boardId } = useParams();
+  const boardRules = useMemo(() => savedRules(boardId || ""), [boardId]);
   const [, setSearchParams] = useSearchParams();
 
   const { resolvedTheme } = useAppearance();
@@ -418,6 +420,7 @@ export function BoardPage() {
   return (
     <LocalFirstBoardProvider value={localFirst}>
       <div className="page-shell" data-testid="board-page">
+        {boardRules && <style>{boardRules}</style>}
         <section className="page-header">
           <div>
             <h2 data-testid="board-title">{localFirst.board?.name || 'Доска'}</h2>

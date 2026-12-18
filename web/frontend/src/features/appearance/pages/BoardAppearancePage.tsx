@@ -6,7 +6,7 @@ import { LoadingState } from '@/shared/ui/LoadingState';
 import { Panel } from '@/shared/ui/Panel';
 import { SelectField, TextField } from '@/shared/ui/Field';
 import { Badge } from '@/shared/ui/Badge';
-import { BoardAppearancePreview } from '@/features/appearance/components/AppearancePreview';
+import { BoardCssEditor } from '@/features/appearance/components/BoardCssEditor';
 import { PresetPicker } from '@/features/appearance/components/PresetPicker';
 import { useBoardAppearanceQuery, useUpdateBoardAppearanceMutation } from '@/features/appearance/hooks/useAppearance';
 import { paths } from '@/app/router/paths';
@@ -213,7 +213,7 @@ export function BoardAppearancePage() {
           </Panel>
         </div>
 
-        <BoardAppearancePreview appearance={currentDraft} />
+        <BoardCssEditor key={boardId} id={boardId} appearance={currentDraft} />
       </div>
     </div>
   );
