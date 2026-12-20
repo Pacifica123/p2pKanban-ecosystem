@@ -29,7 +29,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import urllib.error
 import urllib.request
 import zipfile
@@ -37,7 +36,7 @@ from pathlib import Path
 
 REPOSITORY = "Pacifica123/p2pKanban-ecosystem"
 BRANCH = "main"
-DIRECTIONS = ("web", "mobile", "abl", "devctl", "launcher")
+DIRECTIONS = ("web", "mobile", "abl", "devctl", "launcher", "pwa", "network")
 ARCHIVE_MARKER = ".launcher-archive.json"
 USER_AGENT = "p2pkanban-launcher-get"
 
@@ -148,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     parser = argparse.ArgumentParser(prog="get.py", description="Скачать экосистему p2pKanban и поставить лаунчер.")
     parser.add_argument("--dir", type=Path, default=default_dir())
-    parser.add_argument("--only", default="", help="через запятую: web, mobile, abl, devctl")
+    parser.add_argument("--only", default="", help="через запятую: " + ", ".join(d for d in DIRECTIONS if d != "launcher"))
     parser.add_argument("--archive", action="store_true", help="без git: zip последнего коммита main")
     parser.add_argument("--no-gui", action="store_true", help="не ставить окно на PySide6")
     parser.add_argument("--repo", default=REPOSITORY)

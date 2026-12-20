@@ -20,7 +20,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from launcher_app import apk, discovery, entry as entries, install, local, paths, probes, remote, runner, settings, source, state, themes, view  # noqa: E402
 
-DIRS = ["web", "mobile", "abl", "devctl", "launcher"]
+import get  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 VECTORS = ROOT / "contracts" / "launcher-entry" / "1" / "vectors"
 REVISION = "9db706cb0abf" + "0" * 28
@@ -271,7 +272,9 @@ class BuildStateTest(unittest.TestCase):
                 del os.environ["P2PKANBAN_LAUNCHER_HOME"]
         rows = {row["id"]: row for row in value["components"]}
         self.assertEqual(value["schema"], state.STATE_SCHEMA)
-        self.assertEqual(set(rows), set(DIRS))
+        self.assertEqual(set(rows), set(get.DIRECTIONS))
+        self.assertIn("pwa", rows)
+        self.assertIn("network", rows)
         self.assertEqual(rows["abl"]["fit"]["fit"], "no")
         self.assertEqual(rows["abl"]["requires"], [])
         self.assertEqual(rows["mobile"]["installed"]["id"], "phone")

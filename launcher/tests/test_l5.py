@@ -19,7 +19,7 @@ LAUNCHER = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(LAUNCHER))
 
 import get  # noqa: E402
-from launcher_app import doctor, entry as entries, paths, remote, selfupdate  # noqa: E402
+from launcher_app import doctor, entry as entries, remote, selfupdate  # noqa: E402
 
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 
@@ -81,6 +81,7 @@ class ArchiveTest(unittest.TestCase):
         with zipfile.ZipFile(buffer, "w") as archive:
             for name, body in {"r-main/ecosystem.json": "{}", "r-main/launcher/launcher.py": "print()",
                                "r-main/web/bootstrap.py": "web", "r-main/abl/README.md": "abl",
+                               "r-main/pwa/start.py": "pwa", "r-main/network/lab.py": "lab",
                                "r-main/../evil.txt": "x"}.items():
                 archive.writestr(name, body)
         return buffer.getvalue()
@@ -96,6 +97,15 @@ class ArchiveTest(unittest.TestCase):
             self.assertFalse((target / "abl").exists())
             self.assertEqual((target / "web" / ".dev-bootstrap" / "container-stack.json").read_text(encoding="utf-8"), "state")
             self.assertFalse((target.parent / "evil.txt").exists())
+
+    def test_lab_and_pwa_are_selectable_independently(self):
+        for selected, other in (("pwa", "network"), ("network", "pwa")):
+            with self.subTest(selected=selected), tempfile.TemporaryDirectory() as tmp:
+                target = Path(tmp)
+                self.assertEqual(get.main(["--only", selected, "--dir", tmp, "--dry-run"]), 0)
+                self.assertEqual(get.extract_archive(self.zip_bytes(), target, [selected]), 3)
+                self.assertTrue((target / selected).is_dir())
+                self.assertFalse((target / other).exists())
 
     def test_get_refuses_foreign_non_empty_dir_and_unknown_direction(self):
         with tempfile.TemporaryDirectory() as tmp:

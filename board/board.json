@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 122,
-        "comments": 220,
+        "cards": 123,
+        "comments": 221,
         "checklists": 43,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-20T12:10:00Z",
+    "generatedAt": "2026-12-20T12:11:00Z",
     "selfHosted": true,
-    "boardRevision": 94,
-    "lastPatchId": "2026-12-20-ecosystem-cleanup",
+    "boardRevision": 95,
+    "lastPatchId": "2026-12-20-launcher-cleanup",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1337,6 +1337,16 @@
         "description": "Зачем: Убрана инструкция CLAUDE.md. Аудит пропускает отдельные рабочие копии до обхода и индексирует пути. Повторные обходы цепочек родителей устранены. В UTS и метки направлений добавлена PWA.\n\nГотово, когда: Сверить список проверок UTS и видимость PWA на хосте.",
         "priority": "medium",
         "position": 108192,
+        "archivedAt": null
+      },
+      {
+        "id": "68b63df0-9620-58d3-8793-03200117e7d2",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Лаунчер · каталог и выборочная загрузка",
+        "description": "Зачем: Копия каталога синхронизирована с семью направлениями. Выборочная выгрузка учитывает pwa и network. Убраны лишние импорты.\n\nГотово, когда: Проверить окно без checkout и выборочную загрузку без добавления посторонних направлений.",
+        "priority": "medium",
+        "position": 109216,
         "archivedAt": null
       }
     ],
@@ -2717,6 +2727,10 @@
       {
         "cardId": "4eb3d867-79ca-5f6d-ae91-ebe2f4482693",
         "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      },
+      {
+        "cardId": "68b63df0-9620-58d3-8793-03200117e7d2",
+        "labelId": "01a15878-5ff4-745f-bf7f-c892478000fa"
       }
     ],
     "checklists": [
@@ -5785,6 +5799,12 @@
         "cardId": "4eb3d867-79ca-5f6d-ae91-ebe2f4482693",
         "createdAt": "2026-12-20T12:10:00Z",
         "body": "patch 2026-12-20-ecosystem-cleanup: Убрана инструкция CLAUDE.md. Аудит пропускает отдельные рабочие копии до обхода и индексирует пути. Повторные обходы цепочек родителей устранены. В UTS и метки направлений добавлена PWA."
+      },
+      {
+        "id": "d2fb2547-4e32-5e2c-b08a-7bfec63c3212",
+        "cardId": "68b63df0-9620-58d3-8793-03200117e7d2",
+        "createdAt": "2026-12-20T12:11:00Z",
+        "body": "patch 2026-12-20-launcher-cleanup: Копия каталога синхронизирована с семью направлениями. Выборочная выгрузка учитывает pwa и network. Убраны лишние импорты."
       }
     ],
     "boardAppearanceSettings": [],
