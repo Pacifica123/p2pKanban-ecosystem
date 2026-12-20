@@ -26,7 +26,7 @@ ECOSYSTEM = "ecosystem.json"
 MAX_BYTES = 10 * 1024 * 1024
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 PRIORITIES = {None, "low", "medium", "high", "urgent"}
-DIRECTION_LABELS = {"web", "mobile", "abl", "devctl", "launcher", "network", "экосистема"}
+DIRECTION_LABELS = {"web", "mobile", "abl", "devctl", "launcher", "pwa", "network", "экосистема"}
 FORBIDDEN_KEYS = {
     "accesstoken", "refreshtoken", "sessiontoken", "passwordhash", "boardkey",
     "deviceprivatekey", "privatekey", "jwtsecret", "globalmasterkey",
@@ -197,15 +197,17 @@ def validate_board(raw: bytes) -> dict:
         card_ids.add(identifier)
         if card.get("parentCardId"):
             parents[identifier] = card["parentCardId"]
+    resolved = set()
     for child, parent in parents.items():
         if parent not in card_ids:
             fail(f"card {child}: parentCardId ссылается на отсутствующую карточку")
         seen = {child}
-        while parent:
+        while parent and parent not in resolved:
             if parent in seen:
                 fail(f"цикл в иерархии карточек около {child}")
             seen.add(parent)
             parent = parents.get(parent)
+        resolved.update(seen)
 
     labelled = {}
     pairs = set()
@@ -262,7 +264,7 @@ def validate_board(raw: bytes) -> dict:
 
     unlabelled = [card["title"] for card in cards if not (labelled.get(card["id"], set()) & DIRECTION_LABELS)]
     if unlabelled:
-        fail("у карточек нет метки направления (web/mobile/abl/devctl/launcher/network/экосистема): " + "; ".join(unlabelled))
+        fail("у карточек нет метки направления (web/mobile/abl/devctl/launcher/pwa/network/экосистема): " + "; ".join(unlabelled))
 
     return {"revision": revision, "lastPatchId": origin["lastPatchId"], "cards": len(cards), "columns": len(columns)}
 

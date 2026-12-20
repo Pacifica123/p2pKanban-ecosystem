@@ -729,10 +729,6 @@ class Runner:
         self.answers: dict[str, dict] = {}
         self.interrupted = False
 
-    def say(self, text: str) -> None:
-        if not self.quiet:
-            print(text, flush=True)
-
     def selected(self) -> list[Check]:
         directions = [d["id"] for d in self.plan["directions"]]
         only = set(self.options.only or directions)

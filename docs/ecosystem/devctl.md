@@ -29,7 +29,7 @@ workspace (корень репозитория)
   .devctl/workspace.json   отслеживается в git
   .devctl/state.json       локальный журнал, в .gitignore
   patches/ archives/ UserTestSpace/   локальные, в .gitignore
-  web/ mobile/ abl/ devctl/ docs/ board/ tools/
+  web/ mobile/ abl/ devctl/ launcher/ pwa/ network/ docs/ board/ tools/ contracts/
 ```
 
 ```bash

@@ -31,7 +31,7 @@ BLOCKED с причиной, прогон продолжается.
 
 | Флаг | Что делает |
 |---|---|
-| `--only web,mobile` | только эти направления (`ecosystem`, `web`, `mobile`, `abl`, `devctl`) |
+| `--only web,mobile` | только эти направления (доступны `ecosystem`, `web`, `mobile`, `abl`, `devctl`, `launcher`, `pwa`, `network`) |
 | `--skip build` | пропустить уровни: `static`, `build`, `host`, `device`, `manual` |
 | `--allow-network` | `npm ci` может докачать пакеты; UTS abl получает `--allow-network` |
 | `--no-runtime` | UTS abl без запуска окна (нет графической сессии) |

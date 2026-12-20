@@ -702,6 +702,23 @@
       ]
     },
     {
+      "id": "pwa",
+      "title": "PWA · браузерный клиент",
+      "dir": "pwa",
+      "checks": [
+        {
+          "id": "integrity",
+          "title": "Состав PWA, доска и версия кеша",
+          "level": "static",
+          "run": [
+            "{python}",
+            "-B",
+            "verify.py"
+          ]
+        }
+      ]
+    },
+    {
       "id": "network",
       "title": "Network · лаборатория",
       "dir": "network",

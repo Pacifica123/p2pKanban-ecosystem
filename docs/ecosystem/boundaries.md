@@ -25,13 +25,13 @@
 
 ## Контракты между направлениями
 
-Сегодня каждый контракт описан и проверяется внутри направлений отдельно. Это
-нормально для старта: монорепозиторий впервые позволяет увидеть их рядом.
+Общие форматы и векторы проверяет [эталон](../../tools/ecosystem/check_contracts.py).
+Проверки реализаций и совместимости находятся в самих направлениях.
 
 | Контракт | Кто производит | Кто потребляет | Где описан |
 |---|---|---|---|
-| HTTP API узла, включая `/api/v1/auth/native/*` | web | web UI, mobile, abl (frontend через desktop-транспорт) | `web/docs/api/openapi.yaml`; отстаёт от узла, перенос в `contracts/` принят в [E-ADR-001](adr/E-ADR-001-shared-documentation-layer.md) |
-| Roaming доски `p2p-kanban-roaming/1` (Nostr, XChaCha20-Poly1305, порядок `logicalClock → replicaId → eventId`) | web, mobile | web, mobile, abl | `web/docs/sync/roaming-board-protocol-v1.md`, `abl/fixtures/protocol/` |
+| HTTP API узла, включая `/api/v1/auth/native/*` | web | web UI, mobile, abl (frontend через desktop-транспорт) | `web/docs/api/openapi.yaml`; пути и методы сверяет `web/tools/contract_parity_sweep.py`, перенос в `contracts/` принят в [E-ADR-001](adr/E-ADR-001-shared-documentation-layer.md) |
+| Roaming доски `p2p-kanban-roaming/1` (Nostr, XChaCha20-Poly1305, порядок `logicalClock → replicaId → eventId`) | web, mobile, pwa | web, mobile, pwa, abl (без живого транспорта) | `web/docs/sync/roaming-board-protocol-v1.md`, `abl/fixtures/protocol/` |
 | Sync envelope `p2p-kanban-sync/1` | web `sync-core` | abl | `web/backend/crates/sync-core/src/envelope.rs`, `abl/docs/evidence/A10_SYNC_ROAMING_COMPATIBILITY.md` |
 | Привязка устройства `p2p-kanban-device-link/2` | web | mobile, abl | `web/backend/src/auth/device_link.rs`, `abl/fixtures/protocol/device-link-grant-v2.json` |
 | Перенос узла `p2p-kanban-web-node-link/1` | web | web, abl | `web/docs/architecture/web-node-link-v1.md` |
@@ -66,8 +66,7 @@
 ### Правило порядка обновления
 
 Когда патч меняет контракт, который производит web, сначала обновляются все
-web-узлы, потом mobile и abl. Так уже сформулировано в PATCH_SUMMARY текущих
-снапшотов, и это правило становится общим.
+web-узлы, потом mobile и abl.
 
 ### Известный дрейф
 
@@ -109,8 +108,8 @@ python -B tools/ecosystem/anchor_drift.py --json   # то же для машин
 - У devctl остаётся собственный `devctl/.devctl/workspace.json` (с устаревшим
   разделом `stage0`). devctl ищет workspace вверх от текущего каталога, поэтому
   команды devctl для экосистемы запускаются **из корня** репозитория.
-- В `web/tools/devctl.py` лежит старая копия devctl v0.2. Каноническая версия —
-  `devctl/devctl.py`.
+- Патчи применяет корневой workspace. Для web-интеграции с квитанциями
+  остаётся `web/tools/devctl_receipt.py`. Порядок работы описан в [devctl.md](devctl.md).
 
 ## Признаки нарушения границы
 

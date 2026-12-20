@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 121,
-        "comments": 219,
+        "cards": 122,
+        "comments": 220,
         "checklists": 43,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-18T16:45:00Z",
+    "generatedAt": "2026-12-20T12:10:00Z",
     "selfHosted": true,
-    "boardRevision": 93,
-    "lastPatchId": "2026-12-18-web-css-header",
+    "boardRevision": 94,
+    "lastPatchId": "2026-12-20-ecosystem-cleanup",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1328,6 +1328,16 @@
         "priority": "medium",
         "position": 107168,
         "archivedAt": null
+      },
+      {
+        "id": "4eb3d867-79ca-5f6d-ae91-ebe2f4482693",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Экосистема · документация, доска и UTS",
+        "description": "Зачем: Убрана инструкция CLAUDE.md. Аудит пропускает отдельные рабочие копии до обхода и индексирует пути. Повторные обходы цепочек родителей устранены. В UTS и метки направлений добавлена PWA.\n\nГотово, когда: Сверить список проверок UTS и видимость PWA на хосте.",
+        "priority": "medium",
+        "position": 108192,
+        "archivedAt": null
       }
     ],
     "labels": [
@@ -1442,6 +1452,13 @@
         "name": "network",
         "color": "#13786d",
         "description": "Сетевой движок и лаборатория"
+      },
+      {
+        "id": "6cab8714-19dc-59ef-96dd-076dbcda6f4c",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "name": "pwa",
+        "color": "#367aa1",
+        "description": "Направление pwa/"
       }
     ],
     "cardLabels": [
@@ -2696,6 +2713,10 @@
       {
         "cardId": "fdca0138-5d38-4633-91a6-ee6b9e5bd920",
         "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      },
+      {
+        "cardId": "4eb3d867-79ca-5f6d-ae91-ebe2f4482693",
+        "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
       }
     ],
     "checklists": [
@@ -5758,6 +5779,12 @@
         "cardId": "fdca0138-5d38-4633-91a6-ee6b9e5bd920",
         "createdAt": "2026-12-18T16:45:00Z",
         "body": "patch 2026-12-18-web-css-header: поддержаны шапка колонки и явный !important, при ошибке остаётся последний корректный вид."
+      },
+      {
+        "id": "0501bc7b-3ad8-52a0-bdb1-425be6bd23c4",
+        "cardId": "4eb3d867-79ca-5f6d-ae91-ebe2f4482693",
+        "createdAt": "2026-12-20T12:10:00Z",
+        "body": "patch 2026-12-20-ecosystem-cleanup: Убрана инструкция CLAUDE.md. Аудит пропускает отдельные рабочие копии до обхода и индексирует пути. Повторные обходы цепочек родителей устранены. В UTS и метки направлений добавлена PWA."
       }
     ],
     "boardAppearanceSettings": [],

@@ -1,32 +1,29 @@
 # p2pKanban — экосистема
 
-[Браузерный клиент PWA](pwa/README.md) · шестое направление, предварительная версия. Установка на Android по USB или через HTTPS, автономные доски и вход в кольцо через Web.
-
-
 Один репозиторий, семь самостоятельных направлений. Снаружи это одно место,
 где живёт весь канбан; внутри каждое направление остаётся собой: со своим
 стеком, своими командами, своей документацией и своей философией.
 
-| Каталог | Направление | Что это | Как запустить |
+| Каталог | Направление | Что это | Запуск в рабочей копии |
 |---|---|---|---|
 | [`web/`](web/README.md) | web | Self-hosted узел: React/Vite + Rust/Axum + PostgreSQL в Docker | `cd web && python bootstrap.py` |
-| [`network/`](network/README.md) | Network | Движок, эталон r87 и испытания L0–L6 | В расходуемой копии `cd network && python -B lab.py serve --open` |
+| [`network/`](network/README.md) | Network | Движок, эталон r87 и испытания L0–L6 | `cd network && python -B lab.py serve --open` |
 | [`pwa/`](pwa/README.md) | PWA | Браузерная реплика с автономным журналом | `cd pwa && python -B start.py --usb` |
-| [`mobile/`](mobile/README.md) | Android | React Native/Expo-клиент, local-first + Nostr roaming | `cd mobile && npm ci && npm run apk` |
+| [`mobile/`](mobile/README.md) | Android | React Native/Expo-клиент, local-first + Nostr roaming | [expo.dev](https://expo.dev/), профиль `preview` |
 | [`abl/`](abl/README.md) | Arch-based Linux | Нативный Tauri 2 + Rust + SQLite клиент без Docker | `cd abl && python3 -B tools/uts_verify.py` |
 | [`devctl/`](devctl/README.md) | devctl | Конвейер zip-патчей для всех направлений | `python3 devctl/devctl.py self install` |
-| [`launcher/`](launcher/README.md) | launcher | Лаунчер экосистемы: витрина приложений, установка, обновление и сверка с `main` своими командами направлений ([E-ADR-004](docs/ecosystem/adr/E-ADR-004-ecosystem-launcher.md), ступень L0) | `sh launcher/install.sh` (Windows: `launcher\install.bat`), затем `python launcher/launcher.py` (с L1) |
+| [`launcher/`](launcher/README.md) | launcher | Лаунчер экосистемы: витрина приложений, установка, обновление и сверка с `main` своими командами направлений ([E-ADR-004](docs/ecosystem/adr/E-ADR-004-ecosystem-launcher.md)) | `sh launcher/install.sh` (Windows: `launcher\install.bat`), затем `python launcher/launcher.py` |
 
-Каждая команда выполняется **из каталога своего направления**, ровно как раньше
-из корня отдельного репозитория. Монорепозиторий ничего не меняет для конечного
-пользователя: это общее место хранения, а не новый продукт.
+Команды из таблицы запускают из корня расходуемой копии. В чистовом
+workspace применяют патчи через devctl. Для сборок и служб используют
+UserTestSpace или отдельный стенд, для постоянной установки — runtime.
 
 ## Взять только одно направление
 
 Скачивать всё не обязательно. Например, только Linux-клиент:
 
 ```bash
-git clone --filter=blob:none --sparse https://github.com/<owner>/<repo>.git p2pkanban
+git clone --filter=blob:none --sparse https://github.com/Pacifica123/p2pKanban-ecosystem.git p2pkanban
 cd p2pkanban
 git sparse-checkout set abl
 cd abl
@@ -57,7 +54,7 @@ cd abl
 ## Приёмка на хосте
 
 Исходники в репозитории — ещё не принятое. Приёмку на машине владельца
-проводит одна команда из корня (или из копии в `UserTestSpace`):
+запускают из корня расходуемой копии в `UserTestSpace`:
 
 ```bash
 python3 -B tools/ecosystem/uts.py

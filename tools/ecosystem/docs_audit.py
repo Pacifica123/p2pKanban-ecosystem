@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -52,40 +53,35 @@ def owner(rel: Path, dirs: list[str]) -> str:
     return first if first in dirs else "корень"
 
 
-def markdown_files(dirs: list[str]):
-    for path in sorted(ROOT.rglob("*.md")):
-        rel = path.relative_to(ROOT)
-        if any(part in SKIP_DIRS for part in rel.parts):
-            continue
-        yield rel, owner(rel, dirs)
-
-
-def file_index() -> set[str]:
-    """Все пути репозитория с ведущим «/», чтобы искать короткий путь как хвост."""
-    paths = set()
-    for path in ROOT.rglob("*"):
-        rel = path.relative_to(ROOT)
-        if any(part in SKIP_DIRS for part in rel.parts):
-            continue
-        paths.add("/" + rel.as_posix())
-    return paths
+def inventory() -> tuple[list[Path], set[str]]:
+    """One walk. Never descend into caches or other copies of this workspace."""
+    documents = []
+    suffixes = set()
+    for current, dirs, files in os.walk(ROOT):
+        parent = Path(current).relative_to(ROOT)
+        dirs[:] = [name for name in dirs if name not in SKIP_DIRS]
+        if parent == Path("."):
+            dirs[:] = [name for name in dirs if name not in {"archives", "patches", "UserTestSpace", ".uts"}]
+        for name in dirs + files:
+            parts = (*parent.parts, name)
+            for i in range(len(parts) - 1):
+                suffixes.add("/".join(parts[i:]))
+        documents.extend(parent / name for name in files if name.endswith(".md"))
+    return sorted(documents), suffixes
 
 
 def exists_any(token: str, doc_dir: Path, direction_root: Path, index: set[str]) -> bool:
-    for base in (doc_dir, direction_root, ROOT):
-        if (base / token).exists():
-            return True
-    tail = "/" + token
-    return any(path.endswith(tail) for path in index)
+    return token in index or any((base / token).exists() for base in (doc_dir, direction_root, ROOT))
 
 
 def audit(only: str | None) -> dict:
     dirs = directions()
     report: dict = {"directions": {}, "undated": [], "brokenLinks": [], "missingPaths": [], "adrs": [], "supersededSilently": []}
-    index = file_index()
+    documents, index = inventory()
     supersedes: list[tuple[Path, str]] = []
     adr_rows: dict[str, list[dict]] = {}
-    for rel, who in markdown_files(dirs):
+    for rel in documents:
+        who = owner(rel, dirs)
         if only and who != only:
             continue
         path = ROOT / rel
@@ -104,7 +100,7 @@ def audit(only: str | None) -> dict:
             clean = target.split("#", 1)[0]
             if clean and not (path.parent / clean).exists():
                 report["brokenLinks"].append({"doc": str(rel), "target": target})
-        for token in set(TICK_PATH_RE.findall(text)):
+        for token in sorted(set(TICK_PATH_RE.findall(text))):
             if token.startswith(("http", "~", "/", ".")) or "*" in token or "<" in token or ".." in token:
                 continue
             if not exists_any(token, path.parent, direction_root, index):
