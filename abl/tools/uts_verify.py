@@ -12,14 +12,12 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import hashlib
 import json
 import os
 import re
 import secrets as pysecrets
 import shutil
 import subprocess
-import sys
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic/network-free A09 Linux secret persistence gate."""
 from __future__ import annotations
-import hashlib, json, re
+import hashlib, json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

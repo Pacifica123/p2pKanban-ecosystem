@@ -10,6 +10,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from repository_contract import GateFiles
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -17,19 +19,9 @@ def fail(message: str) -> None:
     raise SystemExit("A15 CHECK FAILED: " + message)
 
 
-def read(rel: str) -> str:
-    p = ROOT / rel
-    if not p.is_file():
-        fail("missing " + rel)
-    return p.read_text(encoding="utf-8")
-
-
-def load(rel: str):
-    try:
-        return json.loads(read(rel))
-    except json.JSONDecodeError as exc:
-        fail(f"invalid JSON {rel}: {exc}")
-
+inputs = GateFiles(ROOT, fail)
+read = inputs.read
+load = inputs.load
 
 def sha(rel: str) -> str:
     return hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()

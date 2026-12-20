@@ -186,7 +186,10 @@ text_suffixes = {".rs", ".toml", ".json", ".ts", ".tsx", ".css", ".html", ".mjs"
 runtime_text = "\n".join(
     path.read_text(encoding="utf-8", errors="replace")
     for path in tracked_files(ROOT, "src", "src-tauri")
-    if path.suffix.lower() in text_suffixes
+    # The bundled read-only board contains user text, including installation commands.
+    # Only this exact data file is outside the runtime dependency check.
+    if path != ROOT / "src-tauri/assets/project-board.json"
+    and path.suffix.lower() in text_suffixes
 )
 for forbidden in ("docker-compose", "postgresql://", "postgres://", "systemctl --user", "sudo pacman"):
     if forbidden.lower() in runtime_text.lower():

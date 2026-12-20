@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from repository_contract import GateFiles
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -12,12 +14,7 @@ def fail(message: str) -> None:
     raise SystemExit("A03 CHECK FAILED: " + message)
 
 
-def read(rel: str) -> str:
-    path = ROOT / rel
-    if not path.is_file():
-        fail("missing " + rel)
-    return path.read_text(encoding="utf-8")
-
+read = GateFiles(ROOT, fail).read
 
 required = [
     "src-tauri/src/application/mod.rs",

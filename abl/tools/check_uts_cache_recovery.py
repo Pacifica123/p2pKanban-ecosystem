@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Offline regression for incomplete Cargo cache and the shipped real lock."""
-import json
 from pathlib import Path
 import tempfile
 import tomllib

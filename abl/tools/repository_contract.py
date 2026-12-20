@@ -13,6 +13,7 @@ This keeps hygiene checks useful without requiring UTS to be a Git checkout.
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -170,3 +171,23 @@ def generated_tracked_paths(root: Path) -> list[str]:
         elif any(rel.endswith(suffix) for suffix in GENERATED_FILE_SUFFIXES):
             bad.append(rel)
     return bad
+
+
+class GateFiles:
+    """Read gate inputs with the calling stage's own failure diagnostics."""
+
+    def __init__(self, root: Path, fail):
+        self.root = root
+        self.fail = fail
+
+    def read(self, rel: str) -> str:
+        path = self.root / rel
+        if not path.is_file():
+            self.fail("missing " + rel)
+        return path.read_text(encoding="utf-8")
+
+    def load(self, rel: str):
+        try:
+            return json.loads(self.read(rel))
+        except json.JSONDecodeError as exc:
+            self.fail(f"invalid JSON {rel}: {exc}")

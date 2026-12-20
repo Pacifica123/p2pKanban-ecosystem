@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ErrorDetails } from './shared/errorReport/ErrorDetails';
 import { ThemeSelect } from './shared/uiThemes/ThemeSelect';
 import { notePlatform, trace } from './shared/errorReport/journal';
@@ -100,6 +100,15 @@ export default function App() {
   const [openedBoard, setOpenedBoard] = useState<BoardSummary | null>(null);
   const [columns, setColumns] = useState<ColumnSummary[]>([]);
   const [cards, setCards] = useState<CardSummary[]>([]);
+  const cardsByColumn = useMemo(() => {
+    const groups = new Map<string, CardSummary[]>();
+    for (const card of cards) {
+      const group = groups.get(card.columnId);
+      if (group) group.push(card);
+      else groups.set(card.columnId, [card]);
+    }
+    return groups;
+  }, [cards]);
   const [selectedCard, setSelectedCard] = useState<CardSummary | null>(null);
   const [checklists, setChecklists] = useState<ChecklistSummary[]>([]);
   const [checklistItems, setChecklistItems] = useState<Record<string, ChecklistItemSummary[]>>({});
@@ -713,9 +722,9 @@ export default function App() {
               <div className="kanban-columns">
                 {columns.map((column) => (
                   <section className="kanban-column" key={column.id}>
-                    <div className="column-heading"><h3>{column.title || 'Untitled column'}</h3><span className="count">{cards.filter((card) => card.columnId === column.id).length}</span></div>
+                    <div className="column-heading"><h3>{column.title || 'Untitled column'}</h3><span className="count">{cardsByColumn.get(column.id)?.length ?? 0}</span></div>
                     <div className="card-stack">
-                      {cards.filter((card) => card.columnId === column.id).map((card, cardIndex, columnCards) => (
+                      {(cardsByColumn.get(column.id) ?? []).map((card, cardIndex, columnCards) => (
                         <article className={selectedCard?.id === card.id ? 'kanban-card selected' : 'kanban-card'} key={card.id}>
                           <button className="card-title" type="button" onClick={() => selectedWorkspace && void loadCardDetails(selectedWorkspace.id, card)}>{card.title}</button>
                           {card.archived === 'true' ? <span className="archived-badge">archived</span> : null}

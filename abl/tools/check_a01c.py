@@ -4,16 +4,14 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
+from repository_contract import GateFiles
+
 ROOT = Path(__file__).resolve().parents[1]
 
 def fail(msg: str) -> None:
     raise SystemExit("A01c CHECK FAILED: " + msg)
 
-def read(rel: str) -> str:
-    p = ROOT / rel
-    if not p.is_file():
-        fail("missing " + rel)
-    return p.read_text(encoding="utf-8")
+read = GateFiles(ROOT, fail).read
 
 cargo = tomllib.loads(read("src-tauri/Cargo.toml"))
 if cargo.get("package", {}).get("rust-version") != "1.90":

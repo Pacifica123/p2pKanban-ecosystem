@@ -26,23 +26,35 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const position = (row: Row) => (typeof row.position === 'number' ? row.position : 0);
 const byPosition = (a: Row, b: Row) => position(a) - position(b);
 
+function groupBy<T>(rows: readonly T[], key: (row: T) => unknown) {
+  const groups = new Map<unknown, T[]>();
+  for (const row of rows) {
+    const id = key(row);
+    const group = groups.get(id);
+    if (group) group.push(row);
+    else groups.set(id, [row]);
+  }
+  return groups;
+}
+
 export function projectBoardColumns(raw: string): ProjectBoardColumn[] {
   const bundle = JSON.parse(raw) as Row;
   const payload = (bundle.payload ?? {}) as Row;
   const labels = new Map(rows(payload, 'labels').map((l) => [text(l.id), { name: text(l.name), color: text(l.color) || '#888' }]));
-  const items = rows(payload, 'checklistItems').sort(byPosition);
+  const items = groupBy(rows(payload, 'checklistItems').sort(byPosition), (i) => i.checklistId);
   const checklists = rows(payload, 'checklists').sort(byPosition).map((c) => ({
     cardId: text(c.cardId),
     view: {
       id: text(c.id),
       title: text(c.title),
-      items: items.filter((i) => i.checklistId === c.id).map((i) => ({ id: text(i.id), title: text(i.title), isDone: i.isDone === true })),
+      items: (items.get(c.id) ?? []).map((i) => ({ id: text(i.id), title: text(i.title), isDone: i.isDone === true })),
     },
   }));
-  const comments = rows(payload, 'comments');
-  const cardLabels = rows(payload, 'cardLabels');
+  const byCard = groupBy(checklists, (cl) => cl.cardId);
+  const comments = groupBy(rows(payload, 'comments'), (m) => m.cardId);
+  const cardLabels = groupBy(rows(payload, 'cardLabels'), (cl) => cl.cardId);
   const cards = rows(payload, 'cards').filter((c) => !c.archivedAt).sort(byPosition).map((c) => {
-    const own = checklists.filter((cl) => cl.cardId === c.id).map((cl) => cl.view);
+    const own = (byCard.get(c.id) ?? []).map((cl) => cl.view);
     const all = own.flatMap((cl) => cl.items);
     return {
       columnId: text(c.columnId),
@@ -50,18 +62,19 @@ export function projectBoardColumns(raw: string): ProjectBoardColumn[] {
         id: text(c.id),
         title: text(c.title),
         description: text(c.description),
-        labels: cardLabels.filter((cl) => cl.cardId === c.id).map((cl) => labels.get(text(cl.labelId))).filter((l): l is ProjectBoardLabel => Boolean(l)),
+        labels: (cardLabels.get(c.id) ?? []).map((cl) => labels.get(text(cl.labelId))).filter((l): l is ProjectBoardLabel => Boolean(l)),
         checklists: own,
-        comments: comments.filter((m) => m.cardId === c.id).map((m) => ({ id: text(m.id), body: text(m.body), createdAt: text(m.createdAt) })),
+        comments: (comments.get(c.id) ?? []).map((m) => ({ id: text(m.id), body: text(m.body), createdAt: text(m.createdAt) })),
         done: all.filter((i) => i.isDone).length,
         total: all.length,
       },
     };
   });
+  const byColumn = groupBy(cards, (c) => c.columnId);
   return rows(payload, 'columns').sort(byPosition).map((col) => ({
     id: text(col.id),
     name: text(col.name),
-    cards: cards.filter((c) => c.columnId === col.id).map((c) => c.view),
+    cards: (byColumn.get(col.id) ?? []).map((c) => c.view),
   }));
 }
 

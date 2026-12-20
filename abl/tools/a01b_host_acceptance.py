@@ -6,7 +6,7 @@ No step silently skips missing toolchains or dependencies. `doctor` is informati
 """
 from __future__ import annotations
 
-import argparse, json, os, platform, re, shutil, subprocess, sys
+import argparse, json, os, platform, re, shutil, subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

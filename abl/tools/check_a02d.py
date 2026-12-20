@@ -7,6 +7,8 @@ import json
 import tempfile
 from pathlib import Path
 
+from repository_contract import GateFiles
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -14,12 +16,7 @@ def fail(message: str) -> None:
     raise SystemExit("A02d CHECK FAILED: " + message)
 
 
-def read(rel: str) -> str:
-    path = ROOT / rel
-    if not path.is_file():
-        fail("missing " + rel)
-    return path.read_text(encoding="utf-8")
-
+read = GateFiles(ROOT, fail).read
 
 helper_path = ROOT / "tools/repository_contract.py"
 spec = importlib.util.spec_from_file_location("repository_contract_a02d", helper_path)
