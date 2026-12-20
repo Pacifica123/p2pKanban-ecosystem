@@ -390,9 +390,6 @@ export async function flushReplicaJournal(capability: RoamingCapability) {
   }
 }
 
-/** Overlap for clock skew between devices that sign events. */
-export const INCREMENTAL_PULL_OVERLAP_SECONDS = 60 * 60;
-
 export interface PullOptions {
   signal?: AbortSignal | null;
   /**

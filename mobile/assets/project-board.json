@@ -13,9 +13,9 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 114,
-        "comments": 212,
-        "checklists": 40,
+        "cards": 124,
+        "comments": 223,
+        "checklists": 43,
         "attachments": 0
       },
       "includesActivityHistory": false,
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-15T12:10:00Z",
+    "generatedAt": "2026-12-20T12:12:00Z",
     "selfHosted": true,
-    "boardRevision": 86,
-    "lastPatchId": "2026-12-15-ecosystem-cross-network-recovery",
+    "boardRevision": 96,
+    "lastPatchId": "2026-12-20-mobile-cleanup",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1258,6 +1258,106 @@
         "priority": "urgent",
         "position": 100000,
         "archivedAt": null
+      },
+      {
+        "id": "a16d0c45-4617-46f6-b060-b51c933791d7",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "PWA 0.1.0 · автономная доска и вход в кольцо",
+        "description": "На Android установить из Chrome. Проверить холодный запуск без ПК, QR от Web, получение тестовой доски, исходящую очередь при перезапуске и применение на Web и APK. Сверить переносы и чек-листы после отключения сети. Инструкция в pwa/README.md.",
+        "priority": "high",
+        "position": 101024,
+        "archivedAt": null
+      },
+      {
+        "id": "c0064631-cc8b-43f0-a342-09acaae039bd",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Network N0 · изолированная лаборатория L0–L6",
+        "description": "Принять автономный стенд на ПК и телефоне. Сравнить r87 и N0 с одной нагрузкой. Дальше изменять движок в network, проверить кандидата с оболочками и подключить отдельным патчем. См. network/README.md. Связь с O1, O2. Доставка между реальными устройствами остаётся открытой.",
+        "priority": "high",
+        "position": 102048,
+        "archivedAt": null
+      },
+      {
+        "id": "f686b254-e713-5da1-96d6-6963d2799877",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Network N1 · отправка во время чтения и приём второй репликой",
+        "description": "Сравнить r87, повтор r87 и N1 в /study. Сверить T0–T8, очередь, позднюю запись, сетевое усиление и отказы. Рабочие клиенты остаются на прежней реализации. См. network/N1.md.",
+        "priority": "high",
+        "position": 103072,
+        "archivedAt": null
+      },
+      {
+        "id": "39d66ac4-efb6-515c-8dcb-e9817cb664c2",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Network N1.1 · автоматические серии испытаний",
+        "description": "Запустить основной набор из восьми профилей на ПК и телефоне. Сохранить общий JSON для каждого устройства. Проверить прерывание при скрытии, продолжение и отказы. Расширенный план включает 12 строк red-axis и два сценария отказа. См. network/AUTO.md.",
+        "priority": "high",
+        "position": 104096,
+        "archivedAt": null
+      },
+      {
+        "id": "22b69364-aeb5-537c-9072-0accf3aa291d",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Network N2 · доставка между сетями и повторное чтение",
+        "description": "На ПК и Android открыть N2 Интернет. Проверить обе стороны, поменять роли и сохранить JSON с обоих устройств. Сравнить OK, подтверждение применения и новое чтение. Отдельно выполнить RA 7 и основной набор N1/N2 локально. Инструкция в network/N2.md.",
+        "priority": "high",
+        "position": 105120,
+        "archivedAt": null
+      },
+      {
+        "id": "cb32884b-7f7d-4862-893c-93884209ecba",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Web · CSS для отдельной доски",
+        "description": "Зачем: настроить шрифты, фон, колонки, карточки и индикаторы.\n\nГотово, когда: на хосте проверить пример, перезагрузку, независимость двух досок и удаление CSS.",
+        "priority": "medium",
+        "position": 106144,
+        "archivedAt": null
+      },
+      {
+        "id": "fdca0138-5d38-4633-91a6-ee6b9e5bd920",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Web · фон шапки колонки в CSS",
+        "description": "Зачем: устранить сброс предпросмотра при вводе CSS.\n\nГотово, когда: проверить .column-card__header с background: none !important на доске и в предпросмотре, затем незакрытое правило.",
+        "priority": "medium",
+        "position": 107168,
+        "archivedAt": null
+      },
+      {
+        "id": "4eb3d867-79ca-5f6d-ae91-ebe2f4482693",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Экосистема · документация, доска и UTS",
+        "description": "Зачем: Убрана инструкция CLAUDE.md. Аудит пропускает отдельные рабочие копии до обхода и индексирует пути. Повторные обходы цепочек родителей устранены. В UTS и метки направлений добавлена PWA.\n\nГотово, когда: Сверить список проверок UTS и видимость PWA на хосте.",
+        "priority": "medium",
+        "position": 108192,
+        "archivedAt": null
+      },
+      {
+        "id": "68b63df0-9620-58d3-8793-03200117e7d2",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Лаунчер · каталог и выборочная загрузка",
+        "description": "Зачем: Копия каталога синхронизирована с семью направлениями. Выборочная выгрузка учитывает pwa и network. Убраны лишние импорты.\n\nГотово, когда: Проверить окно без checkout и выборочную загрузку без добавления посторонних направлений.",
+        "priority": "medium",
+        "position": 109216,
+        "archivedAt": null
+      },
+      {
+        "id": "d5e73615-fe44-5174-a1ad-e351ec9e94a2",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Android · списки карточек и старый курсор",
+        "description": "Зачем: Карточки сгруппированы один раз на изменение данных и сортировки. Убраны повторный обработчик сети, мёртвые функции и старый курсор из кода. Сохранённые данные не удаляются. Проверка требует scan hints. Актуализированы инструкции по APK.\n\nГотово, когда: В расходуемой копии провести typecheck и Jest. На APK из expo.dev проверить порядок, архив, перенос и восстановление после смены сети.",
+        "priority": "medium",
+        "position": 110240,
+        "archivedAt": null
       }
     ],
     "labels": [
@@ -1365,6 +1465,20 @@
         "name": "Мета",
         "color": "#be185d",
         "description": "Качество исполнителя v3"
+      },
+      {
+        "id": "01a10d38-f90f-7280-90b7-fa74f8229189",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "name": "network",
+        "color": "#13786d",
+        "description": "Сетевой движок и лаборатория"
+      },
+      {
+        "id": "6cab8714-19dc-59ef-96dd-076dbcda6f4c",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "name": "pwa",
+        "color": "#367aa1",
+        "description": "Направление pwa/"
       }
     ],
     "cardLabels": [
@@ -2559,6 +2673,78 @@
       {
         "cardId": "4a7c9f40-9b31-47dc-9249-320353c753be",
         "labelId": "01a10d38-f90f-7280-90b7-fa74f8206796"
+      },
+      {
+        "cardId": "a16d0c45-4617-46f6-b060-b51c933791d7",
+        "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      },
+      {
+        "cardId": "c0064631-cc8b-43f0-a342-09acaae039bd",
+        "labelId": "01a10d38-f90f-7280-90b7-fa74f8229189"
+      },
+      {
+        "cardId": "c0064631-cc8b-43f0-a342-09acaae039bd",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "c0064631-cc8b-43f0-a342-09acaae039bd",
+        "labelId": "72b33efb-162e-5c13-9c15-811438ad12af"
+      },
+      {
+        "cardId": "f686b254-e713-5da1-96d6-6963d2799877",
+        "labelId": "01a10d38-f90f-7280-90b7-fa74f8229189"
+      },
+      {
+        "cardId": "f686b254-e713-5da1-96d6-6963d2799877",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "f686b254-e713-5da1-96d6-6963d2799877",
+        "labelId": "72b33efb-162e-5c13-9c15-811438ad12af"
+      },
+      {
+        "cardId": "39d66ac4-efb6-515c-8dcb-e9817cb664c2",
+        "labelId": "01a10d38-f90f-7280-90b7-fa74f8229189"
+      },
+      {
+        "cardId": "39d66ac4-efb6-515c-8dcb-e9817cb664c2",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "39d66ac4-efb6-515c-8dcb-e9817cb664c2",
+        "labelId": "72b33efb-162e-5c13-9c15-811438ad12af"
+      },
+      {
+        "cardId": "22b69364-aeb5-537c-9072-0accf3aa291d",
+        "labelId": "01a10d38-f90f-7280-90b7-fa74f8229189"
+      },
+      {
+        "cardId": "22b69364-aeb5-537c-9072-0accf3aa291d",
+        "labelId": "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      },
+      {
+        "cardId": "22b69364-aeb5-537c-9072-0accf3aa291d",
+        "labelId": "72b33efb-162e-5c13-9c15-811438ad12af"
+      },
+      {
+        "cardId": "cb32884b-7f7d-4862-893c-93884209ecba",
+        "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      },
+      {
+        "cardId": "fdca0138-5d38-4633-91a6-ee6b9e5bd920",
+        "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      },
+      {
+        "cardId": "4eb3d867-79ca-5f6d-ae91-ebe2f4482693",
+        "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      },
+      {
+        "cardId": "68b63df0-9620-58d3-8793-03200117e7d2",
+        "labelId": "01a15878-5ff4-745f-bf7f-c892478000fa"
+      },
+      {
+        "cardId": "d5e73615-fe44-5174-a1ad-e351ec9e94a2",
+        "labelId": "01a10d38-f90b-767e-92c8-3fda5e1c1561"
       }
     ],
     "checklists": [
@@ -2801,6 +2987,24 @@
         "cardId": "01a1434b-bf0c-79fd-b6a1-8441075228c5",
         "title": "Минимум v3: результаты",
         "position": 4096
+      },
+      {
+        "id": "bac9d0ce-ab76-4972-9f7d-2cfb10fdd86c",
+        "cardId": "c0064631-cc8b-43f0-a342-09acaae039bd",
+        "title": "Приёмка N0",
+        "position": 1024
+      },
+      {
+        "id": "8f768604-36f6-5e69-90ea-d1fe7bae0511",
+        "cardId": "f686b254-e713-5da1-96d6-6963d2799877",
+        "title": "Приёмка N1",
+        "position": 1024
+      },
+      {
+        "id": "2b92ef07-5c87-56d7-9a7c-2080f74d12e9",
+        "cardId": "39d66ac4-efb6-515c-8dcb-e9817cb664c2",
+        "title": "Проверка автопрогона",
+        "position": 1024
       }
     ],
     "checklistItems": [
@@ -3634,7 +3838,7 @@
         "id": "01a1434b-bf20-7de2-930c-fd15ffd30154",
         "checklistId": "01a1434b-bf1a-752f-a1f5-062292d71557",
         "title": "mobile: RELEASE_NOTES_1.x в корне направления",
-        "isDone": false,
+        "isDone": true,
         "position": 6144
       },
       {
@@ -4203,6 +4407,90 @@
         "title": "Разработать нормальную методологию построения учебников",
         "isDone": false,
         "position": 3072
+      },
+      {
+        "id": "ea6aadb0-a147-49dc-91ea-b5652180cf30",
+        "checklistId": "bac9d0ce-ab76-4972-9f7d-2cfb10fdd86c",
+        "title": "Изолированный движок и воспроизведение L0–L5",
+        "isDone": true,
+        "position": 1024
+      },
+      {
+        "id": "ea6aadb0-a147-49dc-91ea-b5652180cf31",
+        "checklistId": "bac9d0ce-ab76-4972-9f7d-2cfb10fdd86c",
+        "title": "L6 в Chromium на стенде с интерфейсом r87",
+        "isDone": true,
+        "position": 2048
+      },
+      {
+        "id": "ea6aadb0-a147-49dc-91ea-b5652180cf32",
+        "checklistId": "bac9d0ce-ab76-4972-9f7d-2cfb10fdd86c",
+        "title": "На хосте сравнить эталон и кандидата на одинаковом профиле",
+        "isDone": true,
+        "position": 3072
+      },
+      {
+        "id": "ea6aadb0-a147-49dc-91ea-b5652180cf33",
+        "checklistId": "bac9d0ce-ab76-4972-9f7d-2cfb10fdd86c",
+        "title": "Проверить автономный HTML на Android и сохранить JSON",
+        "isDone": false,
+        "position": 4096
+      },
+      {
+        "id": "6aa18333-bbf0-5204-9363-f284908faa80",
+        "checklistId": "8f768604-36f6-5e69-90ea-d1fe7bae0511",
+        "title": "Проверить частичную выдачу, отказ и повтор с тем же wire ID",
+        "position": 1024,
+        "isDone": true
+      },
+      {
+        "id": "65f7f003-128e-5c3d-8f12-3b414b5e5ce9",
+        "checklistId": "8f768604-36f6-5e69-90ea-d1fe7bae0511",
+        "title": "Сверить замороженный Worker и N1 в Chromium с отдельной базой получателя",
+        "position": 2048,
+        "isDone": true
+      },
+      {
+        "id": "a3e40efb-a2de-5a29-9829-a26b254380d4",
+        "checklistId": "8f768604-36f6-5e69-90ea-d1fe7bae0511",
+        "title": "На ПК прогнать по 6 блоков с паузой и без неё, сохранить два JSON",
+        "position": 3072,
+        "isDone": false
+      },
+      {
+        "id": "b8d66ae5-8a90-5cd7-8daf-a3fe9bb21dda",
+        "checklistId": "8f768604-36f6-5e69-90ea-d1fe7bae0511",
+        "title": "Проверить автономную страницу на Android и сравнить с контрольными сериями на этом же устройстве",
+        "position": 4096,
+        "isDone": false
+      },
+      {
+        "id": "dfed3cf5-a380-52e1-be7a-261d0d2673f2",
+        "checklistId": "2b92ef07-5c87-56d7-9a7c-2080f74d12e9",
+        "title": "Проверить состав RA и раздельный учёт сбоев, прогрева и прерываний",
+        "position": 1024,
+        "isDone": true
+      },
+      {
+        "id": "e33506ef-86bf-5607-b140-dfd6df7d3f84",
+        "checklistId": "2b92ef07-5c87-56d7-9a7c-2080f74d12e9",
+        "title": "Проверить остановку, перезагрузку и возобновление серии в Chromium",
+        "position": 2048,
+        "isDone": true
+      },
+      {
+        "id": "4c6e4651-e567-5141-b65e-3ff3988b5a42",
+        "checklistId": "2b92ef07-5c87-56d7-9a7c-2080f74d12e9",
+        "title": "Собрать основной отчёт ПК",
+        "position": 3072,
+        "isDone": false
+      },
+      {
+        "id": "b4e0f588-fec7-5414-bb22-96bc316904b3",
+        "checklistId": "2b92ef07-5c87-56d7-9a7c-2080f74d12e9",
+        "title": "Собрать основной отчёт Android",
+        "position": 4096,
+        "isDone": false
       }
     ],
     "comments": [
@@ -5477,6 +5765,72 @@
         "cardId": "4a7c9f40-9b31-47dc-9249-320353c753be",
         "body": "patch 2026-12-15-ecosystem-cross-network-recovery: Web публикует исходные операции в зашифрованном наборе. Android 2.1.2 (34) читает набор независимо от истории. На изолированном стенде сверены PostgreSQL, мобильный журнал, React и обратная доставка. Проверка оператора, сборка expo.dev и фактическое время на телефоне открыты. O4 остаётся в работе.",
         "createdAt": "2026-12-15T12:10:00Z"
+      },
+      {
+        "id": "a83d35be-9856-44af-878c-9387839c0643",
+        "cardId": "a16d0c45-4617-46f6-b060-b51c933791d7",
+        "body": "patch 2026-12-16-pwa-ring-preview · Новое направление pwa. Вход по invite кольца, локальный журнал, обмен и восстановление r86. Приёмка на реальной сети и телефоне открыта.",
+        "createdAt": "2026-12-16T07:45:00Z"
+      },
+      {
+        "id": "753d9d38-fc37-46a2-bc52-cd8322fab59f",
+        "cardId": "c0064631-cc8b-43f0-a342-09acaae039bd",
+        "body": "patch 2026-12-17-network-n0-lab · network 0.1.0, извлечение из 8fd95b8. Зафиксированы общая очередь, ожидание таймаута и CLOSED. Нет изменений в рабочих клиентах. Внешняя сеть и приёмка у владельца открыты.",
+        "createdAt": "2026-12-17T13:44:00Z"
+      },
+      {
+        "id": "91fe07b7-88f1-56ac-93ff-68912df37998",
+        "cardId": "f686b254-e713-5da1-96d6-6963d2799877",
+        "body": "patch 2026-12-17-network-n1-delivery · шесть отчётов N0 подтверждают ожидание EOSE на хосте. В network разделены чтение и отправка, учтены CLOSED, кворум и независимые журналы. Проверка реальных устройств и перенос в клиенты остаются открыты.",
+        "createdAt": "2026-12-17T14:40:00Z"
+      },
+      {
+        "id": "39a16fde-c2e8-5ce8-96d1-08d6bdc7868e",
+        "cardId": "39d66ac4-efb6-515c-8dcb-e9817cb664c2",
+        "body": "patch 2026-12-17-network-n1-auto · все три серии N1 владельца содержали hidden=true. Автопрогон исключает скрытые попытки из времён, сохраняет их отдельно и повторяет после возвращения. Хеши движков сохранены. Сокращение повторного трафика остаётся задачей N2.",
+        "createdAt": "2026-12-17T15:22:00Z"
+      },
+      {
+        "id": "acb6a8dc-c7a9-5027-afbb-5d36f39c91db",
+        "cardId": "22b69364-aeb5-537c-9072-0accf3aa291d",
+        "body": "patch 2026-12-18-network-n2 · отдельный опыт через публичные реле по явному запуску, синтетическая карточка и одноразовые ключи. Кандидат N2 сокращает повторное чтение до 32 событий с возвратом к глубокому обходу. Нужны данные реальных сетей. Клиенты не менялись.",
+        "createdAt": "2026-12-17T19:26:00Z"
+      },
+      {
+        "id": "8d8cd072-e700-4273-b7fd-35e62aed3bf2",
+        "cardId": "cb32884b-7f7d-4862-893c-93884209ecba",
+        "createdAt": "2026-12-18T16:10:00Z",
+        "body": "patch 2026-12-18-web-board-css: добавлены локальный CSS-редактор и предпросмотр прогресса. Требуется приёмка web на хосте."
+      },
+      {
+        "id": "65089048-2a4f-4208-b0c9-8a1f58dfe609",
+        "cardId": "fdca0138-5d38-4633-91a6-ee6b9e5bd920",
+        "createdAt": "2026-12-18T16:45:00Z",
+        "body": "patch 2026-12-18-web-css-header: поддержаны шапка колонки и явный !important, при ошибке остаётся последний корректный вид."
+      },
+      {
+        "id": "0501bc7b-3ad8-52a0-bdb1-425be6bd23c4",
+        "cardId": "4eb3d867-79ca-5f6d-ae91-ebe2f4482693",
+        "createdAt": "2026-12-20T12:10:00Z",
+        "body": "patch 2026-12-20-ecosystem-cleanup: Убрана инструкция CLAUDE.md. Аудит пропускает отдельные рабочие копии до обхода и индексирует пути. Повторные обходы цепочек родителей устранены. В UTS и метки направлений добавлена PWA."
+      },
+      {
+        "id": "d2fb2547-4e32-5e2c-b08a-7bfec63c3212",
+        "cardId": "68b63df0-9620-58d3-8793-03200117e7d2",
+        "createdAt": "2026-12-20T12:11:00Z",
+        "body": "patch 2026-12-20-launcher-cleanup: Копия каталога синхронизирована с семью направлениями. Выборочная выгрузка учитывает pwa и network. Убраны лишние импорты."
+      },
+      {
+        "id": "66f4b405-5231-5ce3-9970-39e433b9f702",
+        "cardId": "d5e73615-fe44-5174-a1ad-e351ec9e94a2",
+        "createdAt": "2026-12-20T12:12:00Z",
+        "body": "patch 2026-12-20-mobile-cleanup: Карточки сгруппированы один раз на изменение данных и сортировки. Убраны повторный обработчик сети, мёртвые функции и старый курсор из кода. Сохранённые данные не удаляются. Проверка требует scan hints. Актуализированы инструкции по APK."
+      },
+      {
+        "id": "92a70389-e74a-5775-aa61-ec9359dcc90b",
+        "cardId": "01a1434b-bf19-7640-bffc-f5dfc8820815",
+        "createdAt": "2026-12-20T12:12:00Z",
+        "body": "patch 2026-12-20-mobile-cleanup: Удалены старые заметки mobile 1.x."
       }
     ],
     "boardAppearanceSettings": [],

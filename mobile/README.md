@@ -33,9 +33,10 @@
 посредником. После привязки клиент хранит полную локальную копию и
 синхронизирует зашифрованный журнал напрямую через несколько Nostr-реле.
 
-Текущая версия клиента и совместимого web/backend: `v2` (`2.0.0`). Каналов
-stable/dev/beta больше нет: разработка непрерывна, а номер `vN` обозначает
-отдельную продуктовую сессию.
+Версия Android указана в `app.json` и `package.json` (2.1.2, versionCode 34).
+Версии web и Android меняются независимо. Обмен и диагностика описаны в
+[доставке через реле](docs/architecture/p1-relay-delivery-progress.md)
+и [трассировке pull](docs/architecture/pull-trace-v2.md).
 
 ## Что уже работает
 
@@ -95,7 +96,7 @@ Android запрашивает разрешение только при перв
 
 ## Первичная привязка телефона
 
-На компьютере из корня p2pKanban:
+На компьютере в каталоге `web` отдельной рабочей копии:
 
 ```bash
 python bootstrap.py start --listen lan
@@ -149,75 +150,15 @@ Tailscale, одна Wi-Fi-сеть и проброс порта для этог�
 capability владельца; полноценные роли общего workspace потребуют
 owner-signed membership epochs и отдельной ротации ключей.
 
-## Запуск для разработки
+## APK и разработка
 
-Нужны Node.js LTS и npm:
+Для APK выберите в веб-интерфейсе [expo.dev](https://expo.dev/) проект
+`p2pkanban-mobile`, применённый коммит из GitHub и профиль `preview` из
+`eas.json`. Профиль `production` выпускает AAB.
 
-```bash
-cd /path/to/p2pkanban-android
-npm ci
-npm start
-```
-
-Затем откройте проект в Expo Go либо запустите нативную сборку:
-
-```bash
-npm run android
-```
-
-## Локальная сборка APK
-
-Нужны:
-
-- JDK 17;
-- Android Studio;
-- Android SDK Platform 36 и Build Tools;
-- заданная переменная `ANDROID_HOME` или `ANDROID_SDK_ROOT`.
-
-Сборка одной командой:
-
-```bash
-npm ci
-npm run apk
-```
-
-Готовый файл появится здесь:
-
-```text
-dist/p2pKanban-2.0.0.apk
-```
-
-Скрипт сначала проверяет установленный Expo, JDK и Android SDK Platform 36,
-затем выполняет Expo prebuild, запускает Gradle `assembleRelease` и копирует
-результат в стабильное место. Тестовая release-сборка подписывается стандартным
-debug keystore нативного шаблона; для Google Play нужен отдельный production
-keystore и AAB.
-
-На Windows Expo запускается через текущий `node.exe`, а Gradle batch — через
-`cmd.exe`; `npx.cmd` не используется. Пути с пробелами и кириллицей передаются
-как отдельные аргументы. Проверка сборщика без Android SDK:
-
-```bash
-node --test scripts/apk-commands.test.mjs
-```
-
-`prebuild --clean` пересоздаёт `android/`, как и раньше: ручные native-правки
-нужно переносить в Expo config/plugins до сборки. Если проблемы относятся к
-самому узлу на компьютере, диагностика выполняется в **web-проекте** командой
-`python bootstrap.py doctor`; установка APK не исправляет backend-миграции.
-
-Самообновление APK напрямую из ветки GitHub намеренно не включено. Android не
-может безопасно собрать и незаметно заменить собственный APK из исходников:
-обновление должно быть заранее собрано и подписано тем же production key, а
-установку всё равно подтверждает системный Package Installer. Следующий этап —
-CI, который публикует подписанный APK/AAB в GitHub Release, либо Expo OTA для
-JS/assets в пределах совместимого native runtime.
-
-Альтернативный cloud build уже описан в `eas.json`:
-
-```bash
-eas build --platform android --profile preview
-```
+Для разработки используйте расходуемую копию каталога `mobile` в UserTestSpace
+или на отдельном стенде с Node.js и npm. В ней выполните `npm ci`, затем
+`npm start` для сервера разработки. Проверки ниже выполняются в той же копии.
 
 ## Проверки
 

@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 123,
-        "comments": 221,
+        "cards": 124,
+        "comments": 223,
         "checklists": 43,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-20T12:11:00Z",
+    "generatedAt": "2026-12-20T12:12:00Z",
     "selfHosted": true,
-    "boardRevision": 95,
-    "lastPatchId": "2026-12-20-launcher-cleanup",
+    "boardRevision": 96,
+    "lastPatchId": "2026-12-20-mobile-cleanup",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1347,6 +1347,16 @@
         "description": "Зачем: Копия каталога синхронизирована с семью направлениями. Выборочная выгрузка учитывает pwa и network. Убраны лишние импорты.\n\nГотово, когда: Проверить окно без checkout и выборочную загрузку без добавления посторонних направлений.",
         "priority": "medium",
         "position": 109216,
+        "archivedAt": null
+      },
+      {
+        "id": "d5e73615-fe44-5174-a1ad-e351ec9e94a2",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Android · списки карточек и старый курсор",
+        "description": "Зачем: Карточки сгруппированы один раз на изменение данных и сортировки. Убраны повторный обработчик сети, мёртвые функции и старый курсор из кода. Сохранённые данные не удаляются. Проверка требует scan hints. Актуализированы инструкции по APK.\n\nГотово, когда: В расходуемой копии провести typecheck и Jest. На APK из expo.dev проверить порядок, архив, перенос и восстановление после смены сети.",
+        "priority": "medium",
+        "position": 110240,
         "archivedAt": null
       }
     ],
@@ -2731,6 +2741,10 @@
       {
         "cardId": "68b63df0-9620-58d3-8793-03200117e7d2",
         "labelId": "01a15878-5ff4-745f-bf7f-c892478000fa"
+      },
+      {
+        "cardId": "d5e73615-fe44-5174-a1ad-e351ec9e94a2",
+        "labelId": "01a10d38-f90b-767e-92c8-3fda5e1c1561"
       }
     ],
     "checklists": [
@@ -3824,7 +3838,7 @@
         "id": "01a1434b-bf20-7de2-930c-fd15ffd30154",
         "checklistId": "01a1434b-bf1a-752f-a1f5-062292d71557",
         "title": "mobile: RELEASE_NOTES_1.x в корне направления",
-        "isDone": false,
+        "isDone": true,
         "position": 6144
       },
       {
@@ -5805,6 +5819,18 @@
         "cardId": "68b63df0-9620-58d3-8793-03200117e7d2",
         "createdAt": "2026-12-20T12:11:00Z",
         "body": "patch 2026-12-20-launcher-cleanup: Копия каталога синхронизирована с семью направлениями. Выборочная выгрузка учитывает pwa и network. Убраны лишние импорты."
+      },
+      {
+        "id": "66f4b405-5231-5ce3-9970-39e433b9f702",
+        "cardId": "d5e73615-fe44-5174-a1ad-e351ec9e94a2",
+        "createdAt": "2026-12-20T12:12:00Z",
+        "body": "patch 2026-12-20-mobile-cleanup: Карточки сгруппированы один раз на изменение данных и сортировки. Убраны повторный обработчик сети, мёртвые функции и старый курсор из кода. Сохранённые данные не удаляются. Проверка требует scan hints. Актуализированы инструкции по APK."
+      },
+      {
+        "id": "92a70389-e74a-5775-aa61-ec9359dcc90b",
+        "cardId": "01a1434b-bf19-7640-bffc-f5dfc8820815",
+        "createdAt": "2026-12-20T12:12:00Z",
+        "body": "patch 2026-12-20-mobile-cleanup: Удалены старые заметки mobile 1.x."
       }
     ],
     "boardAppearanceSettings": [],

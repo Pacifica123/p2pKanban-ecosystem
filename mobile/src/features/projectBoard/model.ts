@@ -132,6 +132,20 @@ const rows = (payload: Json, key: string) => (Array.isArray(payload[key]) ? payl
 const str = (value: unknown) => (typeof value === 'string' ? value : '');
 const pos = (value: unknown) => (typeof value === 'number' ? value : 0);
 
+function append<K, T>(groups: Map<K, T[]>, id: K, value: T) {
+  const list = groups.get(id);
+  if (list) list.push(value);
+  else groups.set(id, [value]);
+}
+
+function groupRows(values: Json[], key: string) {
+  const groups = new Map<unknown, Json[]>();
+  for (const row of values) append(groups, row[key], row);
+  return groups;
+}
+
+const byPosition = (a: Json, b: Json) => pos(a.position) - pos(b.position);
+
 /** Read-only view of an accepted project board: columns by position, archived cards left out. */
 export function projectBoardView(raw: string): ProjectBoardView {
   const bundle = JSON.parse(raw) as Json;
@@ -141,31 +155,31 @@ export function projectBoardView(raw: string): ProjectBoardView {
   for (const edge of rows(payload, 'cardLabels')) {
     const label = labels.get(str(edge.labelId));
     if (!label) continue;
-    labelsByCard.set(str(edge.cardId), [...(labelsByCard.get(str(edge.cardId)) ?? []), label]);
+    append(labelsByCard, str(edge.cardId), label);
   }
-  const items = rows(payload, 'checklistItems');
+  const items = groupRows(rows(payload, 'checklistItems'), 'checklistId');
   const checklistsByCard = new Map<string, ProjectBoardCardView['checklists']>();
-  for (const checklist of [...rows(payload, 'checklists')].sort((a, b) => pos(a.position) - pos(b.position))) {
+  for (const checklist of rows(payload, 'checklists').sort(byPosition)) {
     const entry = {
       id: str(checklist.id),
       title: str(checklist.title),
-      items: items.filter((i) => i.checklistId === checklist.id)
-        .sort((a, b) => pos(a.position) - pos(b.position))
+      items: (items.get(checklist.id) ?? []).sort(byPosition)
         .map((i) => ({ id: str(i.id), title: str(i.title), isDone: i.isDone === true })),
     };
-    checklistsByCard.set(str(checklist.cardId), [...(checklistsByCard.get(str(checklist.cardId)) ?? []), entry]);
+    append(checklistsByCard, str(checklist.cardId), entry);
   }
   const commentsByCard = new Map<string, ProjectBoardCardView['comments']>();
   for (const comment of rows(payload, 'comments')) {
-    const list = commentsByCard.get(str(comment.cardId)) ?? [];
-    list.push({ id: str(comment.id), body: str(comment.body), createdAt: str(comment.createdAt) || null });
-    commentsByCard.set(str(comment.cardId), list);
+    append(commentsByCard, str(comment.cardId), {
+      id: str(comment.id), body: str(comment.body), createdAt: str(comment.createdAt) || null,
+    });
   }
   const cards = rows(payload, 'cards').filter((c) => !c.archivedAt && c.isArchived !== true);
-  const columns = [...rows(payload, 'columns')].sort((a, b) => pos(a.position) - pos(b.position)).map((column) => ({
+  const byColumn = groupRows(cards, 'columnId');
+  const columns = rows(payload, 'columns').sort(byPosition).map((column) => ({
     id: str(column.id),
     name: str(column.name),
-    cards: cards.filter((c) => c.columnId === column.id).sort((a, b) => pos(a.position) - pos(b.position)).map((card) => {
+    cards: (byColumn.get(column.id) ?? []).sort(byPosition).map((card) => {
       const checklists = checklistsByCard.get(str(card.id)) ?? [];
       const all = checklists.flatMap((c) => c.items);
       return {

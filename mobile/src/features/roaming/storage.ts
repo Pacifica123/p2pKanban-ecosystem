@@ -103,10 +103,6 @@ export async function resetRoamingApplyState(boardId: string) {
   await AsyncStorage.removeItem(applyStateKey(boardId));
 }
 
-export async function saveRoamingApplyState(boardId: string, state: RoamingApplyState) {
-  await AsyncStorage.setItem(applyStateKey(boardId), JSON.stringify(state));
-}
-
 async function readOrCreateDeviceSecret(create: () => Uint8Array) {
   const current = await SecureStore.getItemAsync(DEVICE_SECRET_KEY);
   if (current) {

@@ -26,6 +26,10 @@
 
 ## Коммит в APK
 
+Для сборки через веб-интерфейс expo.dev запись ревизии запускает
+`eas-build-post-install` из `package.json`. Ниже описан также старый локальный
+сценарий для разбора журналов прошлых версий.
+
 `npm run apk` берёт коммит из `git rev-parse HEAD` (или `P2PKANBAN_SOURCE_REVISION`)
 и передаёт его как `EXPO_PUBLIC_SOURCE_REVISION`; Expo вписывает его в JS-бандл.
 В EAS то же делает `eas-build-post-install` (`EAS_BUILD_GIT_COMMIT_HASH` →

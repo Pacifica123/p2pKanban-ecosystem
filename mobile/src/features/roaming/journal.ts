@@ -76,20 +76,6 @@ export async function saveJournal(boardId: string, journal: ReplicaJournal) {
   await AsyncStorage.setItem(key(boardId), JSON.stringify(journal));
 }
 
-// Small separate record: a pull with nothing new must not rewrite the whole journal.
-function cursorKey(boardId: string) { return sessionStorageKey(`roaming/pull-cursor/${boardId}`); }
-
-export async function loadPullCursor(boardId: string) {
-  try {
-    const value = JSON.parse(await AsyncStorage.getItem(cursorKey(boardId)) || 'null') as {lastPullAt?: number} | null;
-    return Number.isSafeInteger(value?.lastPullAt) ? value!.lastPullAt! : 0;
-  } catch { return 0; }
-}
-
-export async function savePullCursor(boardId: string, lastPullAt: number) {
-  await AsyncStorage.setItem(cursorKey(boardId), JSON.stringify({lastPullAt}));
-}
-
 // Transport traversal hint, NOT a coverage cursor. A new scan always samples the
 // newest page; this hint lets a bounded deep scan resume after an app restart.
 function scanKey(boardId:string) { return sessionStorageKey(`roaming/scan-hint-v1/${boardId}`); }

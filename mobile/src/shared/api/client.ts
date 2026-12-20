@@ -68,10 +68,6 @@ export function setAccessToken(token: string | null) {
   accessToken = token?.trim() || null;
 }
 
-export function getAccessToken() {
-  return accessToken;
-}
-
 export function setRefreshHandler(handler: (() => Promise<string | null>) | null) {
   refreshHandler = handler;
 }

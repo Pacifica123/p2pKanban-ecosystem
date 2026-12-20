@@ -1,4 +1,4 @@
-import {orderCards} from '../../shared/lib/cardOrder';
+import { orderedColumnsById } from '../../shared/lib/cardOrder';
 import {getAdjacentPosition} from './cardDrag';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -321,8 +321,14 @@ export function BoardScreen({ navigation, route }: Props) {
     () => (snapshot?.cards || []).filter((card) => showArchived || !card.isArchived),
     [showArchived, snapshot?.cards],
   );
-  const selectedCard = (snapshot?.cards || [])
-    .find((card) => card.id === selectedCardId) || null;
+  const cardsByColumn = useMemo(
+    () => orderedColumnsById(displayedCards, prioritySort),
+    [displayedCards, prioritySort],
+  );
+  const selectedCard = useMemo(
+    () => selectedCardId == null ? null : snapshot?.cards.find((card) => card.id === selectedCardId) || null,
+    [selectedCardId, snapshot?.cards],
+  );
   const columnWidth = appearance.columnDensity === 'compact'
     ? Math.min(Math.max(width - 68, 258), 310)
     : Math.min(Math.max(width - 48, 282), 370);
@@ -710,7 +716,7 @@ export function BoardScreen({ navigation, route }: Props) {
           style={styles.columnsViewport}
         >
           {columns.map((column) => {
-            const cards=orderCards(displayedCards.filter(card=>card.columnId===column.id),Boolean(prioritySort[column.id]));
+            const cards = cardsByColumn.get(column.id) || [];
             const isDropTarget = dragState?.targetColumnId === column.id;
             return (
               <View

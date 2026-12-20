@@ -34,7 +34,6 @@ function settled(scope: string) {
   if (!ids) settledCatalogEvents.set(scope, ids = new Set());
   return ids;
 }
-export function resetCatalogProgress() { settledCatalogEvents.clear(); }
 
 /** The phone has never received relay addresses and publisher keys from its node. */
 export class CatalogChannelMissing extends Error {

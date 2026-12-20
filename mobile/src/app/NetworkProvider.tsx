@@ -1,4 +1,4 @@
-import NetInfo from '@react-native-community/netinfo';
+import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import { onlineManager } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
@@ -38,20 +38,15 @@ export function NetworkProvider({ children }: PropsWithChildren) {
   const [networkType, setNetworkType] = useState('unknown');
 
   useEffect(() => {
-    const unsubscribe = NetInfo.addEventListener((state) => {
+    function update(state: NetInfoState) {
       const next = connected(state);
       noteNetwork(state.type, next);
       setOnline(next);
       setNetworkType(state.type);
       onlineManager.setOnline(next);
-    });
-    void NetInfo.fetch().then((state) => {
-      const next = connected(state);
-      noteNetwork(state.type, next);
-      setOnline(next);
-      setNetworkType(state.type);
-      onlineManager.setOnline(next);
-    });
+    }
+    const unsubscribe = NetInfo.addEventListener(update);
+    void NetInfo.fetch().then(update);
     return unsubscribe;
   }, []);
 

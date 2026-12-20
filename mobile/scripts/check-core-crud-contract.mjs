@@ -105,7 +105,11 @@ requireText('src/features/localFirst/useLocalBoard.ts', [
 ]);
 // Relay history is verified once per distinct new event, in UI-sized slices.
 requireText('src/features/roaming/nostrRelay.ts', ['knownIds', 'mapInSlices(', 'verifyCollected(']);
-requireText('src/features/roaming/journal.ts', ['knownWireIds', 'savePullCursor']);
+requireText('src/features/roaming/journal.ts', ['knownWireIds', 'loadScanHints', 'saveScanHints', 'roaming/scan-hint-v1/']);
+requireText('src/features/roaming/service.ts', ['await loadScanHints(', 'await saveScanHints(']);
+for (const file of ['journal.ts', 'service.ts']) {
+  forbidText('src/features/roaming/' + file, ['roaming/pull-cursor/', 'savePullCursor', 'loadPullCursor']);
+}
 forbidText('src/features/localFirst/useLocalBoard.ts', ['InteractionManager']);
 requireText('src/features/roaming/service.ts', [
   "operation: 'board.appearance.put'",
