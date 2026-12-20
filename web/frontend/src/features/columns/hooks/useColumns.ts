@@ -14,36 +14,35 @@ export function useColumnsQuery(boardId?: string) {
   });
 }
 
-export function useCreateColumnMutation(boardId?: string) {
+function useInvalidateColumns(boardId?: string) {
   const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: columnsQueryKey(boardId) });
+    void queryClient.invalidateQueries({ queryKey: boardProductivityQueryKey(boardId) });
+  };
+}
+
+export function useCreateColumnMutation(boardId?: string) {
+  const onSuccess = useInvalidateColumns(boardId);
   return useMutation({
     mutationFn: (input: { name: string; description?: string }) => createColumn(boardId!, input),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: columnsQueryKey(boardId) });
-      void queryClient.invalidateQueries({ queryKey: boardProductivityQueryKey(boardId) });
-    },
+    onSuccess,
   });
 }
 
 export function useUpdateColumnMutation(boardId?: string) {
-  const queryClient = useQueryClient();
+  const onSuccess = useInvalidateColumns(boardId);
   return useMutation({
     mutationFn: ({ columnId, input }: { columnId: string; input: { name?: string; description?: string } }) =>
       updateColumn(boardId!, columnId, input),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: columnsQueryKey(boardId) });
-      void queryClient.invalidateQueries({ queryKey: boardProductivityQueryKey(boardId) });
-    },
+    onSuccess,
   });
 }
 
 export function useDeleteColumnMutation(boardId?: string) {
-  const queryClient = useQueryClient();
+  const onSuccess = useInvalidateColumns(boardId);
   return useMutation({
     mutationFn: (columnId: string) => deleteColumn(boardId!, columnId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: columnsQueryKey(boardId) });
-      void queryClient.invalidateQueries({ queryKey: boardProductivityQueryKey(boardId) });
-    },
+    onSuccess,
   });
 }

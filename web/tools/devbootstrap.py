@@ -102,8 +102,6 @@ REQUIRED_PROJECT_PATHS = [
     "docs/dev-bootstrap/dev-autodeployer-v1-development-plan.md",
 ]
 OPTIONAL_PROJECT_PATHS = [
-    "tools/devctl.py",
-    "docs/devctl/devctl-patch-conveyor-spec.md",
     "backend/tests/smoke_core_api.py",
     "frontend/playwright.config.ts",
 ]
@@ -453,10 +451,6 @@ def project_path_probe(project_root: Path, relative_path: str, *, required: bool
     else:
         kind = "missing"
     return ProjectPathProbe(path=relative_path, exists=path.exists(), kind=kind, required=required)
-
-
-def command_display(command: list[str]) -> str:
-    return " ".join(command)
 
 
 def run_probe_command(command: list[str], *, timeout: int = TIMEOUT_POLICY["probe_command"]) -> tuple[bool, str | None]:

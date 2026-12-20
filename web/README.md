@@ -1,6 +1,6 @@
 # p2pKanban
 
-Изменения v2.0.0 и границы автономной синхронизации: [описание релиза](docs/product/v2.0.0-release-notes.md).
+[Изменения v2.1.0](docs/product/v2.1.0-release-notes.md) · [границы автономной синхронизации в v2.0](docs/product/v2.0.0-release-notes.md).
 
 Кольцо устройств: журнал и связка ключей — [device-ring-r2](docs/architecture/device-ring-r2.md),
 добавление устройства по QR из любой сети — [device-ring-r4](docs/architecture/device-ring-r4.md).
@@ -8,14 +8,14 @@
 p2pKanban — экспериментальный local-first планировщик с досками, колонками и карточками.
 Проект можно держать у себя, менять клиент и постепенно переходить на P2P/relay транспорты.
 
-Текущая версия — `v2` (`2.0.0`): разработка непрерывна без каналов stable/dev/beta, а следующий `vN` обозначает новую сессию развития.
+Версия web указана в `VERSION`. Разработка непрерывная, без каналов stable/dev/beta.
 
 ## Быстрый запуск
 
 Нужны Python 3.11+ и запущенный Docker Desktop в режиме Linux containers либо
 Docker Engine с Compose v2 или новее. Rust, Node и PostgreSQL на хосте не нужны.
 
-Из корня проекта:
+В каталоге `web` рабочей копии вне чистового workspace:
 
 ```bash
 python bootstrap.py
@@ -84,10 +84,11 @@ python bootstrap.py reset --yes
 
 Подробности: [`docs/deployment/zero-config-bootstrap-v1.md`](docs/deployment/zero-config-bootstrap-v1.md).
 Перенос Windows/Linux: [`portable-startup-v1.md`](docs/deployment/portable-startup-v1.md).
-Web на loopback сам проверяет новый коммит `main`, менявший `web/`, и показывает его сообщение;
-read-only проверка работает после перезапуска компьютера; после L-R2 devctl может будить
-установщик зарегистрированного runtime через `watch-updates`. Автовосстановление
-control plane без запуска bootstrap после перезагрузки — L-R3, после явного enable.
+Web на loopback проверяет последний коммит `main`, менявший `web/`, и показывает его сообщение.
+Проверка доступна после перезагрузки. Для установки через UI нужен запущенный
+control plane. Обычный push через devctl его не запускает. Возобновить работу
+можно командой `python bootstrap.py watch-updates` из рабочей копии Web.
+Для запуска при входе в систему предусмотрен [автозапуск](docs/deployment/control-autostart-l-r3.md).
 Принятое обновление собирает images отдельно, создаёт PostgreSQL backup, затем
 переключает backend/web за стабильным gateway на прежние volumes. CLI
 `python bootstrap.py update` остаётся равноправным аварийным путём.
@@ -127,8 +128,7 @@ control plane без запуска bootstrap после перезагрузк�
 - production-ready integrations/webhooks.
 
 Не считайте наличие будущего контракта в коде готовой пользовательской
-функцией. Актуальная карта состояния:
-[`docs/product/v1-execution-roadmap.md`](docs/product/v1-execution-roadmap.md).
+функцией. Границы версии описаны в [примечаниях к выпуску](docs/product/v2.1.0-release-notes.md).
 
 ### Перенос доски через JSON
 
@@ -215,7 +215,7 @@ npm run dev
 ## Документация
 
 - [`docs/README.md`](docs/README.md) — карта документации;
-- [`docs/product/v1-execution-roadmap.md`](docs/product/v1-execution-roadmap.md) — что реально готово;
+- [`docs/product/v1-execution-roadmap.md`](docs/product/v1-execution-roadmap.md) — исторический срез v1;
 - [`docs/architecture/project-structure.md`](docs/architecture/project-structure.md) — структура проекта;
 - [`docs/api/openapi.yaml`](docs/api/openapi.yaml) — HTTP API;
 - [`docs/deployment/zero-config-bootstrap-v1.md`](docs/deployment/zero-config-bootstrap-v1.md) — новый bootstrap;

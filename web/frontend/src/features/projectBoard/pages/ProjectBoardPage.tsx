@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getProjectBoard, getProjectBoardSummary } from '@/features/projectBoard/api/projectBoard';
 import {
-  cardChecklists, cardComments, cardLabels, cardProgress, describeProjectBoard, projectBoardColumns,
+  cardChecklists, cardComments, cardLabels, cardProgress, describeProjectBoard, indexProjectBoard, type IndexedBoard,
 } from '@/features/projectBoard/lib/projectBoard';
-import type { BoardBundlePreview, ImportedCardSource } from '@/features/integrations/lib/boardBundle';
+import type { ImportedCardSource } from '@/features/integrations/lib/boardBundle';
 import { formatCountRu } from '@/shared/lib/russian';
 import { MarkdownView } from '@/shared/markdown/MarkdownEditor';
 import { Badge } from '@/shared/ui/Badge';
@@ -26,6 +26,11 @@ export function ProjectBoardPage() {
   });
   const [openCardId, setOpenCardId] = useState<string | null>(null);
 
+  const preview = useMemo(
+    () => boardQuery.data ? indexProjectBoard(boardQuery.data) : null,
+    [boardQuery.data],
+  );
+
   if (summaryQuery.isLoading || (summaryQuery.isSuccess && boardQuery.isLoading)) {
     return <LoadingState label="Загружаем доску проекта…" />;
   }
@@ -38,11 +43,10 @@ export function ProjectBoardPage() {
       />
     );
   }
-  const preview = boardQuery.data;
   const summary = summaryQuery.data;
   if (!preview || !summary) return null;
   const { line, notes } = describeProjectBoard(summary);
-  const columns = projectBoardColumns(preview);
+  const columns = preview.orderedColumns;
   const openCard = openCardId ? preview.cards.find((card) => card.id === openCardId) ?? null : null;
 
   return (
@@ -82,7 +86,7 @@ export function ProjectBoardPage() {
   );
 }
 
-function LabelBadges({ preview, cardId }: { preview: BoardBundlePreview; cardId: string }) {
+function LabelBadges({ preview, cardId }: { preview: IndexedBoard; cardId: string }) {
   const labels = cardLabels(preview, cardId);
   if (!labels.length) return null;
   return (
@@ -97,7 +101,7 @@ function LabelBadges({ preview, cardId }: { preview: BoardBundlePreview; cardId:
   );
 }
 
-function ProjectBoardCardTile({ preview, card, onOpen }: { preview: BoardBundlePreview; card: ImportedCardSource; onOpen: () => void }) {
+function ProjectBoardCardTile({ preview, card, onOpen }: { preview: IndexedBoard; card: ImportedCardSource; onOpen: () => void }) {
   const progress = cardProgress(preview, card.id);
   const comments = cardComments(preview, card.id).length;
   return (
@@ -132,7 +136,7 @@ function ProjectBoardCardTile({ preview, card, onOpen }: { preview: BoardBundleP
   );
 }
 
-function ProjectBoardCardDetails({ preview, card, onClose }: { preview: BoardBundlePreview; card: ImportedCardSource; onClose: () => void }) {
+function ProjectBoardCardDetails({ preview, card, onClose }: { preview: IndexedBoard; card: ImportedCardSource; onClose: () => void }) {
   const column = preview.columns.find((item) => item.id === card.columnId);
   const checklists = cardChecklists(preview, card.id);
   const comments = cardComments(preview, card.id);

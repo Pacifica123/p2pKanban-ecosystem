@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import userEvent from '@testing-library/user-event';
 import { screen, within } from '@testing-library/react';
 import { ProjectBoardPage } from '@/features/projectBoard/pages/ProjectBoardPage';

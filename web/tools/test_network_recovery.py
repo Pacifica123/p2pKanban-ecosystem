@@ -1,5 +1,4 @@
 """Regression for build-failure classification and feature/lock consistency."""
-import importlib.util
 import sys
 import tomllib
 import unittest

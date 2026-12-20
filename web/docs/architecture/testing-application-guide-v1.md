@@ -20,7 +20,8 @@
 
 ### Frontend
 - Vitest unit/integration tests в `frontend/src/test/**/*.test.ts(x)`;
-- browser smoke сейчас находится в переходном состоянии: legacy Playwright specs в `frontend/e2e/smoke/**/*.smoke.spec.ts` должны быть заменены кастомным UI/UX Evidence Runner согласно `docs/development/custom-uiux-evidence-manifesto-v1.md`.
+- браузерные проверки Playwright в `frontend/e2e/smoke/`;
+- сценарии и отчёты UI/UX Evidence Runner через `python -B tools/uiux_evidence.py --help`.
 
 ## 3. Предварительные условия
 

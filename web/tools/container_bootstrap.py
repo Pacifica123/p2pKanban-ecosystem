@@ -323,18 +323,6 @@ def discover_update_repository(
     return None
 
 
-def github_branch_archive_url(repository: str, branch: str) -> str:
-    normalized = normalize_github_repository(repository)
-    if not normalized:
-        raise BootstrapError(
-            "Первая версия updater поддерживает только GitHub-репозитории вида "
-            "https://github.com/owner/repository."
-        )
-    owner_repo = normalized.removeprefix("https://github.com/")
-    quoted_branch = urllib.parse.quote(branch, safe="")
-    return f"https://github.com/{owner_repo}/archive/refs/heads/{quoted_branch}.zip"
-
-
 def github_commit_archive_url(repository: str, commit_sha: str) -> str:
     normalized = normalize_github_repository(repository)
     if not normalized:

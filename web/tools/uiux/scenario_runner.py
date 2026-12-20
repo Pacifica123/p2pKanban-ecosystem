@@ -4,8 +4,6 @@ import json
 import os
 import shutil
 import subprocess
-import sys
-import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -16,7 +14,7 @@ from urllib.parse import urljoin, urlparse
 
 from .browser_discovery import BrowserDiscoveryResult, discover_browsers
 from .chrome_launcher import BrowserProcess, browser_public_payload, launch_browser
-from .cdp_client import CdpError, CdpSession
+from .cdp_client import CdpSession
 from .evidence import dom_excerpt, redact, truncate_text, write_json, write_text
 from .mock_api import MockApiRuntime, start_mock_api
 

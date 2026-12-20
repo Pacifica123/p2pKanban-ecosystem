@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import tempfile
 import tomllib
 import zipfile
 from pathlib import Path
@@ -23,13 +24,6 @@ REQUIRED_FILES = (
     f"release/p2pkanban-v{EXPECTED_VERSION}/README_RELEASE_RU.md",
     f"release/p2pkanban-v{EXPECTED_VERSION}/README_RELEASE_EN.md",
 )
-MARKDOWN_EXCLUDES = {
-    Path("release/p2p-planner-v1.0.0-beta.1-web-win64/README_RELEASE.md"),
-    Path(f"release/p2pkanban-v{EXPECTED_VERSION}/README_RELEASE_EN.md"),
-    # Историческая сводка последнего патча до монорепозитория (docs/ecosystem/development.md):
-    # не документация продукта, не переводится.
-    Path("PATCH_SUMMARY.md"),
-}
 MARKDOWN_EXCLUDED_PARTS = {
     ".git",
     ".dev-bootstrap",
@@ -93,8 +87,7 @@ def check_document_language() -> None:
     for path in sorted(ROOT.rglob("*.md")):
         relative = path.relative_to(ROOT)
         if (
-            relative in MARKDOWN_EXCLUDES
-            or (
+            (
                 relative.parts
                 and relative.parts[0] == "release"
                 and relative.name == "README_RELEASE_EN.md"
@@ -125,12 +118,7 @@ def check_release_surface() -> None:
     active_docs = (
         (ROOT / "README.md").read_text(encoding="utf-8")
         + (ROOT / "docs/README.md").read_text(encoding="utf-8")
-        + (ROOT / "docs/product/v1-execution-roadmap.md").read_text(
-            encoding="utf-8"
-        )
-        + (ROOT / "docs/product/v1-known-limitations.md").read_text(
-            encoding="utf-8"
-        )
+        + (ROOT / f"docs/product/v{EXPECTED_VERSION}-release-notes.md").read_text(encoding="utf-8")
     )
     expected_tag = f"v{EXPECTED_VERSION}"
     if expected_tag not in active_docs:
@@ -146,7 +134,7 @@ def check_release_surface() -> None:
         encoding="utf-8"
     )
     if "Windows" not in release_notes or "Android" not in release_notes:
-        fail("Release notes v1 не описывают Windows и Android")
+        fail("Release notes не описывают Windows и Android")
 
 
 def check_bundle_builder() -> None:
@@ -163,10 +151,14 @@ def check_bundle_builder() -> None:
         if path.name == ".env" or path.name.startswith(".env."):
             fail(f"Сборщик пропускает env-файл: {relative}")
 
-    archive_path, checksum_path = builder.build(
-        require_tag=False,
-        allow_dirty=True,
-    )
+    with tempfile.TemporaryDirectory(prefix="kanban-release-check-") as tmp:
+        archive_path, checksum_path = builder.build(
+            require_tag=False, allow_dirty=True, output_dir=Path(tmp),
+        )
+        check_archive(archive_path, checksum_path)
+
+
+def check_archive(archive_path: Path, checksum_path: Path) -> None:
     with zipfile.ZipFile(archive_path) as archive:
         names = archive.namelist()
         if not any(name.endswith("/bootstrap.py") for name in names):

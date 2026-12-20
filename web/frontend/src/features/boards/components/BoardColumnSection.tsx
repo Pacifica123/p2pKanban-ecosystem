@@ -9,7 +9,7 @@ interface BoardColumnSectionProps {
   boardId: string;
   column: BoardColumn;
   cards: Card[];
-  cardsWithoutDragged: Card[];
+  dropCount: number;
   isDropTarget: boolean;
   isMutating: boolean;
   readOnly?: boolean;
@@ -28,7 +28,7 @@ export function BoardColumnSection({
   boardId,
   column,
   cards,
-  cardsWithoutDragged,
+  dropCount,
   isDropTarget,
   isMutating,
   readOnly = false, prioritySorted, onTogglePriority,
@@ -44,7 +44,7 @@ export function BoardColumnSection({
     <section
       className={`column-card ${isDropTarget ? 'column-card--drop-target' : ''}`}
       data-testid="board-column"
-      onDragOver={readOnly ? undefined : (event) => onColumnDragOver(column.id, cardsWithoutDragged.length, event)}
+      onDragOver={readOnly ? undefined : (event) => onColumnDragOver(column.id, dropCount, event)}
       onDrop={readOnly ? undefined : onDrop}
     >
       <div className="column-card__header">

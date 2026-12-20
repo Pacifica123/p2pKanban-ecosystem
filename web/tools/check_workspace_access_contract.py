@@ -1,17 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-from pathlib import Path
-
-
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def require(relative: str, *needles: str) -> None:
-    content = (ROOT / relative).read_text(encoding="utf-8")
-    missing = [needle for needle in needles if needle not in content]
-    if missing:
-        raise SystemExit(f"FAIL: {relative} is missing: {', '.join(missing)}")
+from contract_files import require
 
 
 def main() -> None:

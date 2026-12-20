@@ -78,32 +78,61 @@ export function projectBoardColumns(preview: BoardBundlePreview): ProjectBoardCo
     }));
 }
 
-export function cardLabels(preview: BoardBundlePreview, cardId: string) {
-  const ids = new Set(preview.cardLabels.filter((edge) => edge.cardId === cardId).map((edge) => edge.labelId));
+function groupBy<T>(rows: readonly T[], key: (row: T) => string) {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const id = key(row);
+    const group = groups.get(id);
+    if (group) group.push(row);
+    else groups.set(id, [row]);
+  }
+  return groups;
+}
+
+/** Index the immutable query result once, preserving bundle order on ties. */
+export function indexProjectBoard(preview: BoardBundlePreview) {
+  const items = groupBy(preview.checklistItems, (item) => item.checklistId);
+  for (const list of items.values()) list.sort((a, b) => a.position - b.position);
+  const checklists = groupBy(preview.checklists, (checklist) => checklist.cardId);
+  for (const list of checklists.values()) list.sort((a, b) => a.position - b.position);
+  const comments = groupBy(preview.comments, (comment) => comment.cardId);
+  for (const list of comments.values()) {
+    list.sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')));
+  }
+  return {
+    ...preview,
+    byCard: { checklists, comments, edges: groupBy(preview.cardLabels, (edge) => edge.cardId) },
+    itemsByChecklist: items,
+    orderedColumns: projectBoardColumns(preview),
+  };
+}
+
+export type IndexedBoard = ReturnType<typeof indexProjectBoard>;
+
+export function cardLabels(preview: IndexedBoard, cardId: string) {
+  const ids = new Set((preview.byCard.edges.get(cardId) ?? []).map((edge) => edge.labelId));
   return preview.labels.filter((label) => ids.has(label.id));
 }
 
-export function cardChecklists(preview: BoardBundlePreview, cardId: string) {
-  return preview.checklists
-    .filter((checklist) => checklist.cardId === cardId)
-    .sort((a, b) => a.position - b.position)
-    .map((checklist) => ({
-      ...checklist,
-      items: preview.checklistItems
-        .filter((item) => item.checklistId === checklist.id)
-        .sort((a, b) => a.position - b.position),
-    }));
+export function cardChecklists(preview: IndexedBoard, cardId: string) {
+  return (preview.byCard.checklists.get(cardId) ?? []).map((checklist) => ({
+    ...checklist,
+    items: preview.itemsByChecklist.get(checklist.id) ?? [],
+  }));
 }
 
-export function cardProgress(preview: BoardBundlePreview, cardId: string) {
-  const items = cardChecklists(preview, cardId).flatMap((checklist) => checklist.items);
-  if (!items.length) return null;
-  const done = items.filter((item) => item.isDone).length;
-  return { done, total: items.length, percent: Math.round((done / items.length) * 100) };
+export function cardProgress(preview: IndexedBoard, cardId: string) {
+  let total = 0;
+  let done = 0;
+  for (const checklist of preview.byCard.checklists.get(cardId) ?? []) {
+    for (const item of preview.itemsByChecklist.get(checklist.id) ?? []) {
+      total++;
+      if (item.isDone) done++;
+    }
+  }
+  return total ? { done, total, percent: Math.round((done / total) * 100) } : null;
 }
 
-export function cardComments(preview: BoardBundlePreview, cardId: string) {
-  return preview.comments
-    .filter((comment) => comment.cardId === cardId)
-    .sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')));
+export function cardComments(preview: IndexedBoard, cardId: string) {
+  return preview.byCard.comments.get(cardId) ?? [];
 }

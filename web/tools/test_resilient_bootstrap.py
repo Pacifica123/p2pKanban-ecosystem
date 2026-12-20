@@ -1,10 +1,9 @@
 """Regression tests: recovery must not reset data or claim foreign ports."""
-import json
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch, Mock
+from unittest.mock import patch
 import container_bootstrap as b
 import resilient_bootstrap as r
 

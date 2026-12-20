@@ -57,10 +57,3 @@ def dom_excerpt(html: str, needle: str | None = None, limit: int = 4000) -> str:
     start = max(0, index - limit // 2)
     end = min(len(html), index + limit // 2)
     return html[start:end]
-
-
-def json_rel(path: Path, root: Path) -> str:
-    try:
-        return path.relative_to(root).as_posix()
-    except ValueError:
-        return path.as_posix()

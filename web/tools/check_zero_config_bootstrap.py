@@ -286,8 +286,7 @@ def check_update_control_contract() -> None:
         ROOT / "frontend/src/features/system/components/SourceUpdateSurface.tsx"
     ).read_text(encoding="utf-8")
     require("python bootstrap.py watch-updates" in update_surface, "web fallback must not restart containers")
-    devctl = (ROOT / "tools/devctl.py").read_text(encoding="utf-8")
-    require('"watch-updates"' in devctl, "devctl push must wake the web update surface")
+    # _check_python exercises the actual watch-updates CLI and port.
     require("userId: string" in reminders, "web reminders must be scoped by authenticated user")
     require("item.userId === userId" in reminders, "web reminder reads are not user-isolated")
 

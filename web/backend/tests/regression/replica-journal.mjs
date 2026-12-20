@@ -1,7 +1,7 @@
 // PostgreSQL engine, no network/daemon. Run: npm ci && node replica-journal.mjs
 import {PGlite} from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
-import {readFile,readdir,writeFile,mkdir} from 'node:fs/promises';
+import {readFile,readdir,writeFile} from 'node:fs/promises';
 const db=new PGlite();
 const dir=new URL('../../migrations/',import.meta.url);
 const migrations=(await readdir(dir)).filter(f=>f.endsWith('.sql')).sort();

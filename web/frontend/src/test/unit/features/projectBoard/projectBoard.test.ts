@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseBoardBundleText } from '@/features/integrations/lib/boardBundle';
 import {
-  PROJECT_BOARD_ID, cardChecklists, cardProgress, describeProjectBoard, projectBoardColumns,
+  PROJECT_BOARD_ID, indexProjectBoard, cardComments, cardLabels, cardChecklists, cardProgress, describeProjectBoard, projectBoardColumns,
   type ProjectBoardNodeSummary, type ProjectBoardSummary,
 } from '@/features/projectBoard/lib/projectBoard';
 
@@ -45,12 +45,25 @@ describe('project board (contracts/project-board/1)', () => {
   });
 
   it('checklists and progress come from the bundle', () => {
-    const preview = parseBoardBundleText(vendored());
+    const preview = indexProjectBoard(parseBoardBundleText(vendored()));
     const card = preview.cards.find((c) => cardChecklists(preview, c.id).length)!;
     const progress = cardProgress(preview, card.id)!;
     const items = cardChecklists(preview, card.id).flatMap((c) => c.items);
     expect(progress.total).toBe(items.length);
     expect(progress.done).toBe(items.filter((i) => i.isDone).length);
+  });
+
+  it('indexes without mutating the source or changing label and comment order', () => {
+    const source = parseBoardBundleText(vendored());
+    const snapshot = JSON.stringify(source);
+    const view = indexProjectBoard(source);
+    for (const card of source.cards) {
+      const ids = new Set(source.cardLabels.filter((edge) => edge.cardId === card.id).map((edge) => edge.labelId));
+      expect(cardLabels(view, card.id)).toEqual(source.labels.filter((label) => ids.has(label.id)));
+      expect(cardComments(view, card.id)).toEqual(source.comments.filter((c) => c.cardId === card.id)
+        .sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? ''))));
+    }
+    expect(JSON.stringify(source)).toBe(snapshot);
   });
 
   it('every vector board that is a project board parses in the web importer', () => {

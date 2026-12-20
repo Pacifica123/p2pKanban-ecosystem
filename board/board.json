@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 127,
-        "comments": 226,
+        "cards": 128,
+        "comments": 229,
         "checklists": 43,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-20T12:15:00Z",
+    "generatedAt": "2026-12-20T12:16:00Z",
     "selfHosted": true,
-    "boardRevision": 99,
-    "lastPatchId": "2026-12-20-network-cleanup",
+    "boardRevision": 100,
+    "lastPatchId": "2026-12-20-web-cleanup",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -272,11 +272,11 @@
       {
         "id": "01a10d38-f93a-77b6-a292-90d5b43ed2dd",
         "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
-        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
         "title": "Старая копия devctl v0.2 в web/tools/devctl.py",
         "description": "Зачем: канонический devctl теперь лежит рядом; копия в web может запутать нейросеть, готовящую патч.\n\nГотово, когда: копия удалена или явно помечена как историческая, ссылки в web/docs/devctl ведут на devctl/.",
         "priority": "low",
-        "position": 5120,
+        "position": 115360,
         "archivedAt": null
       },
       {
@@ -1387,6 +1387,16 @@
         "description": "Зачем: Обе версии лаборатории используют один комплект неизменяемых ресурсов оболочки. Скрипты Worker раздельны. Движок, baseline и reference не менялись.\n\nГотово, когда: Проверить L6 в изолированном профиле, в том числе раздельные Worker.",
         "priority": "medium",
         "position": 113312,
+        "archivedAt": null
+      },
+      {
+        "id": "c9188de5-d339-5bda-8023-4e20f2bca045",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Web · уборка старого конвейера и ускорение досок",
+        "description": "Зачем: Сняты встроенный devctl v0.2, устаревшие шаблоны, планы и переходная обёртка авторизации. Проверка watcher выполняет реальный dry-run. Сборка проверочного ZIP перенесена во временный каталог. Переиспользуются группировка, сортировка, индексы доски проекта и проверки контрактов.\n\nГотово, когда: В расходуемой копии проверить Vite, Vitest, Docker, обновление узла, drag-and-drop и порядок по приоритету. Для работы наблюдателя использовать bootstrap.py watch-updates или штатный автозапуск.",
+        "priority": "medium",
+        "position": 114336,
         "archivedAt": null
       }
     ],
@@ -2787,6 +2797,10 @@
       {
         "cardId": "a6b03c0e-1709-5de0-986d-474365760356",
         "labelId": "01a10d38-f90f-7280-90b7-fa74f8229189"
+      },
+      {
+        "cardId": "c9188de5-d339-5bda-8023-4e20f2bca045",
+        "labelId": "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
       }
     ],
     "checklists": [
@@ -3866,7 +3880,7 @@
         "id": "01a1434b-bf1e-74a5-a4d7-de659cbe6052",
         "checklistId": "01a1434b-bf1a-752f-a1f5-062292d71557",
         "title": "web/docs/dev-bootstrap/release-gates-followup",
-        "isDone": false,
+        "isDone": true,
         "position": 4096
       },
       {
@@ -5891,6 +5905,24 @@
         "cardId": "a6b03c0e-1709-5de0-986d-474365760356",
         "createdAt": "2026-12-20T12:15:00Z",
         "body": "patch 2026-12-20-network-cleanup: Обе версии лаборатории используют один комплект неизменяемых ресурсов оболочки. Скрипты Worker раздельны. Движок, baseline и reference не менялись."
+      },
+      {
+        "id": "5e4dcbb2-1245-5717-b8c2-7ce119754a76",
+        "cardId": "c9188de5-d339-5bda-8023-4e20f2bca045",
+        "createdAt": "2026-12-20T12:16:00Z",
+        "body": "patch 2026-12-20-web-cleanup: Сняты встроенный devctl v0.2, устаревшие шаблоны, планы и переходная обёртка авторизации. Проверка watcher выполняет реальный dry-run. Сборка проверочного ZIP перенесена во временный каталог. Переиспользуются группировка, сортировка, индексы доски проекта и проверки контрактов."
+      },
+      {
+        "id": "e317fba7-92ad-5c91-ab8b-1ba7b7849dec",
+        "cardId": "01a10d38-f93a-77b6-a292-90d5b43ed2dd",
+        "createdAt": "2026-12-20T12:16:00Z",
+        "body": "patch 2026-12-20-web-cleanup: Скрипт v0.2 и его документация удалены. Проверку dry-run наблюдателя сохранили. Проверить обновление на хосте."
+      },
+      {
+        "id": "01584207-d7c2-55da-a8aa-ff13aaa1a7c7",
+        "cardId": "01a1434b-bf19-7640-bffc-f5dfc8820815",
+        "createdAt": "2026-12-20T12:16:00Z",
+        "body": "patch 2026-12-20-web-cleanup: Удалены предложения мая и шаблоны beta. Сохранены четыре документа H1, включая три входа release-gates. Исторические планы с открытыми задачами оставлены."
       }
     ],
     "boardAppearanceSettings": [],

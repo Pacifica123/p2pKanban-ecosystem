@@ -37,7 +37,7 @@ Draft v1 / implementation-ready
 - Vite + React + TypeScript web app;
 - `react-router-dom` для route-based screen composition;
 - `@tanstack/react-query` для server-state;
-- `AuthSessionProvider` для sign-in/sign-up/refresh и compatibility `DevSessionProvider` shim для старых компонентов;
+- `AuthSessionProvider` для sign-in/sign-up/refresh;
 - feature-based структура `app / features / shared`;
 - board activity panel;
 - card history inside card details drawer.
@@ -85,7 +85,6 @@ frontend/
         AppProviders.tsx
         QueryProvider.tsx
         AuthSessionProvider.tsx
-        DevSessionProvider.tsx
       router/
         index.tsx
         paths.ts
@@ -358,7 +357,7 @@ frontend/
 
 Изначальный web-core этап проектировался вокруг pre-auth bridge, но текущий baseline уже перешел на `auth/session`: API-клиент отправляет `Authorization: Bearer ...`, а `X-User-Id` не является browser default flow.
 
-`DevSessionProvider` остается compatibility shim: он отдает `userId` из текущей authenticated session для старых UI-участков и не должен снова вводить `X-User-Id` как основной путь.
+Компоненты получают пользователя из `useAuthSession()`.
 
 ### 2. OpenAPI drift
 

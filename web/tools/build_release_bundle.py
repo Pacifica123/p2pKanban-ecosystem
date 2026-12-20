@@ -207,15 +207,17 @@ def release_readme(version: str, language: str) -> bytes:
     return template.read_bytes()
 
 
-def build(*, require_tag: bool, allow_dirty: bool) -> tuple[Path, Path]:
+def build(*, require_tag: bool, allow_dirty: bool, output_dir: Path | None = None) -> tuple[Path, Path]:
     version = read_version()
     commit = check_git(version, require_tag=require_tag, allow_dirty=allow_dirty)
     source_files = list(iter_source_files())
     prefix = f"p2pkanban-v{version}-bootstrap"
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    archive_path = OUTPUT_DIR / f"{prefix}.zip"
-    checksum_path = OUTPUT_DIR / "SHA256SUMS.txt"
+    if output_dir is None:
+        output_dir = OUTPUT_DIR
+    output_dir.mkdir(parents=True, exist_ok=True)
+    archive_path = output_dir / f"{prefix}.zip"
+    checksum_path = output_dir / "SHA256SUMS.txt"
 
     build_info = {
         "product": "p2pKanban",

@@ -4,21 +4,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def read(relative: str) -> str:
-    return (ROOT / relative).read_text(encoding="utf-8")
-
-
-def require(relative: str, *needles: str) -> None:
-    content = read(relative)
-    missing = [needle for needle in needles if needle not in content]
-    if missing:
-        raise SystemExit(f"FAIL: {relative} is missing: {', '.join(missing)}")
+from contract_files import read, require
 
 
 def forbid(relative: str, *needles: str) -> None:
@@ -119,12 +106,12 @@ def main() -> None:
         "receiptId",
     )
     require(
-        "docs/product/stable-v1-readiness-2026-07-29.md",
+        "docs/product/v1-remaining-checklist.md",
         "Android → web",
         "full-local-release",
-        "Вердикт: функционально близко, релизно ещё не готово",
+        "web → Android",
     )
-    print("OK: column-state cards, roaming convergence, auth recovery and appearance are aligned")
+    print("OK: static contracts for cards, roaming, auth recovery and appearance")
 
 
 if __name__ == "__main__":

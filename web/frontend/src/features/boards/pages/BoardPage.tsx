@@ -103,21 +103,25 @@ export function BoardPage() {
     [localFirst.columns],
   );
 
-  const currentCards = useMemo(
-    () => sortCardsByPosition(optimisticCards || localFirst.cards),
-    [localFirst.cards, optimisticCards],
-  );
-
-  const groupedCards = useMemo(() => {
-    const map = new Map<string, Card[]>();
-    orderedColumns.forEach((column) => map.set(column.id, []));
-    currentCards.forEach((card) => {
-      const items = map.get(card.columnId) || [];
-      items.push(card);
-      map.set(card.columnId, items);
-    });
-    return map;
-  }, [currentCards, orderedColumns]);
+  const currentCards = optimisticCards || localFirst.cards;
+  const groupedCards = useMemo(() => groupCardsByColumn(currentCards), [currentCards]);
+  const displayCards = useMemo(() => {
+    const groups = new Map<string, Card[]>();
+    for (const [id, cards] of groupedCards) {
+      groups.set(id, orderCards(cards, Boolean(prioritySort[id])));
+    }
+    return groups;
+  }, [groupedCards, prioritySort]);
+  const draggedId = dragSession?.cardId;
+  const dropCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (draggedId !== undefined) {
+      for (const [id, cards] of groupedCards) {
+        counts.set(id, cards.reduce((n, card) => card.id === draggedId ? n : n + 1, 0));
+      }
+    }
+    return counts;
+  }, [groupedCards, draggedId]);
 
   useEffect(() => {
     if (!isActivityOpen) return;
@@ -319,11 +323,10 @@ export function BoardPage() {
           position: getDropPositionValue(targetCardsWithoutDragged, session.targetIndex),
         });
       }
-
-      setOptimisticCards(null);
     } catch (error) {
-      setOptimisticCards(null);
       setMoveError(error instanceof Error ? error.message : 'Не удалось сохранить новое положение карточки.');
+    } finally {
+      setOptimisticCards(null);
     }
   }
 
@@ -337,7 +340,7 @@ export function BoardPage() {
     const rows: ReactNode[] = [];
     let visibleIndex = 0;
 
-    orderCards(cards, Boolean(prioritySort[columnId])).forEach((card) => {
+    cards.forEach((card) => {
       const isDraggedCard = dragCardId === card.id;
       if (!isDraggedCard && dropIndex === visibleIndex) {
         rows.push(<div key={`drop-${columnId}-${visibleIndex}`} className="card-drop-indicator">Переместить сюда</div>);
@@ -538,15 +541,13 @@ export function BoardPage() {
                 <div className="columns-strip columns-strip--board-surface">
                   {orderedColumns.map((column) => {
                     const cards = groupedCards.get(column.id) || [];
-                    const cardsWithoutDragged = dragSession ? cards.filter((card) => card.id !== dragSession.cardId) : cards;
-
                     return (
                       <BoardColumnSection
                         key={column.id}
                         boardId={boardId}
                         column={column}
                         cards={cards}
-                        cardsWithoutDragged={cardsWithoutDragged}
+                        dropCount={dropCounts.get(column.id) ?? cards.length}
                         isDropTarget={dragSession?.overColumnId === column.id}
                         isMutating={updateColumnMutation.isPending || deleteColumnMutation.isPending}
                         readOnly={!canEdit}
@@ -556,7 +557,7 @@ export function BoardPage() {
                         isClearing={Boolean(clearing?.running)}
                         prioritySorted={Boolean(prioritySort[column.id])} onTogglePriority={()=>{setDragSession(null);setPrioritySort(current=>({...current,[column.id]:!current[column.id]}));}} onColumnDragOver={(id,count,event)=>{if(!prioritySort[id])handleColumnDragOver(id,count,event);}}
                         onDrop={(event) => void handleCardDrop(event)}
-                        cardsContent={renderColumnCards(column.id, cards)}
+                        cardsContent={renderColumnCards(column.id, displayCards.get(column.id) || [])}
                       />
                     );
                   })}

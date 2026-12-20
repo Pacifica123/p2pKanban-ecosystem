@@ -39,7 +39,6 @@
 │   ├── architecture/
 │   ├── deployment/
 │   ├── dev-bootstrap/
-│   ├── devctl/
 │   ├── development/
 │   ├── domain/
 │   ├── product/

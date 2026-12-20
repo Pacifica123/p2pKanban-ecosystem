@@ -8,7 +8,7 @@ from pathlib import Path
 
 from uiux.browser_discovery import discover_browsers
 from uiux.evidence import write_json, write_text
-from uiux.scenario_runner import execute_scenario, report_markdown, validate_all_scenarios
+from uiux.scenario_runner import execute_scenario, validate_all_scenarios
 
 ROOT = Path(__file__).resolve().parents[1]
 

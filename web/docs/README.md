@@ -4,7 +4,7 @@
 противоречит коду или более новому документу, приоритет у следующего порядка:
 
 1. `VERSION`, главный `README.md` и работающий код;
-2. `product/v1-execution-roadmap.md`;
+2. примечания к выпуску для версии из `VERSION`;
 3. ADR;
 4. текущие архитектурные и эксплуатационные документы;
 5. исторические планы разработки.
@@ -17,14 +17,13 @@
 - [`deployment/zero-config-bootstrap-v1.md`](deployment/zero-config-bootstrap-v1.md) — как работает запуск без `.env`;
 - [`deployment/application-update-strategy-v1.md`](deployment/application-update-strategy-v1.md) — рабочее обновление и rollback;
 - [`deployment/postgresql-backup-restore-v1.md`](deployment/postgresql-backup-restore-v1.md) — ручной backup и проверяемый restore;
-- [`product/v1-known-limitations.md`](product/v1-known-limitations.md) — честные ограничения;
-- [`product/v1.0.0-release-notes.md`](product/v1.0.0-release-notes.md) — текст текущего релиза;
+- [`product/v1-known-limitations.md`](product/v1-known-limitations.md) — ограничения версии 1.0.0;
+- [`product/v2.1.0-release-notes.md`](product/v2.1.0-release-notes.md) — текст текущего релиза;
 - [`product/version-policy.md`](product/version-policy.md) — почему каналов stable/dev/beta больше нет.
 
 Разработчику:
 
-- [`product/v1-execution-roadmap.md`](product/v1-execution-roadmap.md) — что
-  готово, частично готово и отложено;
+- [`product/v1-execution-roadmap.md`](product/v1-execution-roadmap.md) — исторический срез v1;
 - [`product/v1-remaining-checklist.md`](product/v1-remaining-checklist.md)
   — полевые проверки и известные границы v1;
 - [`product/github-devctl-project-integration-concept-v1.md`](product/github-devctl-project-integration-concept-v1.md)

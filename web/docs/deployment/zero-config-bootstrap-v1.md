@@ -87,8 +87,9 @@ python bootstrap.py update
 
 После перезапуска компьютера Docker может поднять контейнеры раньше host
 control plane. Web всё равно обнаруживает новый commit напрямую через read-only
-GitHub API. Devctl будит установщик после push; вручную это можно сделать без
-рестарта stack:
+GitHub API. Обычный push через devctl не запускает установщик.
+Если [автозапуск](control-autostart-l-r3.md) отключён, возобновите работу
+установщика без перезапуска контейнеров из рабочей копии Web.
 
 ```bash
 python bootstrap.py watch-updates

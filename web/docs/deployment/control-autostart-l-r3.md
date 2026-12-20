@@ -93,7 +93,7 @@ bootstrap прекращает control plane; supervisor его не воскр�
 
 Сохранить вывод `status --require-ready` и boot ID **до** перезагрузки, затем
 выполнить штатную перезагрузку ОС вне активного update/rollback/start/stop.
-После загрузки не запускать bootstrap, launcher, web devctl/watch-updates.
+После загрузки не запускать bootstrap, launcher, наблюдатель watch-updates вручную.
 Из произвольного каталога или без checkout (POSIX shell):
 
 ```bash
