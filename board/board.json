@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 126,
-        "comments": 225,
+        "cards": 127,
+        "comments": 226,
         "checklists": 43,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-20T12:14:00Z",
+    "generatedAt": "2026-12-20T12:15:00Z",
     "selfHosted": true,
-    "boardRevision": 98,
-    "lastPatchId": "2026-12-20-pwa-cleanup",
+    "boardRevision": 99,
+    "lastPatchId": "2026-12-20-network-cleanup",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1377,6 +1377,16 @@
         "description": "Зачем: Сервер отдаёт проверенные байты из памяти. Исключено повторное чтение ресурсов. Проверки действуют и при python -O. Кеш обновлён штатным генератором.\n\nГотово, когда: На прежнем origin проверить обновление Service Worker, офлайн-вход и сохранность профиля.",
         "priority": "medium",
         "position": 112288,
+        "archivedAt": null
+      },
+      {
+        "id": "a6b03c0e-1709-5de0-986d-474365760356",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Network · общие ресурсы стенда",
+        "description": "Зачем: Обе версии лаборатории используют один комплект неизменяемых ресурсов оболочки. Скрипты Worker раздельны. Движок, baseline и reference не менялись.\n\nГотово, когда: Проверить L6 в изолированном профиле, в том числе раздельные Worker.",
+        "priority": "medium",
+        "position": 113312,
         "archivedAt": null
       }
     ],
@@ -2773,6 +2783,10 @@
       {
         "cardId": "40400eb7-44fe-5198-918c-d91d31b76526",
         "labelId": "6cab8714-19dc-59ef-96dd-076dbcda6f4c"
+      },
+      {
+        "cardId": "a6b03c0e-1709-5de0-986d-474365760356",
+        "labelId": "01a10d38-f90f-7280-90b7-fa74f8229189"
       }
     ],
     "checklists": [
@@ -5871,6 +5885,12 @@
         "cardId": "40400eb7-44fe-5198-918c-d91d31b76526",
         "createdAt": "2026-12-20T12:14:00Z",
         "body": "patch 2026-12-20-pwa-cleanup: Сервер отдаёт проверенные байты из памяти. Исключено повторное чтение ресурсов. Проверки действуют и при python -O. Кеш обновлён штатным генератором."
+      },
+      {
+        "id": "74c2a364-bc62-5e73-99e7-70ff353a8e76",
+        "cardId": "a6b03c0e-1709-5de0-986d-474365760356",
+        "createdAt": "2026-12-20T12:15:00Z",
+        "body": "patch 2026-12-20-network-cleanup: Обе версии лаборатории используют один комплект неизменяемых ресурсов оболочки. Скрипты Worker раздельны. Движок, baseline и reference не менялись."
       }
     ],
     "boardAppearanceSettings": [],

@@ -50,21 +50,21 @@ postMessage({lab:'db',value:dbName})
 indexedDB.open = (name,version)=>openLabDB(dbName,version)
 importScripts('./peer.js','./worker.js')
 """
+    data = {
+        '': ('text/html',index.encode()),
+        'app.js': ('text/javascript',(shell/'app.js').read_bytes()),
+        'app.css': ('text/css',(shell/'app.css').read_bytes()),
+        'icon-192.png': ('image/png',(shell/'icon-192.png').read_bytes()),
+        'project-board.json': ('application/json',(ROOT/'board.json').read_bytes()),
+        'engine.js': ('text/javascript',init),
+        'peer.js': ('text/javascript',(ROOT/'assets/peer.js').read_bytes()),
+        'bridge.js': ('text/javascript',(LAB/'bridge.js').read_bytes()),
+        'sw.js': ('text/javascript',b"self.addEventListener('activate',e=>e.waitUntil(self.registration.unregister()))")
+    }
     for v in VARIANTS:
-        path = '/'+v+'/shell/'
-        data = {
-            '': ('text/html',index.encode()),
-            'app.js': ('text/javascript',(shell/'app.js').read_bytes()),
-            'app.css': ('text/css',(shell/'app.css').read_bytes()),
-            'icon-192.png': ('image/png',(shell/'icon-192.png').read_bytes()),
-            'project-board.json': ('application/json',(ROOT/'board.json').read_bytes()),
-            'engine.js': ('text/javascript',init),
-            'worker.js': ('text/javascript',(ROOT/v/'engine.js').read_bytes()),
-            'peer.js': ('text/javascript',(ROOT/'assets/peer.js').read_bytes()),
-            'bridge.js': ('text/javascript',(LAB/'bridge.js').read_bytes()),
-            'sw.js': ('text/javascript',b"self.addEventListener('activate',e=>e.waitUntil(self.registration.unregister()))")
-        }
-        files.update({path+k:row for k,row in data.items()})
+        path = '/' + v + '/shell/'
+        files.update({path + name: row for name, row in data.items()})
+        files[path + 'worker.js'] = ('text/javascript', (ROOT / v / 'engine.js').read_bytes())
     return files
 
 class Handler(BaseHTTPRequestHandler):
