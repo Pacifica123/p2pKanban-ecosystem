@@ -10,8 +10,8 @@
   "public/icon-192.png": "0dffcfa8c8e888caccf53eb6073e85a8ee501840c7603317ad4e8e5222445ca7",
   "public/icon-512.png": "d1aad31dec8439ba1a7daedddcd48b8e13fbdba20139297c5469a0b2d26e1a93",
   "public/index.html": "6a6189f9a45f6157ed9d8cbbe30326ecb0c42319e7eaf808fb202f7c538f68c2",
-  "public/project-board.json": "f76e1e4959970e7b4cd71f4da891454269ac3294557ca90bef6f1f2602a66b32",
-  "public/sw.js": "e6df2fef00c385bee13fe472c7aa0d16a881f717578827e19d82db81e7d6b952",
+  "public/project-board.json": "2330142f5f237273d3c10e92a958285180f609538bccd6f8cd4a36792f71bb3e",
+  "public/sw.js": "bc603eb5731687cf44867db068d69211ba93779769510f39fb07169f35213536",
   "src/app.js": "f4f99470bec0c2db68cf9785d973c86ab9687085da30d863bf6d2ab1447545d6",
   "src/engine.ts": "a834db22cd20acf8c6139517a645d8e923bec11c0ebbc1f978064f52ae399bc5",
   "src/features/appearance/boardTheme.ts": "e4d862237c022d74b2a720fac6cce7704b6fb32a97f6ab0499cbbd7ae1836128",
@@ -37,6 +37,6 @@
   "src/shared/lib/uiBudget.ts": "e62e627e774073ea3e6c8ca143e53db12b8e39f107e46f933a593d988b753b4d",
   "src/shared/storage/storage.ts": "332a66d8b2e259ca4d3d71a916687ed1f8d694512903d2f8516e3d556fffd73a",
   "src/shared/types/api.ts": "d6b6e360150c928e118feaa31d44260668b32eb14ce180a06c91f3855bc25f18",
-  "start.py": "f03e080507896f061d873ed6bedd533426ae7ca5f077020cac35c0248da4dd07",
+  "start.py": "ec0048c0d5a7b3787bb26e8f4ce9e31e16de25fa0ea07ff1bfa86d197a2fc9b6",
   "tsconfig.json": "c714fbbb28a516e2a58a7367f1b587ceeaef9a48d71607ebc14a43e40c766ac4"
 }

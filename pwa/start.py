@@ -2,7 +2,7 @@
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import argparse, os, shutil, subprocess, tempfile
 from pathlib import Path
-from verify import check,site
+from verify import check
 types={'.html':'text/html; charset=utf-8','.webmanifest':'application/manifest+json','.json':'application/json','.css':'text/css','.js':'text/javascript','.png':'image/png','.txt':'text/plain; charset=utf-8'}
 class Page(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -27,8 +27,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--usb',action='store_true',help='Open on one Android device via adb reverse')
     args=parser.parse_args()
-    check()
-    assets={'/'+p.name:p.read_bytes() for p in site.iterdir()}
+    assets = check()
     os.chdir(tempfile.gettempdir())
     url='http://localhost:8796/'
     with ThreadingHTTPServer(('127.0.0.1',8796),Page) as server:

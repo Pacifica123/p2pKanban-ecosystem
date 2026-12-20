@@ -6,30 +6,43 @@ import ast
 from pathlib import Path
 root = Path(__file__).resolve().parent
 site = root / 'public'
-def sha(p):
-    return hashlib.sha256(p.read_bytes()).hexdigest()
+def require(condition, message):
+    if not condition:
+        raise SystemExit('PWA: ' + message)
+
+
 def check(update=False):
     for p in root.glob('*.py'):
         ast.parse(p.read_text(encoding='utf-8'))
-    manifest = json.loads((site/'app.webmanifest').read_bytes())
-    assert manifest['display']=='standalone' and manifest['start_url']=='./'
+    assets = sorted(['index.html', 'app.css', 'app.js', 'engine.js', 'icon-192.png',
+                     'icon-512.png', 'app.webmanifest', 'NOTICE.txt', 'project-board.json'])
+    require(sorted(p.name for p in site.iterdir() if p.name != 'sw.js') == assets, 'unexpected public inventory')
+    data = {name: (site / name).read_bytes() for name in assets}
+    manifest = json.loads(data['app.webmanifest'])
+    require(manifest['display'] == 'standalone' and manifest['start_url'] == './', 'manifest')
     for icon in manifest['icons']:
-        b=(site/icon['src']).read_bytes()
-        assert b[:4]==b'\x89PNG' and int.from_bytes(b[16:20],'big')==int(icon['sizes'].split('x')[0])
-    board=json.loads((site/'project-board.json').read_bytes())
-    assert board['origin']['boardRevision']>=87
-    assets=sorted(['index.html','app.css','app.js','engine.js','icon-192.png','icon-512.png','app.webmanifest','NOTICE.txt','project-board.json'])
-    assert sorted(p.name for p in site.iterdir() if p.name!='sw.js')==assets
-    hashes={f:sha(site/f) for f in assets}
-    stamp=hashlib.sha256(json.dumps(hashes).encode()).hexdigest()[:20]
-    sw=(root/'sw.template').read_text(encoding='utf8').replace('__HASH__',stamp).replace('__FILES__',json.dumps(assets))
+        b = data[icon['src']]
+        require(b[:4] == b'\x89PNG' and int.from_bytes(b[16:20], 'big') == int(icon['sizes'].split('x')[0]), icon['src'])
+    board = json.loads(data['project-board.json'])
+    require(board['origin']['boardRevision'] >= 87, 'board')
+    hashes = {name: hashlib.sha256(body).hexdigest() for name, body in data.items()}
+    stamp = hashlib.sha256(json.dumps(hashes).encode()).hexdigest()[:20]
+    sw = (root / 'sw.template').read_text(encoding='utf8').replace('__HASH__', stamp).replace('__FILES__', json.dumps(assets))
     if update:
-        (site/'sw.js').write_bytes(sw.encode())
-    assert (site/'sw.js').read_text(encoding='utf8')==sw,'service worker cache version differs'
-    paths=[*site.iterdir(),*root.glob('src/**/*.*'),root/'package-lock.json',root/'package.json',root/'build.mjs',root/'tsconfig.json',root/'start.py']
-    sums={p.relative_to(root).as_posix():sha(p) for p in sorted(paths)}
-    record=root/'integrity.json'
-    if update:record.write_bytes((json.dumps(sums,indent=2)+'\n').encode())
-    assert sums==json.loads(record.read_bytes()),'PWA content mismatch'
-    print('PWA OK',stamp,len(sums),'files')
+        (site / 'sw.js').write_bytes(sw.encode())
+    data['sw.js'] = (site / 'sw.js').read_bytes()
+    require(data['sw.js'] == sw.encode(), 'service worker cache version differs')
+    hashes['sw.js'] = hashlib.sha256(data['sw.js']).hexdigest()
+    paths = [*root.glob('src/**/*.*'), root / 'package-lock.json', root / 'package.json',
+             root / 'build.mjs', root / 'tsconfig.json', root / 'start.py']
+    sums = {'public/' + k: v for k, v in hashes.items()}
+    sums.update({p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths})
+    record = root / 'integrity.json'
+    if update:
+        record.write_bytes((json.dumps(sums, sort_keys=True, indent=2) + '\n').encode())
+    require(sums == json.loads(record.read_bytes()), 'content mismatch')
+    print('PWA OK', stamp, len(sums), 'files')
+    return {'/' + name: body for name, body in data.items()}
+
+
 if __name__=='__main__':check(sys.argv[1:]==['--refresh'])
