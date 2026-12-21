@@ -111,7 +111,7 @@ function formatCardDate(value: string) {
   return date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' });
 }
 
-function CardPreview({
+export function CardPreview({
   card,
   appearance,
   palette,
@@ -154,14 +154,25 @@ function CardPreview({
         },
       ]}
     >
-      {(onMoveUp||onMoveDown)&&<View style={{flexDirection:'row',justifyContent:'flex-end'}}><Button label="↑" accessibilityLabel={`Поднять ${card.title}`} compact disabled={!onMoveUp} onPress={()=>onMoveUp?.()}/><Button label="↓" accessibilityLabel={`Опустить ${card.title}`} compact disabled={!onMoveDown} onPress={()=>onMoveDown?.()}/></View>}
-      <View style={styles.cardHeader}>
-        <Pressable
-          onPress={onPress}
-          style={({ pressed }) => [styles.cardOpenArea, { opacity: pressed ? 0.68 : 1 }]}
-        >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Открыть карточку ${card.title}`}
+        onPress={onPress}
+        style={({pressed}) => [StyleSheet.absoluteFill, {
+          backgroundColor: pressed ? palette.border : 'transparent',
+          borderRadius: radius.sm,
+        }]}
+      />
+      {(onMoveUp || onMoveDown) && (
+        <View pointerEvents="box-none" style={{flexDirection:'row',justifyContent:'flex-end'}}>
+          <Button label="↑" accessibilityLabel={`Поднять ${card.title}`} compact disabled={!onMoveUp} onPress={()=>onMoveUp?.()}/>
+          <Button label="↓" accessibilityLabel={`Опустить ${card.title}`} compact disabled={!onMoveDown} onPress={()=>onMoveDown?.()}/>
+        </View>
+      )}
+      <View pointerEvents="box-none" style={styles.cardHeader}>
+        <View pointerEvents="none" style={styles.cardOpenArea}>
           <Text style={[styles.cardTitle, { color: palette.text }]}>{card.title}</Text>
-        </Pressable>
+        </View>
         {draggable ? (
           <DragHandle
             onStart={onDragStart}
@@ -171,10 +182,7 @@ function CardPreview({
           />
         ) : null}
       </View>
-      <Pressable
-        onPress={onPress}
-        style={({ pressed }) => [styles.cardBody, { opacity: pressed ? 0.68 : 1 }]}
-      >
+      <View pointerEvents="none" style={styles.cardBody}>
         {appearance.showCardDescription && card.description ? (
           <Text
             style={[styles.cardDescription, { color: palette.muted }]}
@@ -225,11 +233,11 @@ function CardPreview({
           ) : null}
           {operationState ? (
             <Text style={[styles.metaText, { color: operationState === 'failed' ? colors.danger : colors.warning }]}>
-              {operationState === 'failed' ? 'Нужна проверка' : 'На устройстве'}
+              {operationState === 'failed' ? 'Нужна проверка' : 'Ждёт подтверждения'}
             </Text>
           ) : null}
         </View>
-      </Pressable>
+      </View>
     </View>
   );
 }
@@ -561,7 +569,7 @@ export function BoardScreen({ navigation, route }: Props) {
     syncText = 'Отправляем сохранённые изменения';
     syncTone = 'neutral';
   } else if (runtime.pendingCount) {
-    syncText = `Сохранено на устройстве: ${formatCountRu(runtime.pendingCount, 'изменение', 'изменения', 'изменений')}`;
+    syncText = `Ждут подтверждения · ${formatCountRu(runtime.pendingCount, 'изменение', 'изменения', 'изменений')}`;
     syncTone = 'warning';
   } else if (runtime.relayPendingCount) {
     syncText = `Реле приняло ${formatCountRu(runtime.relayPendingCount, 'изменение', 'изменения', 'изменений')} · восстанавливаем очередь публикации`;

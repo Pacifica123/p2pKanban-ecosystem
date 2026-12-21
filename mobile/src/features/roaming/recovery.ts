@@ -1,12 +1,12 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import type { Event } from 'nostr-tools/pure';
-import { throwIfCanceled } from '../../shared/lib/uiBudget';
+import { throwIfCanceled, UI_SLICE_MS, yieldToUi } from '../../shared/lib/uiBudget';
 import type { LocalBoardSnapshot } from '../localFirst/model';
 import { defaultBoardAppearance } from '../appearance/boardTheme';
 import { ringWriters } from '../ring/writers';
 import { decodeBoardKey, deriveBoardTag, openRoamingEvent } from './codec';
-import { loadJournal, mergeJournal, projectJournal, saveJournal, serializeReplica } from './journal';
+import { loadJournal, mergeJournal, projectForScreen, saveJournal, serializeReplica } from './journal';
 import { fetchRecoveryRecords } from './nostrRelay';
 import { loadRoamingCapability } from './storage';
 import { ROAMING_PROTOCOL_VERSION, type RoamingBoardEvent, type RoamingCapability } from './types';
@@ -139,13 +139,19 @@ export async function recoverFromWriters(cap: RoamingCapability, current: LocalB
         if (previous?.head === head.id) return;
         if (previous && previous.seq >= bundle.replicaSeq) throw fail();
         const existing = new Map(journal.events.map(e => [e.eventId,e]));
+        let slice = Date.now();
         for (const e of facts) {
+          if (Date.now() - slice >= UI_SLICE_MS) {
+            await yieldToUi();
+            throwIfCanceled(signal);
+            slice = Date.now();
+          }
           const old = existing.get(e.eventId);
           if (old && canonical(old) !== canonical(e)) throw fail();
         }
         // Never replace a local board or derive deletions from the goal.
         // Only borrow missing column definitions and a shell for an empty replica.
-        const seed = journal.seed ?? projectJournal(journal).snapshot ?? {
+        const seed = journal.seed ?? (await projectForScreen(journal,signal)).snapshot ?? {
           schemaVersion:6 as const, workspaceId:cap.workspaceId, board:goal.board, columns:[],
           cards:[],checklistsByCardId:{},cachedAt:goal.cachedAt,lastServerRefreshAt:null,
           checklistsHydratedAt:null,appearance:defaultBoardAppearance(cap.boardId),
@@ -154,7 +160,7 @@ export async function recoverFromWriters(cap: RoamingCapability, current: LocalB
         const columns = [...seed.columns,...goal.columns.filter(c => !seed.columns.some(old => old.id === c.id))];
         const next = mergeJournal({...journal,seed:{...seed,columns}},facts);
         next.recovery = {...journal.recovery,[head.pubkey]:{head:head.id,seq:bundle.replicaSeq,digest}};
-        const view = projectJournal(next).snapshot;
+        const view = (await projectForScreen(next,signal)).snapshot;
         if (!view || view.cards.some(c => c.boardId !== cap.boardId ||
           !columns.some(col => col.id === c.columnId) ||
           (c.parentCardId && !view.cards.some(p => p.id === c.parentCardId)))) throw fail();

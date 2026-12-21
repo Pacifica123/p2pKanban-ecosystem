@@ -107,3 +107,13 @@ test('the total budget closes a streaming board read and returns verified partia
   expect(mark).toHaveBeenCalledWith('relay', 'end', expect.objectContaining({opened: 1, frames: admitted.length, partial: 1}), 'total_timeout');
   attempt.finish();
 });
+
+test('leaving the board cancels open and connecting reads without waiting for either deadline',async()=>{
+  const controller = new AbortController();
+  const result = fetchFromRelays({relays:['r1','r2'],kind:1979,boardTag:'board',signal:controller.signal});
+  sockets[0]!.onopen?.();
+  sockets[0]!.receive(['EVENT',sockets[0]!.subscription,event(4)]);
+  controller.abort();
+  expect(sockets.map(socket=>socket.closed)).toEqual([true,true]);
+  await expect(result).rejects.toThrow('Синхронизация остановлена');
+});

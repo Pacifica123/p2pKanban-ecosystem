@@ -1,3 +1,4 @@
+import {UI_SLICE_MS, yieldToUi} from '../../shared/lib/uiBudget';
 import {generateSecretKey, getPublicKey, type Event} from 'nostr-tools/pure';
 import type {Board, Workspace} from '../../shared/types/api';
 import {loadCachedBoards, saveCachedBoards, loadCachedWorkspaces, saveCachedWorkspaces} from '../../shared/storage/storage';
@@ -62,7 +63,12 @@ export async function refreshDeviceCatalog(workspaceId: string, userId?: string)
   const done=settled(`boards:${workspaceId}:${recipient}`), valid:string[]=[];
   const response=await fetchDeviceCatalogEvents({relays:channel.relays,kind:channel.eventKind,recipient,knownIds:done});
   const entries=new Map<string,{entry:CatalogEntry; createdAt:number; eventId:string}>();
-  for(const event of response.events){
+  let slice = Date.now();
+  for (const event of response.events) {
+    if (Date.now() - slice >= UI_SLICE_MS) {
+      await yieldToUi();
+      slice = Date.now();
+    }
     try{
       if(!addressedTo(event,recipient))continue;
       const envelope=JSON.parse(event.content) as CatalogEnvelope;
@@ -109,7 +115,12 @@ export async function refreshWorkspaceCatalog(userId: string): Promise<Workspace
   const entries = new Map<string, {entry: CatalogEntry & {
     workspace: {id:string;name:string;description?:string|null;visibility:string};
   }; signedAt:number; eventId:string}>();
+  let slice = Date.now();
   for (const event of response.events) {
+    if (Date.now() - slice >= UI_SLICE_MS) {
+      await yieldToUi();
+      slice = Date.now();
+    }
     try {
       if (!addressedTo(event,recipient)) continue;
       const envelope=JSON.parse(event.content) as CatalogEnvelope;

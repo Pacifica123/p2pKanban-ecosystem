@@ -26,6 +26,7 @@ import {
   loadScanHints,
   mergeJournal,
   projectJournal,
+  projectionKey,
   saveJournal,
   saveScanHints,
   serializeReplica,
@@ -369,25 +370,37 @@ export async function recoverLocalReplica(capability: RoamingCapability, snapsho
 export async function publishedOperationIds(capability: RoamingCapability) {
   return serializeReplica(async () => {
     const journal = await loadJournal(capability, null);
-    return new Set(journal.events.filter(event => !journal.pending.includes(event.eventId)).flatMap(event =>
+    const pending = new Set(journal.pending);
+    return new Set(journal.events.filter(event => !pending.has(event.eventId)).flatMap(event =>
       [event.eventId, ...(typeof event.payload._replacesLocalOperation === 'string' ? [event.payload._replacesLocalOperation] : [])]));
   });
 }
 
 // Journal delivery survives a crash between journal commit and UI queue update.
-export async function flushReplicaJournal(capability: RoamingCapability) {
+export async function flushReplicaJournal(capability: RoamingCapability, signal?: AbortSignal) {
   const pending = await serializeReplica(async () => {
     const journal = await loadJournal(capability, null);
-    return journal.events.filter(event => journal.pending.includes(event.eventId));
+    const ids = new Set(journal.pending);
+    return journal.events.filter(event => ids.has(event.eventId));
   });
+  let failure: unknown;
   for (const event of pending) {
-    await publishEvent(capability, event);
+    throwIfCanceled(signal);
+    try {
+      await publishEvent(capability, event);
+    } catch (error) {
+      // Keep the original signed event pending. A rejected/oversize event
+      // must not permanently block later publications in this pass.
+      failure ??= error;
+      continue;
+    }
     await serializeReplica(async () => {
       const journal = await loadJournal(capability, null);
       journal.pending = journal.pending.filter(id => id !== event.eventId);
       await saveJournal(capability.boardId, journal);
     });
   }
+  if (failure) throw failure;
 }
 
 export interface PullOptions {
@@ -398,7 +411,8 @@ export interface PullOptions {
    */
   mode?: 'full' | 'incremental';
   /** if-changed: skip journal replay and the snapshot when nothing new arrived. */
-  materialize?: 'always' | 'if-changed';
+  // The board screen reads the latest journal under its local edit lock.
+  materialize?: 'always' | 'if-changed' | 'defer';
   attempt?: PullTrace;
   trigger?: PullTrigger;
 }
@@ -493,13 +507,14 @@ async function pullRoamingBoardInternal(
       attempt?.mark('scan_hint_persist','begin');
       const hintChanged = await saveScanHints(capability.boardId,capability.capabilityEpoch,scanHints,response.scanHints ?? scanHints);
       attempt?.mark('scan_hint_persist','end',{changed:Number(hintChanged)},'ok');
-      if (!fresh.length && options.materialize === 'if-changed') {
-        attempt?.mark('dependency','point',{unchanged:1},'skipped');
+      if (options.materialize === 'defer' || (!fresh.length && options.materialize === 'if-changed')) {
+        attempt?.mark('dependency','point',{unchanged:Number(!fresh.length)},'skipped');
         attempt?.mark('replay','point',{},'skipped');
         return {
           snapshot: null,
           applyState: { ...EMPTY_ROAMING_APPLY_STATE, lastRelayPullAt: pulledAt },
-          received: events.length, applied: 0, relayCount: response.relayCount, changed: false,
+          received: events.length, applied: 0, relayCount: response.relayCount, changed: fresh.length > 0,
+          projectionKey: projectionKey(journal),
         };
       }
       attempt?.mark('replay','begin',{journal_events:journal.events.length});
@@ -512,6 +527,7 @@ async function pullRoamingBoardInternal(
         applyState: { ...merged.state, lastRelayPullAt: pulledAt },
         received: events.length, applied: merged.applied, relayCount: response.relayCount,
         changed: fresh.length > 0,
+        projectionKey: projectionKey(journal),
       };
     });
     attempt?.mark('cursor_persist','point',{coverage_unproven:1},'skipped');
@@ -562,7 +578,7 @@ export async function pullRoamingBoard(capability:RoamingCapability,
         throw error;
       }
       throwIfCanceled(options.signal);
-      if (options.materialize === 'if-changed' && !result.changed) return {...result,snapshot:null};
+      if (options.materialize === 'defer' || (options.materialize === 'if-changed' && !result.changed)) return {...result,snapshot:null};
       const merged = await serializeReplica(async () => projectJournal(await loadJournal(capability,currentSnapshot)));
       return {...result,snapshot:merged.snapshot,applyState:{...merged.state,lastRelayPullAt:result.applyState.lastRelayPullAt},applied:merged.applied};
     } catch (error) {joinedFailure=error;throw error;}

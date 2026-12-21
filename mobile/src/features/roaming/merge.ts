@@ -312,7 +312,23 @@ function applyChecklistDelta(
   };
 }
 
-export function applyRoamingEvents(
+// In roaming/1 the bare card __lifecycle stamp is written only on
+// deletion. Nested lifecycle keys have different semantics. A missing
+// card by itself, the envelope clock and recovery.goal prove nothing.
+function snapshotCardTombstones(candidate: LocalBoardSnapshot, source: Record<string,RoamingVersionStamp>) {
+  const live = new Set(candidate.cards.map(card => card.id));
+  const result = new Map<string,RoamingVersionStamp>();
+  for (const [key, value] of Object.entries(source)) {
+    const id = /^([^:]+):__lifecycle$/.exec(key)?.[1];
+    if (!id || live.has(id) || !value || !Number.isSafeInteger(value.logicalClock)
+      || value.logicalClock <= 0 || typeof value.eventId !== 'string' || !value.eventId.trim()
+      || typeof value.replicaId !== 'string' || !value.replicaId.trim()) continue;
+    result.set(id,value);
+  }
+  return result;
+}
+
+export function* roamingSteps(
   currentSnapshot: LocalBoardSnapshot | null,
   currentState: RoamingApplyState,
   events: RoamingBoardEvent[],
@@ -333,6 +349,7 @@ export function applyRoamingEvents(
        ...byClock.filter(event => event.operation !== 'board.snapshot')]
     : byClock;
   for (const event of ordered) {
+    yield;
     if (seen.has(event.eventId)) continue;
     seen.add(event.eventId);
 
@@ -341,6 +358,7 @@ export function applyRoamingEvents(
       const candidate = stampOf(event);
       if (!current || compareVersion(candidate, current) > 0) {
         tombstones[event.entityId] = candidate;
+        versions[fieldKey(event.entityId,'__lifecycle')] = candidate;
       }
       if (snapshot?.cards.some((card) => card.id === event.entityId)) {
         const checklistsByCardId = { ...snapshot.checklistsByCardId };
@@ -382,9 +400,27 @@ export function applyRoamingEvents(
       if (
         candidate
         && candidate.workspaceId === event.workspaceId
-        && candidate.board.id === event.boardId
+        && candidate.board?.id === event.boardId
+        && candidate.board.workspaceId === event.workspaceId
+        && event.entityType === 'board' && event.entityId === event.boardId
+        && (!snapshot || (snapshot.board.id === event.boardId && snapshot.workspaceId === event.workspaceId))
+        && Array.isArray(candidate.cards)
       ) {
         const stamp = stampOf(event);
+        const source = (event.payload.fieldVersions || {}) as Record<string, RoamingVersionStamp>;
+        const deletedCards = snapshotCardTombstones(candidate, source);
+        for (const [id, deletion] of deletedCards) {
+          const prior = tombstones[id];
+          if (!prior || compareVersion(deletion, prior) > 0) tombstones[id] = deletion;
+          versions[fieldKey(id,'__lifecycle')] = tombstones[id]!;
+        }
+        if (snapshot && deletedCards.size && snapshot.cards.some(card => deletedCards.has(card.id))) {
+          const checklistsByCardId = {...snapshot.checklistsByCardId};
+          for (const id of deletedCards.keys()) delete checklistsByCardId[id];
+          snapshot = {...snapshot, checklistsByCardId, cachedAt:event.occurredAt,
+            cards:snapshot.cards.filter(card => !deletedCards.has(card.id))};
+          applied += 1;
+        }
         if (!snapshot) {
           const visibleCards = candidate.cards
             .filter((card) => !tombstones[card.id])
@@ -401,7 +437,7 @@ export function applyRoamingEvents(
             ),
             checklistsHydratedAt: candidate.checklistsHydratedAt || null,
           };
-          const sourceVersions = (event.payload.fieldVersions || {}) as Record<string, RoamingVersionStamp>;
+          const sourceVersions = source;
           for (const card of snapshot.cards) {
             for (const field of [...CARD_FIELDS, CHECKLISTS_FIELD]) {
               const key = fieldKey(card.id, field);
@@ -411,11 +447,10 @@ export function applyRoamingEvents(
           const liveChecklists = Object.values(snapshot.checklistsByCardId).flat();
           const liveItems = liveChecklists.flatMap(checklist => checklist.items);
           for (const [key, version] of Object.entries(sourceVersions)) {
-            if (!version || !Number.isSafeInteger(version.logicalClock)) continue;
+            if (key.endsWith(':__lifecycle') || !version || !Number.isSafeInteger(version.logicalClock)) continue;
             versions[key] = version;
             const [entityId, field] = key.split(':');
             if (!entityId) continue;
-            if (field === '__lifecycle' && !snapshot.cards.some(card => card.id === entityId)) tombstones[entityId] = version;
             if (field === 'checklist.__lifecycle' && !liveChecklists.some(item => item.id === entityId)) checklistTombstones[entityId] = version;
             if (field === 'checklist_item.__lifecycle' && !liveItems.some(item => item.id === entityId)) checklistItemTombstones[entityId] = version;
           }
@@ -424,7 +459,6 @@ export function applyRoamingEvents(
         } else {
           // A cached/seeded board also needs recovery snapshots. Merge each
           // checklist field under its original stamp, never the snapshot time.
-          const source = (event.payload.fieldVersions || {}) as Record<string, RoamingVersionStamp>;
           const apply = (delta: Record<string, unknown>, version: RoamingVersionStamp) => {
             if (!Number.isSafeInteger(version.logicalClock)) return;
             const recovered = applyChecklistDelta(snapshot!, {
@@ -435,15 +469,19 @@ export function applyRoamingEvents(
             if (recovered.changed) applied += 1;
           };
           const fallback = {...stamp, logicalClock: 1};
+          const present = new Set(snapshot.cards.map(c => c.id));
           for (const card of candidate.cards) {
+            yield;
             if (card.boardId !== snapshot.board.id || tombstones[card.id]
-              || snapshot.cards.some(existing => existing.id === card.id)) continue;
+              || present.has(card.id)) continue;
+            present.add(card.id);
             snapshot = {...snapshot,cards:[...snapshot.cards,stripRemovedCardState(card)]};
             for (const field of CARD_FIELDS) {
               versions[fieldKey(card.id,field)] = source[fieldKey(card.id,field)] || fallback;
             }
           }
           for (const card of snapshot.cards) {
+            yield;
             for (const checklist of candidate.checklistsByCardId?.[card.id] || []) {
               if (checklist.cardId !== card.id) continue;
               const base = {kind:'checklist.put',cardId:card.id,checklistId:checklist.id,
@@ -456,6 +494,7 @@ export function applyRoamingEvents(
                 if (version) apply({...base,fieldMask:[field]},version);
               }
               for (const item of checklist.items || []) {
+                yield;
                 if (item.checklistId !== checklist.id) continue;
                 const itemBase = {kind:'checklist_item.put',cardId:card.id,checklistId:checklist.id,itemId:item.id,item};
                 const current = snapshot.checklistsByCardId[card.id]?.find(value => value.id === checklist.id);
@@ -603,4 +642,12 @@ export function applyRoamingEvents(
       lastRelayPullAt: currentState.lastRelayPullAt,
     } satisfies RoamingApplyState,
   };
+}
+
+// Synchronous callers and time-sliced UI replay exhaust the same reducer.
+export function applyRoamingEvents(...args: Parameters<typeof roamingSteps>) {
+  const steps = roamingSteps(...args);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
 }

@@ -281,6 +281,7 @@ test('card tombstone wins over later stale card.put and prevents resurrection', 
   );
   expect(first.snapshot?.cards).toEqual([]);
   expect(first.state.tombstones[cardId]).toBeDefined();
+  expect(first.state.fieldVersions[cardId+':__lifecycle']).toEqual(first.state.tombstones[cardId]);
 
   const second = applyRoamingEvents(first.snapshot, first.state, [stalePut]);
   expect(second.snapshot?.cards).toEqual([]);
@@ -310,4 +311,31 @@ test('versioned recovery applies item tombstones to cached checklists',()=>{
  const recovery:RoamingBoardEvent={...event(1,'replica-b','same'),entityType:'board',entityId:boardId,operation:'board.snapshot',
  payload:{snapshot:remote,fieldVersions:{'item:checklist_item.__lifecycle':{logicalClock:30,replicaId:'replica-b',eventId:'delete'}}}};
  expect(applyRoamingEvents(base,EMPTY_ROAMING_APPLY_STATE,[recovery]).snapshot?.checklistsByCardId[cardId]?.[0]?.items).toEqual([]);
+});
+
+test('cached board consumes only scoped explicit card death and never revives it', () => {
+  const base = snapshot();
+  base.checklistsByCardId[cardId] = [];
+  const stamp = {logicalClock: 30, replicaId: workspaceId, eventId: event(30,'a','').eventId};
+  const key = cardId + ':__lifecycle';
+  const empty = {...base, cards: [], checklistsByCardId: {}};
+  const baseline: RoamingBoardEvent = {...event(1,workspaceId,''), entityId:boardId,
+    operation:'board.snapshot', entityType:'board', fieldMask:['*'],
+    payload:{snapshot:empty,fieldVersions:{[key]:stamp}}};
+  for (const payload of [
+    {snapshot:empty}, {...baseline.payload, snapshot:base},
+    {...baseline.payload, snapshot:{...empty,workspaceId:'other'}},
+    {snapshot:empty,fieldVersions:{[key]:{logicalClock:30}}},
+    {snapshot:empty,fieldVersions:{[key]:{...stamp,logicalClock:-1}}},
+  ]) {
+    const result = applyRoamingEvents(base,EMPTY_ROAMING_APPLY_STATE,[{...baseline,payload}]);
+    expect(result.snapshot?.cards).toEqual(base.cards);
+    expect(result.state.tombstones).toEqual({});
+  }
+  for (const seed of [base,null]) {
+    const result = applyRoamingEvents(seed,EMPTY_ROAMING_APPLY_STATE,[baseline,event(99,'old','late')]);
+    expect(result.state.tombstones[cardId]).toEqual(stamp);
+    expect(result.snapshot?.cards).toEqual([]);
+    expect(result.snapshot?.checklistsByCardId).toEqual({});
+  }
 });

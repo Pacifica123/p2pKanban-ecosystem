@@ -68,6 +68,8 @@ export interface RoamingPullResult {
   relayCount: number;
   /** New events reached the journal in this pull. */
   changed?: boolean;
+  /** Identifies the contents for local projection, never a transport cursor. */
+  projectionKey?: string;
 }
 
 export interface RoamingPublishResult {

@@ -79,3 +79,12 @@ test('a closed screen stops verification instead of finishing the backlog', asyn
     .rejects.toThrow('Синхронизация остановлена');
   expect(mockVerify).not.toHaveBeenCalled();
 });
+
+test('idle head poll does not verify a pagination boundary it never follows', async () => {
+  const history = [event(12),event(13)];
+  served = {r1:history,r2:history};
+  const result = await fetchFromRelays({relays:['r1','r2'],kind:1979,boardTag:'board',
+    depth:'head',knownIds:new Set(history.map(e => e.id))});
+  expect(result.skipped).toBe(4);
+  expect(mockVerify).not.toHaveBeenCalled();
+});

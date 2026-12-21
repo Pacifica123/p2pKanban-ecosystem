@@ -27,11 +27,11 @@ const packageJson = JSON.parse(read('package.json'));
 const packageLock = JSON.parse(read('package-lock.json'));
 const appJson = JSON.parse(read('app.json'));
 if (
-  packageJson.version !== '2.1.2'
+  packageJson.version !== '2.1.3'
   || packageLock.version !== packageJson.version
   || packageLock.packages?.['']?.version !== packageJson.version
   || appJson.expo.version !== packageJson.version
-  || appJson.expo.android.versionCode !== 34
+  || appJson.expo.android.versionCode !== 35
 ) {
   throw new Error('Версии Android package, lock и Expo не согласованы.');
 }
@@ -95,9 +95,12 @@ requireText('src/features/localFirst/useLocalBoard.ts', [
   // The board never waits for sync: stored copy first, cancellable work, no busy loop.
   'setHydrated(true);',
   'lifecycle.abort()',
-  "materialize: mode === 'full' ? 'always' : 'if-changed'",
+  "materialize: 'defer'",
   "relay.changed || mode === 'full'",
   'pendingKey(operations)',
+  'await projectForScreen(',
+  'readRetry.current',
+  'sendRetry.current',
   '!screenActive',
   'relayPendingCount',
   'capabilityEpoch',
@@ -212,8 +215,8 @@ requireText('src/features/roaming/nostrRelay.ts', ['RELAY_OPEN_TIMEOUT_MS', 'REL
 requireText('src/features/acceptance/mobileSteps.ts', ['resetNodeReach();']);
 requireText('src/features/settings/SettingsScreen.tsx', ["navigation.navigate('DebugJournal')"]);
 requireText('android/app/build.gradle', [
-  'versionCode 34',
-  'versionName "2.1.2"',
+  'versionCode 35',
+  'versionName "2.1.3"',
 ]);
 
 console.log('OK: Android CRUD, reminders, appearance, roaming, versions and drag contract are aligned');

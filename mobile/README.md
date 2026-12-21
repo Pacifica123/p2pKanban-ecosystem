@@ -33,7 +33,9 @@
 посредником. После привязки клиент хранит полную локальную копию и
 синхронизирует зашифрованный журнал напрямую через несколько Nostr-реле.
 
-Версия Android указана в `app.json` и `package.json` (2.1.2, versionCode 34).
+[Входящие изменения и проверка Android 35](docs/architecture/android-35.md).
+
+Версия Android указана в `app.json` и `package.json` (2.1.3, versionCode 35).
 Версии web и Android меняются независимо. Обмен и диагностика описаны в
 [доставке через реле](docs/architecture/p1-relay-delivery-progress.md)
 и [трассировке pull](docs/architecture/pull-trace-v2.md).

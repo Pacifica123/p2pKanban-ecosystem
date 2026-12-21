@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { sessionStorageKey } from '../../shared/storage/storage';
 import type { LocalBoardSnapshot } from '../localFirst/model';
-import { applyRoamingEvents, EMPTY_ROAMING_APPLY_STATE } from './merge';
+import { throwIfCanceled, UI_SLICE_MS, yieldToUi } from '../../shared/lib/uiBudget';
+import { roamingSteps, applyRoamingEvents, EMPTY_ROAMING_APPLY_STATE } from './merge';
 import type { RoamingBoardEvent, RoamingCapability } from './types';
 
 // One durable record: an inbox cannot advance beyond its materialized state.
@@ -95,4 +96,27 @@ export async function saveScanHints(boardId:string,epoch:number,
   if (JSON.stringify(before) === JSON.stringify(after)) return false;
   await AsyncStorage.setItem(scanKey(boardId),JSON.stringify({epoch,positions:after}));
   return true;
+}
+
+// Projection inputs are append-only for one epoch. ACKs, relay scan hints
+// and duplicate wire copies do not change the board. A recovery head may
+// add columns to the seed even without introducing any new events.
+export function projectionKey(journal: ReplicaJournal) {
+  return JSON.stringify([journal.epoch, journal.events.map(event => event.eventId),
+    journal.recovery, journal.seed?.columns?.map(column => column.id)]);
+}
+
+export async function projectForScreen(journal:ReplicaJournal, signal?:AbortSignal) {
+  throwIfCanceled(signal);
+  const steps = roamingSteps(journal.seed, EMPTY_ROAMING_APPLY_STATE, journal.events);
+  let start = Date.now();
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    if (Date.now() - start >= UI_SLICE_MS) {
+      await yieldToUi();
+      throwIfCanceled(signal);
+      start = Date.now();
+    }
+  }
 }

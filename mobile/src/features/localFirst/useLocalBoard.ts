@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { recoverFromWriters, recoveryDigest } from '../roaming/recovery';
-import { loadJournal, projectJournal, serializeReplica } from '../roaming/journal';
+import { loadJournal, projectForScreen, projectionKey, serializeReplica } from '../roaming/journal';
 import { useNetwork } from '../../app/NetworkProvider';
 import { ApiError, isNetworkError } from '../../shared/api/client';
 import { startPullTrace, type PullTrace, type PullTrigger } from '../../shared/debug/pullTrace';
@@ -48,7 +48,6 @@ import {
   publishBoardSnapshot,
   commitLocalOperation,
   flushReplicaJournal,
-  recoverLocalReplica,
   publishedOperationIds,
   pullRoamingBoard,
 } from '../roaming/service';
@@ -248,7 +247,9 @@ export function useLocalBoard(
   const [hydrated, setHydrated] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [flushing, setFlushing] = useState(false);
-  const [lastError, setLastError] = useState<string | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const lastError = [readError, sendError].filter(Boolean).join(' · ') || null;
   const [syncMode, setSyncMode] = useState<'node' | 'roaming'>('node');
   const [proof,setProof] = useState<{targets:string[];incomplete:boolean}|null>(null);
   const recoveryBusy = useRef<AbortSignal|null>(null);
@@ -270,8 +271,10 @@ export function useLocalBoard(
   const deferredFullRef = useRef<{trigger:PullTrigger; waiters:Array<() => void>} | null>(null);
   const nodeUnavailableUntilRef = useRef(0);
   const lastFullPullRef = useRef(0);
-  const failuresRef = useRef(0);
-  const retryAtRef = useRef(0);
+  const readRetry = useRef({failures:0, at:0});
+  const sendRetry = useRef({failures:0, at:0});
+  const projected = useRef<{key:string; snapshot:LocalBoardSnapshot} | null>(null);
+  const journalPending = useRef(false);
   // One controller per opened board: leaving the screen stops its sync between steps.
   const lifecycleRef = useRef<AbortController>(new AbortController());
   const isOnlineRef = useRef(isOnline);
@@ -309,6 +312,50 @@ export function useLocalBoard(
     }
   });
 
+  // Pull, writer recovery and reopening share a single projection path.
+  // Read again under the local lock, since a tap may have committed while
+  // a network request was running. Never replay a queued create over a
+  // newer Web change if that create is already present in the journal.
+  const reconcile = useCallback(async (cap:RoamingCapability, signal:AbortSignal, attempt?:PullTrace) => {
+    attempt?.mark('local_wait','begin');
+    await runSerialized(async () => {
+      attempt?.mark('local_wait','end',{},'ok');
+      throwIfCanceled(signal);
+      const journal = await serializeReplica(() => loadJournal(cap,snapshotRef.current));
+      throwIfCanceled(signal);
+      journalPending.current = journal.pending.length > 0;
+      const key = projectionKey(journal);
+      if (projected.current?.key === key && projected.current.snapshot === snapshotRef.current) {
+        attempt?.mark('recover','point',{},'skipped');
+        return;
+      }
+      const queue = await loadOperationQueue();
+      attempt?.mark('recover','begin');
+      const {snapshot: restored, state} = await projectForScreen(journal,signal);
+      attempt?.mark('recover','end',{snapshot:Number(Boolean(restored)),cards:restored?.cards.length ?? 0},'ok');
+      if (!restored) return;
+      const represented = new Set(journal.events.flatMap(e => [e.eventId,e.payload._replacesLocalOperation]));
+      const legacy = queue.filter(op => op.boardId === boardId && !represented.has(op.id)
+        && op.accessEpoch === cap.capabilityEpoch && !state.tombstones[operationCardId(op)]);
+      const hidden = await pruneLocallyHiddenCards(boardId,Object.keys(state.tombstones));
+      throwIfCanceled(signal);
+      const visible = applyLocalCardVisibility(applyOperations(restored,legacy),hidden);
+      if (snapshotRef.current && JSON.stringify(visible) === JSON.stringify(snapshotRef.current)) {
+        projected.current = {key,snapshot:snapshotRef.current};
+        setLocallyHidden(hidden);
+        attempt?.mark('snapshot_persist','point',{},'skipped');
+        return;
+      }
+      attempt?.mark('snapshot_persist','begin',{cards:visible.cards.length});
+      await persistBoardAndQueue(visible,queue);
+      attempt?.mark('snapshot_persist','end',{},'ok');
+      throwIfCanceled(signal);
+      setLocallyHidden(hidden);
+      applyState(visible,queue,attempt);
+      projected.current = {key,snapshot:visible};
+    });
+  }, [applyState,boardId,runSerialized]);
+
   // The board repair path does not queue behind a historical scan, flush
   // or Activity. Only the local projection is serialized with user edits.
   const checkWriters = useCallback(async () => {
@@ -319,46 +366,30 @@ export function useLocalBoard(
       const cap = await loadRoamingCapability(boardId);
       if (!cap || cap.workspaceId !== workspaceId || signal.aborted) return;
       const result = await recoverFromWriters(cap,snapshotRef.current,signal);
-      await runSerialized(async () => {
-        throwIfCanceled(signal);
-        const queue = await loadOperationQueue();
-        const journal = await serializeReplica(() => loadJournal(cap,snapshotRef.current));
-        const represented = new Set(journal.events.flatMap(e => [e.eventId,e.payload._replacesLocalOperation]));
-        if (queue.some(op => op.boardId === boardId && !represented.has(op.id))) {
-          setProof({targets:[],incomplete:true});
-          return;
-        }
-        const {snapshot: restored,state} = projectJournal(journal);
-        if (!restored) throw new Error('Нет локальной проекции.');
-        const hidden = await pruneLocallyHiddenCards(boardId,Object.keys(state.tombstones));
-        throwIfCanceled(signal);
-        const visible = applyLocalCardVisibility(restored,hidden);
-        if (JSON.stringify(visible) !== JSON.stringify(snapshotRef.current)) {
-          await persistBoardAndQueue(visible,queue);
-          throwIfCanceled(signal);
-          setLocallyHidden(hidden);
-          applyState(visible,queue);
-        }
-        setProof(result);
-      });
+      await reconcile(cap,signal);
+      if (!signal.aborted) setProof(previous =>
+        previous && previous.incomplete === result.incomplete &&
+        previous.targets.length === result.targets.length &&
+        previous.targets.every((value,index) => result.targets[index] === value)
+          ? previous : result);
     } catch {
-      if (!signal.aborted) setProof({targets:[],incomplete:true});
+      if (!signal.aborted) setProof(previous => previous?.incomplete && !previous.targets.length
+        ? previous : {targets:[],incomplete:true});
     } finally {
       if (recoveryBusy.current === signal) recoveryBusy.current = null;
     }
-  }, [applyState,boardId,runSerialized,workspaceId]);
+  }, [boardId,reconcile,workspaceId]);
 
-  const noteResult = useCallback((error: unknown) => {
-    if (isSyncCanceled(error) || lifecycleRef.current.signal.aborted) return;
+  const noteResult = useCallback((direction:'read'|'send', error:unknown, signal:AbortSignal) => {
+    if (signal.aborted || isSyncCanceled(error)) return;
+    const retry = direction === 'read' ? readRetry.current : sendRetry.current;
     if (error) {
-      logLine('warn', 'board', `доска ${boardId.slice(0, 8)}: синхронизация не удалась (попытка ${failuresRef.current + 1}):`, error);
-      failuresRef.current += 1;
-      retryAtRef.current = Date.now()
-        + Math.min(SYNC_INTERVAL_MS * 2 ** (failuresRef.current - 1), MAX_RETRY_DELAY_MS);
-      setLastError(message(error));
+      retry.failures++;
+      logLine('warn', 'board', `доска ${boardId.slice(0, 8)} · ${direction} · попытка ${retry.failures}`, error);
+      retry.at = Date.now() + Math.min(SYNC_INTERVAL_MS * 2 ** (retry.failures - 1), MAX_RETRY_DELAY_MS);
+      (direction === 'read' ? setReadError : setSendError)(message(error));
     } else {
-      failuresRef.current = 0;
-      retryAtRef.current = 0;
+      retry.failures = retry.at = 0;
     }
   }, [boardId]);
 
@@ -374,8 +405,8 @@ export function useLocalBoard(
     }
     const signal = lifecycleRef.current.signal;
     refreshLock.current = true;
-    setRefreshing(true);
-    setLastError(null);
+    // A routine poll should not rerender every card twice when idle.
+    if (request.trigger !== 'interval') setRefreshing(true);
     let failure: unknown = null;
     let attempt: PullTrace | undefined;
     try {
@@ -387,41 +418,18 @@ export function useLocalBoard(
           : 'incremental' as const;
         attempt = startPullTrace(request.trigger ?? 'other', mode, openTraceRef.current);
         const relay = await pullRoamingBoard(installed, snapshotRef.current, {
-          signal, mode, materialize: mode === 'full' ? 'always' : 'if-changed', attempt,
+          signal, mode, materialize: 'defer', attempt,
         });
         if (mode === 'full') lastFullPullRef.current = Date.now();
         trace('board', () => `доска ${boardId.slice(0, 8)}: relay ${mode === 'full' ? 'полностью' : 'с последнего раза'}`
           + ` — ответили ${relay.relayCount} из ${installed.relays.length}, событий ${relay.received}, новых ${relay.changed ? 'есть' : 'нет'}`);
         throwIfCanceled(signal);
-        // Activity may already have persisted the events. A full Board pull
-        // reconciles from the journal even when no new wire event arrived.
-        if (relay.changed || mode === 'full') {
-          attempt?.mark('local_wait','begin');
-          await runSerialized(async () => {
-            attempt?.mark('local_wait','end',{},'ok');
-            throwIfCanceled(signal);
-            const queue = await loadOperationQueue();
-            // Do not overwrite legacy optimistic edits absent from the roaming
-            // journal just to reconcile an unchanged full pull.
-            if (queue.some(op => op.boardId === boardId && !canPublishThroughRoaming(op))) {
-              attempt?.mark('recover','point',{},'skipped');
-              return;
-            }
-            attempt?.mark('recover','begin');
-            const recovered = await recoverLocalReplica(installed, snapshotRef.current);
-            attempt?.mark('recover','end',{snapshot:Number(Boolean(recovered)),cards:recovered?.cards.length ?? 0},'ok');
-            const hidden = await pruneLocallyHiddenCards(boardId, Object.keys(relay.applyState.tombstones || {}));
-            setLocallyHidden(hidden);
-            if (recovered) {
-              const visible = applyLocalCardVisibility(recovered, hidden);
-              attempt?.mark('snapshot_persist','begin',{cards:visible.cards.length});
-              await persistBoardAndQueue(visible, queue);
-              attempt?.mark('snapshot_persist','end',{},'ok');
-              applyState(visible, queue, attempt);
-            }
-          });
-        }
-        if (!relay.changed && mode !== 'full') attempt?.mark('recover','point',{},'skipped');
+        // A different consumer (Activity or writer recovery) may have
+        // persisted the new events before this poll saw their wire IDs.
+        if (relay.changed || mode === 'full' || !projected.current ||
+          projected.current.key !== relay.projectionKey || projected.current.snapshot !== snapshotRef.current) {
+          await reconcile(installed,signal,attempt);
+        } else attempt?.mark('recover','point',{},'skipped');
         setSyncMode('roaming'); setRelayCount(relay.relayCount);
         return;
       }
@@ -475,7 +483,11 @@ export function useLocalBoard(
       });
       if (provisionedCapability?.canWrite) {
         // A first publication of the baseline; the relay is not awaited by the UI.
-        void publishBoardSnapshot(provisionedCapability, merged).catch(() => undefined);
+        void publishBoardSnapshot(provisionedCapability, merged).catch(error => {
+          if (signal.aborted) return;
+          journalPending.current = true;
+          noteResult('send',error,signal);
+        });
       }
     } catch (error) {
       failure = error;
@@ -484,7 +496,8 @@ export function useLocalBoard(
       else attempt?.finish(failure);
       refreshLock.current = false;
       setRefreshing(false);
-      noteResult(failure);
+      if (!failure && !signal.aborted) setReadError(null);
+      noteResult('read',failure,signal);
       const deferred = deferredFullRef.current;
       deferredFullRef.current = null;
       if (deferred) {
@@ -492,7 +505,7 @@ export function useLocalBoard(
         else void refresh({full:true,trigger:deferred.trigger}).finally(() => deferred.waiters.forEach(resolve => resolve()));
       }
     }
-  }, [applyState, boardId, noteResult, runSerialized, workspaceId]);
+  }, [applyState, boardId, noteResult, reconcile, runSerialized, workspaceId]);
 
   /** HTTP coordinator path for boards without a key yet. One operation per step. */
   const flushThroughNode = useCallback(async (signal: AbortSignal) => {
@@ -514,7 +527,7 @@ export function useLocalBoard(
             : candidate);
           await persistBoardAndQueue(currentSnapshot, allOperations);
           applyState(currentSnapshot, allOperations);
-          setLastError(errorText);
+          setSendError(errorText);
         }
         return null;
       });
@@ -525,7 +538,7 @@ export function useLocalBoard(
         return; // Enrollment raced this REST pass; next flush uses the journal.
       }
       if (next.status === 'relay_pending') {
-        setLastError('Для восстановления старой очереди нужен сохранённый ключ доски.');
+        setSendError('Для восстановления старой очереди нужен сохранённый ключ доски.');
         return;
       }
 
@@ -603,7 +616,7 @@ export function useLocalBoard(
           await persistBoardAndQueue(currentSnapshot, allOperations);
           applyState(currentSnapshot, allOperations);
         });
-        setLastError(errorText);
+        setSendError(errorText);
         continue;
       }
 
@@ -629,12 +642,12 @@ export function useLocalBoard(
     const signal = lifecycleRef.current.signal;
     flushLock.current = true;
     setFlushing(true);
-    setLastError(null);
     let failure: unknown = null;
 
     try {
       const installed = roamingCapabilityRef.current || await loadRoamingCapability(boardId);
       if (!installed) {
+        setSendError(null);
         await flushThroughNode(signal);
         return;
       }
@@ -645,6 +658,10 @@ export function useLocalBoard(
         if (!local) return;
         let queue = await loadOperationQueue();
         let changed = false;
+        const represented = await serializeReplica(async () => {
+          const journal = await loadJournal(installed,local);
+          return new Set(journal.events.flatMap(event => [event.eventId,event.payload._replacesLocalOperation]));
+        });
         for (const initial of queue.filter(op => op.boardId === boardId && op.status !== 'failed')) {
           throwIfCanceled(signal);
           let operation = queue.find(op => op.id === initial.id)!;
@@ -653,6 +670,7 @@ export function useLocalBoard(
             changed = true;
             continue;
           }
+          if (represented.has(operation.id)) continue;
           let replacement: {snapshot: LocalBoardSnapshot; operations: LocalOperation[]} | null = null;
           if (operation.kind === 'card.create' && isTemporaryCardId(operation.entityId)) {
             replacement = replaceCreatedCard(local, queue, operation.entityId,
@@ -675,7 +693,13 @@ export function useLocalBoard(
           applyState(local, queue);
         }
       });
-      try { await flushReplicaJournal(installed); }
+      try {
+        await flushReplicaJournal(installed,signal);
+        if (!signal.aborted) {
+          journalPending.current = false;
+          setSendError(null);
+        }
+      }
       catch (error) { failure = error; }
       throwIfCanceled(signal);
       await runSerialized(async () => {
@@ -696,7 +720,7 @@ export function useLocalBoard(
     } finally {
       flushLock.current = false;
       setFlushing(false);
-      noteResult(failure);
+      noteResult('send',failure,signal);
     }
   }, [applyState, boardId, flushThroughNode, noteResult, runSerialized]);
 
@@ -715,8 +739,12 @@ export function useLocalBoard(
     openTraceRef.current = opening;
     opening?.mark('cache','begin');
     lastFullPullRef.current = 0;
-    failuresRef.current = 0;
-    retryAtRef.current = 0;
+    readRetry.current = {failures:0,at:0};
+    sendRetry.current = {failures:0,at:0};
+    projected.current = null;
+    journalPending.current = false;
+    setSendError(null);
+    setReadError(null);
     setProof(null);
     setHydrated(false);
     snapshotRef.current = null;
@@ -745,23 +773,20 @@ export function useLocalBoard(
       if (capability) {
         // A crash between journal commit and snapshot write is repaired after the board is visible.
         await yieldToUi();
-        await runSerialized(async () => {
-          if (lifecycle.signal.aborted || snapshotRef.current !== stored) return;
-          opening?.mark('recover','begin');
-          const recovered = await recoverLocalReplica(capability, local.snapshot);
-          opening?.mark('recover','end',{snapshot:Number(Boolean(recovered)),cards:recovered?.cards.length ?? 0},'ok');
-          if (!recovered || lifecycle.signal.aborted || snapshotRef.current !== stored) return;
-          applyState(applyLocalCardVisibility(recovered, hidden), operationsRef.current, opening);
-        });
+        await reconcile(capability,lifecycle.signal,opening);
       }
       if (!isOnlineRef.current || lifecycle.signal.aborted) return;
+      // The pending-key effect already flushes the UI queue. A journal
+      // commit can also survive a crash before that queue was persisted.
       const hasPending = local.operations.some(hasPendingPublication);
-      if (hasPending) await flushRef.current();
-      if (!lifecycle.signal.aborted) await refreshRef.current({ full: true, trigger: 'open' });
+      if (!capability && hasPending) await flushRef.current();
+      if (journalPending.current && !hasPending) void flushRef.current();
+      if (lifecycle.signal.aborted) return;
+      await refreshRef.current({ full: true, trigger: 'open' });
     }).catch((error) => {
       openFailure = error;
       if (lifecycle.signal.aborted) return;
-      setLastError(message(error));
+      setReadError(message(error));
       setHydrated(true);
     }).finally(() => {
       if (lifecycle.signal.aborted) opening?.finish(new SyncCanceledError());
@@ -773,29 +798,36 @@ export function useLocalBoard(
       if (pending) pending.attempt.mark('react_effect','point',{},'canceled');
       renderTraceRef.current = null;
     };
-  }, [applyState, boardId, runSerialized]);
+  }, [applyState, boardId, reconcile]);
 
   // New local work is sent once; a failed attempt waits for the timer and backoff.
   const pending = pendingKey(operations);
   useEffect(() => {
-    if (isOnline && hydrated && pending) void flushRef.current();
+    if (isOnline && hydrated && pending && Date.now() >= sendRetry.current.at) void flushRef.current();
   }, [hydrated, isOnline, pending]);
 
   useEffect(() => {
     if (!isOnline || !hydrated || !screenActive) return;
-    void checkWriters();
     let foreground = AppState.currentState === 'active';
-    let running = false;
-    const synchronize = async (full: boolean, trigger: PullTrigger) => {
-      if (!foreground || running || lifecycleRef.current.signal.aborted) return;
-      if (!full && Date.now() < retryAtRef.current) return;
-      running = true;
-      try {
-        await flushRef.current();
-        await refreshRef.current({ full, trigger });
-      } finally {
-        running = false;
+    if (foreground) void checkWriters();
+    const synchronize = (full: boolean, trigger: PullTrigger) => {
+      if (!foreground || lifecycleRef.current.signal.aborted) return;
+      const now = Date.now();
+      const pendingSend = journalPending.current || operationsRef.current.some(
+        op => op.boardId === boardId && hasPendingPublication(op));
+      // Keep HTTP enrollment serialized with REST operations. A relay ACK,
+      // however, never gates incoming work or resets its retry deadline.
+      if (pendingSend && (full || now >= sendRetry.current.at)) {
+        const sending = flushRef.current();
+        if (!roamingCapabilityRef.current) {
+          void sending.then(() => {
+            if (foreground && (full || Date.now() >= readRetry.current.at))
+              void refreshRef.current({full,trigger});
+          });
+          return;
+        }
       }
+      if (full || now >= readRetry.current.at) void refreshRef.current({full,trigger});
     };
     const timer = setInterval(() => { void synchronize(false, 'interval'); }, SYNC_INTERVAL_MS);
     const checkTimer = setInterval(() => { if (foreground) void checkWriters(); }, 45_000);
@@ -803,8 +835,8 @@ export function useLocalBoard(
       foreground = state === 'active';
       if (foreground) { void checkWriters(); void synchronize(true, 'resume'); }
     });
-    return () => { clearInterval(timer); clearInterval(checkTimer); subscription.remove(); };
-  }, [hydrated, isOnline, screenActive, networkType, checkWriters]);
+    return () => { foreground = false; clearInterval(timer); clearInterval(checkTimer); subscription.remove(); };
+  }, [boardId, hydrated, isOnline, screenActive, networkType, checkWriters]);
 
   const enqueue = useCallback(async (operation: LocalOperation) => {
     operation = {...operation,actor:{userId:user?.id || null,displayName:user?.displayName || null}};
@@ -824,7 +856,7 @@ export function useLocalBoard(
       trace('board', () => `доска ${boardId.slice(0, 8)}: изменение ${operation.kind} ${operation.entityId} записано на телефоне`
         + ` (${capability && canPublishThroughRoaming(operation) ? 'журнал relay' : 'очередь узла'})`);
     });
-    retryAtRef.current = 0;
+    sendRetry.current.at = 0;
   }, [applyState, boardId, canEdit, runSerialized, user]);
 
   const retryFailed = useCallback(async () => {
@@ -841,14 +873,16 @@ export function useLocalBoard(
       applyState(latestSnapshot, next);
     });
     nodeUnavailableUntilRef.current = 0;
-    retryAtRef.current = 0;
+    sendRetry.current.at = 0;
     await flush();
   }, [applyState, boardId, flush, runSerialized]);
 
   const manualRefresh = useCallback(async () => {
-    retryAtRef.current = 0;
+    readRetry.current.at = 0;
+    sendRetry.current.at = 0;
+    if (roamingCapabilityRef.current && (pending || journalPending.current)) void flush();
     await Promise.all([checkWriters(), refresh({ full: true, trigger: 'manual' })]);
-  }, [checkWriters,refresh]);
+  }, [checkWriters,flush,pending,refresh]);
 
   const pendingCount = operations.filter((operation) => operation.status === 'pending').length;
   const relayPendingCount = operations

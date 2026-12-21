@@ -3,7 +3,7 @@ import { finalizeEvent, verifyEvent } from 'nostr-tools/pure';
 
 import type { PullTrace, PullOutcome } from '../../shared/debug/pullTrace';
 import { trace } from '../../shared/errorReport/journal';
-import { mapInSlices, throwIfCanceled, yieldToUi, UI_SLICE_MS } from '../../shared/lib/uiBudget';
+import { SyncCanceledError, mapInSlices, throwIfCanceled, yieldToUi, UI_SLICE_MS } from '../../shared/lib/uiBudget';
 
 /**
  * Three deadlines instead of one 8 s budget (2026-10-22, er-01235c9feb389f7a):
@@ -21,8 +21,10 @@ function withRelay<T>(
   url: string,
   run: (socket: WebSocket, finish: (value: T) => void, fail: (reason: unknown) => void) => void,
   observe?: (outcome: PullOutcome, frames: number, opened: boolean) => void,
+  signal?: AbortSignal | null,
 ) {
   return new Promise<T>((resolve, reject) => {
+    throwIfCanceled(signal);
     let settled = false;
     let opened = false;
     let frames = 0;
@@ -36,7 +38,8 @@ function withRelay<T>(
       settled = true;
       clearTimeout(quiet);
       clearTimeout(total);
-      socket.close();
+      signal?.removeEventListener('abort',cancel);
+      try { socket.close(); } catch { /* A closed native handle cannot block settlement. */ }
     };
     const finish = (value: T) => {
       if (settled) return;
@@ -56,6 +59,8 @@ function withRelay<T>(
     const total = setTimeout(() => fail(new Error(opened
       ? `Релей ${url} отвечал, но не закончил за ${RELAY_TOTAL_TIMEOUT_MS / 1000} с (сообщений: ${frames}).`
       : `Релей ${url} не открыл соединение за ${RELAY_TOTAL_TIMEOUT_MS / 1000} с: сеть не пускает к нему.`), 'total_timeout'), RELAY_TOTAL_TIMEOUT_MS);
+    const cancel = () => fail(new SyncCanceledError(), 'canceled');
+    signal?.addEventListener('abort',cancel);
     const waitQuietly = () => {
       clearTimeout(quiet);
       quiet = setTimeout(() => fail(new Error(frames
@@ -120,7 +125,7 @@ function matchesFilter(event: NostrEvent, filter: Filter) {
  */
 /** Capture already received frames on timeout; EOSE is a query terminator, not an admission rule. */
 async function fetchPage(url: string, filter: Filter, attempt?: PullTrace, relayIndex = 0,
-  acceptPartial = false, bound?: number): Promise<{events: NostrEvent[]; eose: boolean}> {
+  acceptPartial = false, bound?: number, signal?: AbortSignal | null): Promise<{events: NostrEvent[]; eose: boolean}> {
   let matched = 0;
   let finishOutcome: PullOutcome | undefined;
   const events: NostrEvent[] = [];
@@ -153,7 +158,7 @@ async function fetchPage(url: string, filter: Filter, attempt?: PullTrace, relay
         discarded: usable || outcome === 'eose' ? 0 : matched,
         partial:Number(outcome !== 'eose' && matched > 0),
       }, outcome);
-    });
+    },signal);
     return {events, eose:true};
   } catch (error) {
     // Never swallow explicit cancellation or parsing/handler failures.
@@ -198,7 +203,7 @@ async function collectBoardRelay(url:string, base:Filter, attempt?:PullTrace, re
     const requestedUntil = until;
     const filter:Filter = {...base,limit:BOARD_PAGE_LIMIT,...(until === undefined ? {} : {until})};
     let page: {events:NostrEvent[]; eose:boolean};
-    try { page = await fetchPage(url, filter, attempt, relayIndex, true); }
+    try { page = await fetchPage(url, filter, attempt, relayIndex, true, undefined, signal); }
     catch (error) {
       if (!events.length) throw error;
       partial = true;
@@ -210,13 +215,18 @@ async function collectBoardRelay(url:string, base:Filter, attempt?:PullTrace, re
     eose = eose && page.eose;
     if (!page.eose) partial = true;
     for (const event of page.events) {
-      const variant = wireVariant(event);
+      // Known IDs are discarded by verifyCollected. Never serialize their
+      // full ciphertext just to deduplicate it on every idle tick.
+      const variant = knownIds?.has(event.id) ? event.id : wireVariant(event);
       if (!seen.has(variant)) { events.push(event); seen.add(variant); }
     }
     if (!page.eose) {
       nextUntil = requestedUntil ?? resumeUntil; // incomplete HEAD must not erase older hint
       break;
     }
+    // A one-page poll never advances an until hint. New frames still
+    // undergo the same signature and scope checks in verifyCollected.
+    if (maxPages === 1) break;
     // Frames are untrusted until their signatures verify. An invalid oldest
     // timestamp must not be allowed to steer the scan across valid history.
     const ordered = page.events.filter(item => Number.isSafeInteger(item.created_at) && item.created_at >= 0)
@@ -332,7 +342,7 @@ export async function publishToRelays(
       ? [`; ${relays[index]}: ${result.reason instanceof Error ? result.reason.message : 'ошибка WebSocket'}`] : []).join(''));
   if (acceptedRelays.length < minimumAcks) {
     throw new Error(
-      `Relay-журнал принят: ${acceptedRelays.length} из ${minimumAcks} обязательных подтверждений.`,
+      `Подтверждения реле · ${acceptedRelays.length} из ${minimumAcks}. Повторим отправку.${acceptedRelays.length ? ' Правка уже может быть видна на других устройствах.' : ''}`,
     );
   }
   return { acceptedRelays, failedRelays };
@@ -422,6 +432,6 @@ export async function publishEach(relays: string[], event: NostrEvent) {
 // the last required page is safe. EOSE alone never satisfies a manifest.
 export async function fetchRecoveryRecords(relays: string[], filter: Filter, signal?: AbortSignal) {
   const results = await Promise.allSettled([...new Set(relays)].map((url, i) =>
-    fetchPage(url, filter, undefined, i, true, filter.limit || 16).then(page => page.events)));
+    fetchPage(url, filter, undefined, i, true, filter.limit || 16, signal).then(page => page.events)));
   return (await verifyCollected(results, {signal})).events;
 }

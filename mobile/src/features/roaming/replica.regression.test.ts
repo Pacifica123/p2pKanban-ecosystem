@@ -201,3 +201,22 @@ test('full Board projection can recover events already consumed by Activity', as
   expect(board.changed).toBe(false);
   expect(board.snapshot?.cards[0]?.title).toBe('from history');
 });
+
+test('a failed publication leaves only that ID pending when later work gets quorum',async()=>{
+  const first=create();
+  const next={...create('independent'),entityId:require('crypto').randomUUID()} as Extract<LocalOperation,{kind:'card.create'}>;
+  next.payload.tempCard.id=next.entityId;
+  const one=applyOperation(seed(),first);
+  await commitLocalOperation(mockCap,first,one,seed());
+  await commitLocalOperation(mockCap,next,applyOperation(one,next),one);
+  (publishToRelays as jest.Mock).mockRejectedValueOnce(new Error('1 из 2'));
+  await expect(flushReplicaJournal(mockCap)).rejects.toThrow('1 из 2');
+  const {loadJournal}=require('./journal');
+  expect((await loadJournal(mockCap,null)).pending).toEqual([first.id]);
+  await flushReplicaJournal(mockCap);
+  expect((await loadJournal(mockCap,null)).pending).toEqual([]);
+  const calls=(publishToRelays as jest.Mock).mock.calls;
+  // Compare the actual wire bytes. The library's in-memory verification
+  // symbol is intentionally absent after a storage round trip.
+  expect(JSON.stringify(calls[0][1])).toBe(JSON.stringify(calls[2][1]));
+});
