@@ -326,7 +326,9 @@ export function FormModal({
   title,
   children,
   onClose,
-}: PropsWithChildren<{ visible: boolean; title: string; onClose: () => void }>) {
+  navigation,
+  pageKey,
+}: PropsWithChildren<{ navigation?: ReactNode; pageKey?: string; visible: boolean; title: string; onClose: () => void }>) {
   const colors = useAppColors();
   const { preferences } = useAppearance();
   return (
@@ -344,10 +346,11 @@ export function FormModal({
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.modalSheet, { backgroundColor: colors.background }]}>
           <View style={styles.modalHeader}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>{title}</Text>
+            <Text numberOfLines={1} style={[styles.modalTitle, { color: colors.text }]}>{title}</Text>
             <Button label="Закрыть" variant="ghost" compact onPress={onClose} />
           </View>
-          <ScrollView
+          {navigation}
+          <ScrollView key={pageKey}
             keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={[
@@ -527,7 +530,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    maxHeight: '88%',
+    maxHeight: '94%',
+    width: '100%', maxWidth: 700, alignSelf: 'center',
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
     paddingTop: spacing.sm,

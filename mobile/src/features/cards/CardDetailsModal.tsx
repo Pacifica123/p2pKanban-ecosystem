@@ -1,3 +1,5 @@
+import {getAppendPosition} from '../boards/cardDrag';
+import {SectionTabs} from '../../shared/ui/Navigation';
 import {MarkdownEditor} from '../../shared/markdown/MarkdownEditor';
 import {shareCardMarkdown,openCardInObsidian} from '../integrations/obsidian';
 import { useCallback, useEffect, useState } from 'react';
@@ -173,17 +175,20 @@ export function CardDetailsModal({
   const [reminderDate, setReminderDate] = useState('');
   const [reminderTime, setReminderTime] = useState('');
   const [hasReminder, setHasReminder] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [section, setSection] = useState<'card' | 'lists' | 'discussion' | 'options'>('card');
   const checklists = card ? runtime.getCardChecklists(card.id) : [];
   const columnName = columns.find((column) => column.id === card?.columnId)?.name
     || 'Колонка недоступна';
 
-  const loadCoordinatorExtras = useCallback(async (currentCard: Card) => {
+  const loadCoordinatorExtras = useCallback(async (currentCard: Card, active: () => boolean) => {
     setExtrasLoading(true);
     setExtrasError(null);
     const [labelResult, commentResult] = await Promise.allSettled([
       getBoardLabels(currentCard.boardId),
       getCardComments(currentCard.id),
     ]);
+    if (!active()) return;
     if (labelResult.status === 'fulfilled') setLabels(labelResult.value.items);
     if (commentResult.status === 'fulfilled') setComments(commentResult.value.items);
     if (labelResult.status === 'rejected' || commentResult.status === 'rejected') {
@@ -205,7 +210,9 @@ export function CardDetailsModal({
     setEditingItem(null);
     setEditingLabel(null);
     setEditingComment(null);
-    void loadCoordinatorExtras(card);
+    setLabels([]);
+    setComments([]);
+    void loadCoordinatorExtras(card, () => active);
     void loadCardReminder(card.id).then((reminder) => {
       if (!active) return;
       const fields = reminderFields(reminder?.localDateTime);
@@ -530,15 +537,17 @@ export function CardDetailsModal({
   }
 
   return (
-    <FormModal visible={Boolean(card)} title="Карточка" onClose={onClose}>
+    <FormModal visible={Boolean(card)} title={card?.title || 'Карточка'} onClose={onClose}
+      pageKey={section}
+      navigation={<SectionTabs value={section} select={setSection} items={[
+        ['card','Карточка'], ['lists', 'Чек-листы · ' + checklists.length],
+        ['discussion','Метки и комментарии'], ['options','Ещё'],
+      ] as const}/>}>
+      {error ? <InlineNotice text={error} tone="danger" /> : null}
+      {section === 'card' ? <>
       {readOnly ? <InlineNotice text="Гостевой доступ: карточка открыта только для чтения." tone="neutral" /> : null}
       <Field label="Название" value={title} editable={!readOnly} onChangeText={setTitle} />
       <MarkdownEditor value={description} onChange={setDescription} readOnly={readOnly}/>
-      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-       <Button label="Поделиться .md" compact onPress={()=>{void run('export.markdown',async()=>{if(card)await shareCardMarkdown({...card,title,description});});}}/>
-       <Button label="В Obsidian" compact onPress={()=>{void run('export.obsidian',async()=>{if(card)await openCardInObsidian({...card,title,description});});}}/>
-      </View>
-
       <View style={styles.cardMetaBlock}>
         <View style={styles.columnIndicator}>
           <Text style={[styles.metaLabel, { color: colors.muted }]}>Колонка</Text>
@@ -549,58 +558,10 @@ export function CardDetailsModal({
         <PriorityStars value={priority} onChange={setPriority} disabled={readOnly} />
       </View>
 
-      <View style={styles.section}>
-        <SectionTitle
-          title="Напоминание"
-          detail={hasReminder ? 'включено' : 'выключено'}
-        />
-        <Text style={[styles.sectionCaption, { color: colors.muted }]}>
-          Только на этом устройстве, по его локальным дате и времени.
-        </Text>
-        <View style={styles.reminderFields}>
-          <View style={styles.reminderField}>
-            <Field
-              label="Дата"
-              value={reminderDate}
-              keyboardType="numbers-and-punctuation"
-              placeholder="ДД.ММ.ГГГГ"
-              onChangeText={setReminderDate}
-            />
-          </View>
-          <View style={styles.reminderTimeField}>
-            <Field
-              label="Время"
-              value={reminderTime}
-              keyboardType="numbers-and-punctuation"
-              placeholder="ЧЧ:ММ"
-              onChangeText={setReminderTime}
-            />
-          </View>
-        </View>
-        <View style={styles.inlineActions}>
-          <Button label="Через час" compact variant="ghost" onPress={() => applyQuickReminder('hour')} />
-          <Button label="Завтра 09:00" compact variant="ghost" onPress={() => applyQuickReminder('tomorrow')} />
-        </View>
-        <View style={styles.inlineActions}>
-          <Button
-            label={hasReminder ? 'Обновить' : 'Запланировать'}
-            compact
-            variant="primary"
-            loading={busyKey === 'reminder.save'}
-            onPress={() => void saveReminder()}
-          />
-          {hasReminder ? (
-            <Button
-              label="Выключить"
-              compact
-              variant="danger"
-              loading={busyKey === 'reminder.cancel'}
-              onPress={() => void removeReminder()}
-            />
-          ) : null}
-        </View>
-      </View>
-
+      {!readOnly ? <Button label="Сохранить карточку" variant="primary"
+        loading={busyKey === 'card.save'} disabled={!title.trim()} onPress={() => void save()} /> : null}
+      </> : null}
+      {section === 'lists' ? <>
       <View style={styles.section}>
         <View style={styles.checklistSectionHeader}>
           <Text style={[styles.sectionEyebrow, { color: colors.muted }]}>Чек-листы</Text>
@@ -708,6 +669,8 @@ export function CardDetailsModal({
         </View> : null}
       </View>
 
+      </> : null}
+      {section === 'discussion' ? <>
       <View style={styles.section}>
         <SectionTitle title="Метки" detail={extrasLoading ? 'загрузка' : undefined} />
         {extrasError ? <InlineNotice text={extrasError} tone="warning" /> : null}
@@ -769,6 +732,16 @@ export function CardDetailsModal({
             onChangeText={setNewLabelName}
             placeholder="Например, Ошибка"
           />
+          <View style={styles.inlineActions}>
+            {['#6255d9','#2876ce','#138662','#c27c17','#d34351','#a94992'].map(color =>
+              <Pressable key={color} accessibilityRole="button" accessibilityLabel={'Цвет ' + color}
+                accessibilityState={{selected:color === newLabelColor}}
+                onPress={() => setNewLabelColor(color)}
+                style={{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',
+                  borderWidth:2,borderColor:color === newLabelColor ? colors.text : 'transparent'}}>
+                <View style={{width:28,height:28,borderRadius:14,backgroundColor:color}}/>
+              </Pressable>)}
+          </View>
           <Field
             label="Цвет"
             value={newLabelColor}
@@ -836,19 +809,85 @@ export function CardDetailsModal({
         /></> : null}
       </View>
 
-      {error ? <InlineNotice text={error} tone="danger" /> : null}
-      {!readOnly ? <><Button
-        label="Сохранить карточку"
-        variant="primary"
-        loading={busyKey === 'card.save'}
-        disabled={!title.trim()}
-        onPress={() => void save()}
-      />
+      </> : null}
+      {section === 'options' ? <>
+      {card && !card.isArchived && !readOnly && columns.length > 1 ? <View style={styles.section}>
+        <Button label={moving ? 'Отмена переноса' : 'Переместить в колонку…'}
+          disabled={!!busyKey} onPress={() => setMoving(!moving)} />
+        {moving ? columns.filter(column => column.id !== card.columnId).map(column =>
+          <Button key={column.id} label={column.name} disabled={!!busyKey}
+            onPress={() => void run('card.move', async () => {
+              const position = getAppendPosition(runtime.snapshot?.cards ?? [], column.id, card.id);
+              await runtime.moveCard(card.id, column.id, position);
+              setMoving(false);
+              setSection('card');
+            })}/>
+        ) : null}
+      </View> : null}
+      <View style={styles.section}>
+        <SectionTitle
+          title="Напоминание"
+          detail={hasReminder ? 'включено' : 'выключено'}
+        />
+        <Text style={[styles.sectionCaption, { color: colors.muted }]}>
+          Только на этом устройстве, по его локальным дате и времени.
+        </Text>
+        <View style={styles.reminderFields}>
+          <View style={styles.reminderField}>
+            <Field
+              label="Дата"
+              value={reminderDate}
+              keyboardType="numbers-and-punctuation"
+              placeholder="ДД.ММ.ГГГГ"
+              onChangeText={setReminderDate}
+            />
+          </View>
+          <View style={styles.reminderTimeField}>
+            <Field
+              label="Время"
+              value={reminderTime}
+              keyboardType="numbers-and-punctuation"
+              placeholder="ЧЧ:ММ"
+              onChangeText={setReminderTime}
+            />
+          </View>
+        </View>
+        <View style={styles.inlineActions}>
+          <Button label="Через час" compact variant="ghost" onPress={() => applyQuickReminder('hour')} />
+          <Button label="Завтра 09:00" compact variant="ghost" onPress={() => applyQuickReminder('tomorrow')} />
+        </View>
+        <View style={styles.inlineActions}>
+          <Button
+            label={hasReminder ? 'Обновить' : 'Запланировать'}
+            compact
+            variant="primary"
+            loading={busyKey === 'reminder.save'}
+            onPress={() => void saveReminder()}
+          />
+          {hasReminder ? (
+            <Button
+              label="Выключить"
+              compact
+              variant="danger"
+              loading={busyKey === 'reminder.cancel'}
+              onPress={() => void removeReminder()}
+            />
+          ) : null}
+        </View>
+      </View>
+
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+       <Button label="Поделиться .md" compact onPress={()=>{void run('export.markdown',async()=>{if(card)await shareCardMarkdown({...card,title,description});});}}/>
+       <Button label="В Obsidian" compact onPress={()=>{void run('export.obsidian',async()=>{if(card)await openCardInObsidian({...card,title,description});});}}/>
+      </View>
+
+      {!readOnly ? <>
       <Button
         label={card?.isArchived ? 'Вернуть из архива' : 'Архивировать'}
         onPress={confirmArchive}
       />
       <Button label="Убрать карточку…" variant="danger" onPress={confirmDelete} /></> : null}
+      </> : null}
     </FormModal>
   );
 }

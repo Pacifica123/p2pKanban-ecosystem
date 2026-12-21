@@ -115,7 +115,7 @@ THEMES: dict[str, dict] = {
     },
 }
 
-TILES = {"web": "#4a8fe0", "mobile": "#3fae74", "abl": "#9a6fd6", "devctl": "#e08a45", "launcher": "#3aa6c9"}
+TILES = {"rn-apk": "#318c83", "web": "#4a8fe0", "mobile": "#3fae74", "abl": "#9a6fd6", "devctl": "#e08a45", "launcher": "#3aa6c9"}
 
 
 def theme(theme_id: str | None) -> dict:

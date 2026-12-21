@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.sandbox-capabilities/v1",
+  "type": "object",
+  "required": ["schema", "linux", "userNamespace", "mountNamespace", "pidNamespace", "networkNamespace", "landlockAbi", "seccompFilter"],
+  "properties": {
+    "schema": {"const": "rn-apk.sandbox-capabilities/v1"},
+    "linux": {"type": "boolean"},
+    "userNamespace": {"type": "boolean"},
+    "mountNamespace": {"type": "boolean"},
+    "pidNamespace": {"type": "boolean"},
+    "networkNamespace": {"type": "boolean"},
+    "landlockAbi": {"type": "integer", "minimum": 0},
+    "seccompFilter": {"type": "boolean"}
+  },
+  "additionalProperties": false
+}

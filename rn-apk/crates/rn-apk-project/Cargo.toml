@@ -1,0 +1,23 @@
+[package]
+name = "rn-apk-project"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+hex.workspace = true
+regex.workspace = true
+rn-apk-core = { path = "../rn-apk-core" }
+rn-apk-store = { path = "../rn-apk-store" }
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+walkdir.workspace = true
+
+[dev-dependencies]
+flate2.workspace = true
+tar.workspace = true
+

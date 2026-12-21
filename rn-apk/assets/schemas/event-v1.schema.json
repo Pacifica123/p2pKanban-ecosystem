@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.event/v1",
+  "type": "object",
+  "required": ["schema", "seq", "stage", "kind"],
+  "properties": {
+    "schema": {"const": "rn-apk.event/v1"},
+    "seq": {"type": "integer", "minimum": 1},
+    "elapsed_ms": {"type": "integer", "minimum": 0},
+    "stage": {"type": "string", "minLength": 1},
+    "kind": {"enum": ["started", "progress", "artifact", "completed", "warning", "failed"]},
+    "message": {"type": "string"},
+    "tool_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "artifact_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "additionalProperties": false
+}
+

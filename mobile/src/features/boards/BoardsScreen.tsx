@@ -1,10 +1,11 @@
+import {Catalog} from '../../shared/ui/Navigation';
 import { prepareDeviceLink } from '../deviceLink/service';
 import { heavyWork } from '../../shared/lib/stallWatch';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { useNetwork } from '../../app/NetworkProvider';
 import {getApiNodeOrigin} from '../../shared/api/client';
@@ -164,8 +165,7 @@ export function BoardsScreen({ navigation, route }: Props) {
 
   function openActions(board: Board) {
     if (!canEdit) return;
-    Alert.alert(board.name, 'Выберите действие с доской.', [
-      { text: 'Отмена', style: 'cancel' },
+    return {title: board.name, actions: [
       {
         text: 'Изменить',
         onPress: () => {
@@ -198,7 +198,7 @@ export function BoardsScreen({ navigation, route }: Props) {
           );
         },
       },
-    ]);
+    ]};
   }
 
   // Board preparation runs only for the visible list and once per set of boards
@@ -302,44 +302,16 @@ export function BoardsScreen({ navigation, route }: Props) {
         />
       ) : null}
 
-      <View style={styles.list}>
-        {items.map((board) => (
-          <Pressable
-            key={board.id}
-            onLongPress={canEdit ? () => openActions(board) : undefined}
-            onPress={() => navigation.navigate('Board', {
+      <Catalog items={items} hint="Поиск досок" actions={openActions}
+        detail={board => workspaceRole === 'guest' ? 'Только чтение' : board.isArchived ? 'Доска' : 'Можно изменять'}
+        open={board => navigation.navigate('Board', {
               workspaceId,
               boardId: board.id,
               boardName: board.name,
               workspaceRole,
               accessEpoch,
             })}
-            style={({ pressed }) => [
-              styles.row,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}
-          >
-            <View style={styles.rowBody}>
-              <Text style={[styles.rowTitle, { color: colors.text }]}>{board.name}</Text>
-              <Text style={[styles.rowDescription, { color: colors.muted }]} numberOfLines={2}>
-                {board.description || 'Без описания'}
-              </Text>
-              <Text style={[styles.rowHint, { color: colors.muted }]}>
-                {workspaceRole === 'guest'
-                  ? 'Только чтение'
-                  : board.isArchived
-                    ? 'В архиве · удерживайте для действий'
-                    : 'Удерживайте для изменения, архива или удаления'}
-              </Text>
-            </View>
-            <Text style={[styles.chevron, { color: colors.muted }]}>›</Text>
-          </Pressable>
-        ))}
-      </View>
+      />
 
       <FormModal
         visible={modalVisible}
@@ -383,6 +355,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
   toolbar: {
+    flexWrap: 'wrap',
     minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
@@ -391,36 +364,5 @@ const styles = StyleSheet.create({
   },
   summary: {
     fontSize: 13,
-  },
-  list: {
-    gap: spacing.sm,
-  },
-  row: {
-    minHeight: 82,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
-  },
-  rowBody: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  rowTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  rowDescription: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  rowHint: {
-    fontSize: 10,
-    lineHeight: 14,
-  },
-  chevron: {
-    fontSize: 28,
-    paddingLeft: spacing.sm,
   },
 });

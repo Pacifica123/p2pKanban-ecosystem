@@ -1,3 +1,5 @@
+import {BoardFinder} from './BoardFinder';
+import {useAppearance} from '../appearance/AppearanceProvider';
 import { orderedColumnsById } from '../../shared/lib/cardOrder';
 import {getAdjacentPosition} from './cardDrag';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -150,6 +152,11 @@ export function CardPreview({
         styles.card,
         {
           backgroundColor: palette.card,
+          ...(card.priority && {
+            borderLeftWidth: 3,
+            borderLeftColor: card.priority === 'urgent' ? colors.danger
+              : card.priority === 'high' ? colors.warning : card.priority === 'medium' ? palette.accent : palette.muted,
+          }),
           borderColor: operationState === 'failed' ? colors.danger : palette.border,
         },
       ]}
@@ -183,10 +190,10 @@ export function CardPreview({
         ) : null}
       </View>
       <View pointerEvents="none" style={styles.cardBody}>
-        {appearance.showCardDescription && card.description ? (
+        {appearance.showCardDescription && appearance.cardPreviewMode !== 'compact' && card.description ? (
           <Text
             style={[styles.cardDescription, { color: palette.muted }]}
-            numberOfLines={appearance.cardPreviewMode === 'compact' ? 1 : 3}
+            numberOfLines={3}
           >
             {card.description}
           </Text>
@@ -209,7 +216,11 @@ export function CardPreview({
             </Text>
           </View>
         ) : null}
-        <View style={styles.cardMeta}>
+        {Boolean(card.priority || card.isArchived || operationState || card.commentCount ||
+          (appearance.showCardDates && (card.dueAt || card.startAt))) && <View style={styles.cardMeta}>
+          {card.commentCount ? <Text style={[styles.metaText, {color:palette.muted}]}>
+            {formatCountRu(card.commentCount, 'комментарий', 'комментария', 'комментариев')}
+          </Text> : null}
           {appearance.showCardDates && card.startAt ? (
             <Text style={[styles.metaText, { color: palette.muted }]}>
               с {formatCardDate(card.startAt)}
@@ -236,7 +247,7 @@ export function CardPreview({
               {operationState === 'failed' ? 'Нужна проверка' : 'Ждёт подтверждения'}
             </Text>
           ) : null}
-        </View>
+        </View>}
       </View>
     </View>
   );
@@ -250,6 +261,12 @@ export function BoardScreen({ navigation, route }: Props) {
     workspaceRole = 'member',
     accessEpoch = 1,
   } = route.params;
+  const {preferences} = useAppearance();
+  const [finder, setFinder] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [reorder, setReorder] = useState(false);
+  const cardLists = useRef(new Map<string, ScrollView>());
+  const creating = useRef(false);
   const [prioritySort,setPrioritySort]=useState<Record<string,boolean>>({});
   const reorderBusy=useRef(false);
   const canEdit = workspaceRole === 'owner' || workspaceRole === 'member';
@@ -276,6 +293,7 @@ export function BoardScreen({ navigation, route }: Props) {
     pageY: number;
   } | null>(null);
   const [createCardColumnId, setCreateCardColumnId] = useState<string | null>(null);
+  const [quick, setQuick] = useState(false);
   const [newCardTitle, setNewCardTitle] = useState('');
   const [newCardDescription, setNewCardDescription] = useState('');
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -341,6 +359,30 @@ export function BoardScreen({ navigation, route }: Props) {
     ? Math.min(Math.max(width - 68, 258), 310)
     : Math.min(Math.max(width - 48, 282), 370);
   const columnStride = columnWidth + spacing.sm;
+  function jump(index: number) {
+    setFinder(false);
+    columnsScrollRef.current?.scrollTo({x: index * columnStride, animated: !preferences.reduceMotion});
+  }
+  useEffect(() => {
+    if (createCardColumnId && snapshot && !columns.some(column => column.id === createCardColumnId)) {
+      setCreateCardColumnId(null);
+      setQuick(false);
+      setFormError('Колонка удалена. Выберите другую для сохранения черновика.');
+    }
+  }, [columns, createCardColumnId, snapshot]);
+  function toggleComposer(id: string) {
+    if (formBusy) return;
+    if (createCardColumnId && id !== createCardColumnId && (newCardTitle.trim() || newCardDescription.trim())) {
+      setQuick(false);
+      return;
+    }
+    const close = quick && createCardColumnId === id;
+    if (close) { setNewCardTitle(''); setNewCardDescription(''); }
+    else cardLists.current.get(id)?.scrollTo({y:0,animated:false});
+    setFormError(null);
+    setQuick(!close);
+    setCreateCardColumnId(close ? null : id);
+  }
 
   useEffect(() => {
     const focusCardId = route.params.focusCardId;
@@ -366,7 +408,8 @@ export function BoardScreen({ navigation, route }: Props) {
   }
 
   async function submitCard() {
-    if (!canEdit || !createCardColumnId || !newCardTitle.trim() || formBusy) return;
+    if (!canEdit || !createCardColumnId || !newCardTitle.trim() || formBusy || creating.current) return;
+    creating.current = true;
     setFormBusy(true);
     setFormError(null);
     try {
@@ -375,12 +418,14 @@ export function BoardScreen({ navigation, route }: Props) {
         description: newCardDescription || undefined,
         columnId: createCardColumnId,
       });
+      setQuick(false);
       setCreateCardColumnId(null);
       setNewCardTitle('');
       setNewCardDescription('');
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Не удалось создать карточку.');
     } finally {
+      creating.current = false;
       setFormBusy(false);
     }
   }
@@ -628,75 +673,62 @@ export function BoardScreen({ navigation, route }: Props) {
           subtitle={`${formatCountRu(columns.length, 'колонка', 'колонки', 'колонок')} · ${formatCountRu(displayedCards.length, 'карточка', 'карточки', 'карточек')}`}
           onBack={leaveBoard}
           palette={boardPalette}
-          action={(
-            <Button
-              label="История"
-              compact
-              variant="ghost"
-              foregroundColor={boardPalette.muted}
-              onPress={() => navigation.navigate('Activity', {
-                boardId,
-                boardName: snapshot.board.name,
-              })}
-            />
-          )}
+          action={<View style={styles.tools}>
+            <Button compact label="Поиск" variant="ghost" foregroundColor={boardPalette.accent}
+              accessibilityLabel="Найти карточку или перейти к колонке" onPress={() => setFinder(true)} />
+            <Button compact label="•••" variant="ghost" foregroundColor={boardPalette.text}
+              accessibilityLabel="Действия с доской" onPress={() => setMenu(true)} />
+          </View>}
         />
-
         <View style={styles.statusRow}>
-          <View style={styles.statusNotice}>
-            <InlineNotice text={syncText} tone={syncTone} />
-          </View>
+          <Pressable onPress={() => setMenu(true)} accessibilityRole="button"
+            accessibilityLabel={'Синхронизация. ' + syncText + (runtime.lastError ? '. ' + runtime.lastError : '')}
+            style={styles.statusNotice}>
+            <View style={[styles.dot,{backgroundColor: runtime.lastError || syncTone === 'danger' ? colors.danger
+              : syncTone === 'warning' ? colors.warning : syncTone === 'success' ? colors.success : boardPalette.accent}]}/>
+            <Text style={{flex:1,fontSize:12,color:boardPalette.text}} numberOfLines={2}>
+              {runtime.lastError || syncText}
+            </Text>
+          </Pressable>
           {runtime.failedCount && canEdit ? (
             <Button label="Повторить" compact onPress={() => void runtime.retryFailed()} />
           ) : (
-            <Button
-              label="Обновить"
-              compact
-              loading={runtime.refreshing}
-              disabled={!isOnline}
-              onPress={() => void runtime.refresh()}
-            />
+            <Button label="↻" compact variant="ghost" accessibilityLabel="Обновить доску"
+              foregroundColor={boardPalette.text} disabled={!isOnline || runtime.refreshing}
+              loading={runtime.refreshing} onPress={() => void runtime.refresh()}/>
           )}
         </View>
-
-        <View style={styles.boardTools}>
-          <Text style={[styles.dragHint, { color: boardPalette.muted }]}> 
-            {canEdit
-              ? 'Тяните карточку за ≡ к краю экрана, чтобы перейти в соседнюю колонку.'
-              : 'Только чтение: роль гостя не изменяет общую доску.'}
-          </Text>
-          {canEdit ? <Button
-            label="Оформление"
-            compact
-            variant="ghost"
-            foregroundColor={boardPalette.muted}
-            onPress={() => {
-              setAppearanceError(null);
-              setAppearanceModal(true);
-            }}
-          /> : null}
-          <Button
-            label={showArchived ? 'Скрыть архив' : 'Показать архив'}
-            compact
-            variant="ghost"
-            foregroundColor={boardPalette.muted}
-            onPress={() => setShowArchived((current) => !current)}
-          />
-          <Button
-            label={`Скрытые здесь${runtime.locallyHiddenCards.length
-              ? ` (${runtime.locallyHiddenCards.length})`
-              : ''}`}
-            compact
-            variant="ghost"
-            foregroundColor={boardPalette.muted}
-            onPress={() => setShowLocallyHidden(true)}
-          />
-        </View>
       </View>
-
-      {runtime.lastError && !runtime.failedCount ? (
-        <InlineNotice text={runtime.lastError} tone={isOnline ? 'danger' : 'warning'} />
-      ) : null}
+      {formError && !createCardColumnId && !columnModal ? <Pressable onPress={() => setFormError(null)}>
+        <InlineNotice text={formError} tone="danger"/>
+      </Pressable> : null}
+      <FormModal visible={finder} title="Поиск и переход" onClose={() => setFinder(false)}>
+        {finder ? <BoardFinder columns={columns} groups={cardsByColumn} lists={snapshot.checklistsByCardId}
+          jump={jump} open={card => {setFinder(false); setSelectedCardId(card.id);}}/> : null}
+      </FormModal>
+      <FormModal visible={menu} title="Доска" onClose={() => setMenu(false)}>
+        <InlineNotice text={syncText} tone={syncTone}/>
+        {runtime.lastError ? <InlineNotice text={runtime.lastError} tone={isOnline ? 'danger' : 'warning'}/> : null}
+        {runtime.syncMode === 'roaming' && runtime.pendingCount > 0 ?
+          <Text style={{color:colors.muted}}>Подтверждения реле относятся к отправке. Другие устройства уже могут видеть правку.</Text> : null}
+        <Button label="История" onPress={() => {
+          setMenu(false);
+          navigation.navigate('Activity', {boardId, boardName:snapshot.board.name});
+        }}/>
+        <Button label={showArchived ? 'Скрыть архив' : 'Показать архив'}
+          onPress={() => {setShowArchived(value => !value); setMenu(false);}}/>
+        <Button label={'Скрытые здесь · ' + runtime.locallyHiddenCards.length}
+          onPress={() => {setMenu(false); setShowLocallyHidden(true);}}/>
+        {canEdit ? <>
+          <Button label="Оформление" onPress={() => {
+            setMenu(false); setAppearanceError(null); setAppearanceModal(true);
+          }}/>
+          <Button label="Добавить колонку" disabled={!isOnline} onPress={() => {setMenu(false); openCreateColumn();}}/>
+          <Button label={reorder ? 'Убрать стрелки порядка' : 'Показать стрелки порядка'}
+            onPress={() => {setReorder(value => !value); setMenu(false);}}/>
+          <Text style={{color:colors.muted}}>Тяните за ≡ к соседней колонке. ★ меняет только порядок просмотра. Для ручного переноса выключите сортировку.</Text>
+        </> : <Text style={{color:colors.muted}}>Только чтение · гостевой доступ</Text>}
+      </FormModal>
 
       {!columns.length ? (
         <StateView
@@ -712,6 +744,7 @@ export function BoardScreen({ navigation, route }: Props) {
         <ScrollView
           ref={columnsScrollRef}
           horizontal
+          keyboardShouldPersistTaps="handled"
           scrollEnabled={!dragState}
           showsHorizontalScrollIndicator={false}
           snapToInterval={columnWidth + spacing.sm}
@@ -744,6 +777,22 @@ export function BoardScreen({ navigation, route }: Props) {
                     {column.name}
                   </Text>
                   <Text style={[styles.columnCount, { color: boardPalette.muted }]}>{cards.length}</Text>
+                  <Pressable accessibilityRole="button" accessibilityState={{selected:!!prioritySort[column.id]}}
+                    accessibilityLabel={prioritySort[column.id] ? 'Вернуть ручной порядок' : 'По приоритету'}
+                    onPress={() => {
+                      updateDragState(null);
+                      setPrioritySort(current => ({...current, [column.id]:!current[column.id]}));
+                    }} style={styles.columnMenu}>
+                    <Text style={{fontSize:20,color:prioritySort[column.id] ? boardPalette.accent : boardPalette.muted}}>
+                      {prioritySort[column.id] ? '★' : '☆'}
+                    </Text>
+                  </Pressable>
+                  {canEdit ? <Pressable accessibilityRole="button" accessibilityLabel={'Добавить карточку · ' + column.name}
+                    disabled={formBusy} style={styles.columnMenu} onPress={() => toggleComposer(column.id)}>
+                    <Text style={{fontSize:24,color:boardPalette.accent}}>
+                      {quick && createCardColumnId === column.id ? '×' : '+'}
+                    </Text>
+                  </Pressable> : null}
                   {canEdit ? <Pressable
                     onPress={() => openColumnActions(column)}
                     accessibilityRole="button"
@@ -759,22 +808,26 @@ export function BoardScreen({ navigation, route }: Props) {
                     <Text style={[styles.columnMenuText, { color: boardPalette.muted }]}>•••</Text>
                   </Pressable> : null}
                 </View>
-                <Button compact label={prioritySort[column.id]?'★ Сначала важные · вернуть ручной':'☆ По приоритету'} onPress={()=>{updateDragState(null);setPrioritySort(current=>({...current,[column.id]:!current[column.id]}));}}/>
-                {canEdit ? <Button
-                  label="Добавить карточку"
-                  compact
-                  variant="ghost"
-                  onPress={() => {
-                    setFormError(null);
-                    setCreateCardColumnId(column.id);
-                  }}
-                /> : null}
                 <ScrollView
+                  ref={view => {
+                    if (view) cardLists.current.set(column.id, view);
+                    else cardLists.current.delete(column.id);
+                  }}
                   style={styles.cardList}
                   contentContainerStyle={styles.cardListContent}
-                  nestedScrollEnabled
+                  nestedScrollEnabled keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}
                 >
+                  {canEdit && quick && createCardColumnId === column.id ? <View style={{gap:6}}>
+                    <Field label="Новая карточка" value={newCardTitle} autoFocus editable={!formBusy}
+                      returnKeyType="done" onSubmitEditing={() => void submitCard()} onChangeText={setNewCardTitle}/>
+                    {formError ? <InlineNotice text={formError} tone="danger" /> : null}
+                    <View style={styles.tools}>
+                      <Button compact label="Создать" variant="primary" disabled={!newCardTitle.trim()}
+                        loading={formBusy} onPress={() => void submitCard()}/>
+                      <Button compact label="Подробнее" variant="ghost" disabled={formBusy} onPress={() => setQuick(false)}/>
+                    </View>
+                  </View> : null}
                   {cards.map((card,index) => (
                     <CardPreview
                       key={card.id}
@@ -782,7 +835,11 @@ export function BoardScreen({ navigation, route }: Props) {
                       appearance={appearance}
                       palette={boardPalette}
                       operationState={runtime.cardOperationState(card.id)}
-                      draggable={canEdit&&!prioritySort[column.id]} onMoveUp={canEdit&&!prioritySort[column.id]&&index>0?()=>{void moveAdjacent(card,-1);}:undefined} onMoveDown={canEdit&&!prioritySort[column.id]&&index<cards.length-1?()=>{void moveAdjacent(card,1);}:undefined}
+                      draggable={canEdit && !card.isArchived && !prioritySort[column.id]}
+                      onMoveUp={reorder && canEdit && !showArchived && !prioritySort[column.id] && index > 0
+                        ? () => void moveAdjacent(card,-1) : undefined}
+                      onMoveDown={reorder && canEdit && !showArchived && !prioritySort[column.id] && index < cards.length - 1
+                        ? () => void moveAdjacent(card,1) : undefined}
                       onPress={() => setSelectedCardId(card.id)}
                       onDragStart={(pageX, pageY) => startDrag(card, pageX, pageY)}
                       onDragMove={moveDrag}
@@ -853,10 +910,10 @@ export function BoardScreen({ navigation, route }: Props) {
       </FormModal>
 
       <FormModal
-        visible={Boolean(createCardColumnId)}
-        title="Новая карточка"
+        visible={!quick && Boolean(createCardColumnId)}
+        title={columns.find(col => col.id === createCardColumnId)?.name || 'Новая карточка'}
         onClose={() => {
-          if (!formBusy) setCreateCardColumnId(null);
+          if (!formBusy) {setCreateCardColumnId(null); setNewCardTitle(''); setNewCardDescription(''); setFormError(null);}
         }}
       >
         <Field
@@ -932,6 +989,7 @@ export function BoardScreen({ navigation, route }: Props) {
 
       <ColorOverrideProvider colors={boardModalColors}>
         <CardDetailsModal
+          key={selectedCard?.id ?? 'closed'}
           card={selectedCard}
           columns={columns}
           runtime={runtime}
@@ -964,6 +1022,7 @@ export function BoardScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   screen: {
+    gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.xs,
     paddingBottom: spacing.sm,
   },
   statusRow: {
@@ -972,27 +1031,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   boardChrome: {
-    gap: spacing.sm,
-    padding: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.xs,
     borderWidth: 1,
     borderRadius: radius.md,
   },
-  statusNotice: {
-    flex: 1,
-  },
-  boardTools: {
-    minHeight: 36,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  dragHint: {
-    flex: 1,
-    minWidth: '100%',
-    fontSize: 11,
-    lineHeight: 15,
-  },
+  statusNotice: {flex:1, minHeight:42, flexDirection:'row', gap:8, alignItems:'center'},
+  dot: {width:8, height:8, borderRadius:4},
+  tools: {flexDirection:'row', alignItems:'center'},
   hiddenCardRow: {
     minHeight: 48,
     flexDirection: 'row',
@@ -1023,8 +1069,8 @@ const styles = StyleSheet.create({
     minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.xs,
+    gap: 2,
+    paddingLeft: spacing.xs,
   },
   columnTitle: {
     flex: 1,
@@ -1036,8 +1082,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   columnMenu: {
-    minWidth: 34,
-    minHeight: 30,
+    minWidth: 42,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.sm,
@@ -1074,8 +1120,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   dragHandle: {
-    width: 34,
-    height: 34,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.sm,

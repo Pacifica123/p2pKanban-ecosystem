@@ -1,0 +1,53 @@
+schema = 1
+
+[project]
+root = "."
+android_root = "android"
+module = "app"
+
+[build]
+engine = "auto"
+variant = "release"
+abis = ["arm64-v8a", "armeabi-v7a", "x86_64"]
+universal_apk = true
+
+[toolchain]
+# Точные overrides нужны только когда значение нельзя получить ни из проекта,
+# ни из подписанного каталога/trusted probe.
+node = "22.23.1"
+jdk = "17.0.19"
+compile_sdk = 36
+build_tools = "36.0.0"
+# Native layers разрешаются лениво и обычно приходят из trusted probe.
+# ndk = "27.1.12297006"
+# cmake = "3.22.1"
+
+[dependencies]
+install = "auto"
+require_lockfile = true
+
+[policy]
+network = "resolve"
+sandbox = "strict"
+allowed_repositories = [
+  "https://repo.maven.apache.org/",
+  "https://dl.google.com/",
+  "https://registry.npmjs.org/",
+]
+
+# Shell-сборка выбирается только при точном совпадении всех полей signed HostPack.
+# Удалите секцию, чтобы использовать compat/auto без HostPack request.
+#[shell]
+#host_pack = "rn-0.76.1-hermes-legacy-r1"
+#runtime_abi_sha256 = "<64 hexadecimal characters>"
+#hermes_bytecode_abi = "hbc-96"
+#capabilities = ["react-native-safe-area-context@4.12.0"]
+#application_id = "com.example.application"
+#version_code = 1
+#version_name = "1.0"
+#label = "Example"
+
+# Signing mode, identity и certificate policy намеренно задаются через CLI,
+# чтобы секреты и machine-local identity names не копировались вместе с проектом:
+#   --signing dev
+#   --signing release --identity my-release --expect-cert-sha256 <sha256>

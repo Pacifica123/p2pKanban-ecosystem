@@ -1,0 +1,26 @@
+[package]
+name = "rn-apk-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "rn-apk"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+ctrlc.workspace = true
+rn-apk-android = { path = "../rn-apk-android" }
+rn-apk-core = { path = "../rn-apk-core" }
+rn-apk-kit = { path = "../rn-apk-kit" }
+rn-apk-project = { path = "../rn-apk-project" }
+rn-apk-release = { path = "../rn-apk-release" }
+rn-apk-shell = { path = "../rn-apk-shell" }
+rn-apk-signing = { path = "../rn-apk-signing" }
+rn-apk-store = { path = "../rn-apk-store" }
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+url.workspace = true

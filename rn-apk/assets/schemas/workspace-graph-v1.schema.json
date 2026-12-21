@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.workspace-graph/v1",
+  "type": "object",
+  "required": ["schema", "workspaceRoot", "projectPackage", "packages", "sourceRoots", "digest"],
+  "properties": {
+    "schema": {"const": "rn-apk.workspace-graph/v1"},
+    "workspaceRoot": {"type": "string", "minLength": 1},
+    "projectPackage": {"type": "string", "minLength": 1},
+    "packages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "root", "localDependencies"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "root": {"type": "string"},
+          "localDependencies": {"type": "array", "uniqueItems": true, "items": {"type": "string"}}
+        },
+        "additionalProperties": false
+      }
+    },
+    "sourceRoots": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "additionalProperties": false
+}

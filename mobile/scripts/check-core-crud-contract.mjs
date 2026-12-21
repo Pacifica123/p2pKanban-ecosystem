@@ -27,11 +27,11 @@ const packageJson = JSON.parse(read('package.json'));
 const packageLock = JSON.parse(read('package-lock.json'));
 const appJson = JSON.parse(read('app.json'));
 if (
-  packageJson.version !== '2.1.3'
+  packageJson.version !== '2.1.4'
   || packageLock.version !== packageJson.version
   || packageLock.packages?.['']?.version !== packageJson.version
   || appJson.expo.version !== packageJson.version
-  || appJson.expo.android.versionCode !== 35
+  || appJson.expo.android.versionCode !== 36
 ) {
   throw new Error('Версии Android package, lock и Expo не согласованы.');
 }
@@ -215,8 +215,8 @@ requireText('src/features/roaming/nostrRelay.ts', ['RELAY_OPEN_TIMEOUT_MS', 'REL
 requireText('src/features/acceptance/mobileSteps.ts', ['resetNodeReach();']);
 requireText('src/features/settings/SettingsScreen.tsx', ["navigation.navigate('DebugJournal')"]);
 requireText('android/app/build.gradle', [
-  'versionCode 35',
-  'versionName "2.1.3"',
+  'versionCode 36',
+  'versionName "2.1.4"',
 ]);
 
 console.log('OK: Android CRUD, reminders, appearance, roaming, versions and drag contract are aligned');

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.release-budgets/v1",
+  "type": "object",
+  "required": ["schema", "hostId", "planDigest", "maxLauncherStartupMs", "maxColdResolveMs", "maxColdResolveBytes", "maxWarmBuildMs", "maxPeakDiskBytes", "maxPeakRssBytes", "maxLauncherBytes", "maxBaseLayerCompressedBytes", "maxBaseLayerUnpackedBytes"],
+  "properties": {
+    "schema": {"const": "rn-apk.release-budgets/v1"},
+    "hostId": {"type": "string", "minLength": 1},
+    "planDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "maxLauncherStartupMs": {"type": "integer", "minimum": 1},
+    "maxColdResolveMs": {"type": "integer", "minimum": 1},
+    "maxColdResolveBytes": {"type": "integer", "minimum": 1},
+    "maxWarmBuildMs": {"type": "integer", "minimum": 1},
+    "maxPeakDiskBytes": {"type": "integer", "minimum": 1},
+    "maxPeakRssBytes": {"type": "integer", "minimum": 1},
+    "maxLauncherBytes": {"type": "integer", "minimum": 1},
+    "maxBaseLayerCompressedBytes": {"type": "integer", "minimum": 1},
+    "maxBaseLayerUnpackedBytes": {"type": "integer", "minimum": 1}
+  },
+  "additionalProperties": false
+}

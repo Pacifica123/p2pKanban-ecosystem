@@ -3,6 +3,7 @@ import {StyleSheet, View} from 'react-native';
 import {CardPreview} from './BoardScreen';
 import {Button} from '../../shared/ui/primitives';
 
+jest.mock('../appearance/AppearanceProvider',()=>({useAppearance:()=>({preferences:{}})}));
 jest.mock('@react-navigation/native',()=>({}));
 jest.mock('../../app/NetworkProvider',()=>({}));
 jest.mock('../../app/ColorOverrideProvider',()=>({}));

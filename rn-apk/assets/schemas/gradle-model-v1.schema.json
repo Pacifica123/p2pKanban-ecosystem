@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.gradle-model/v1",
+  "type": "object",
+  "required": ["schema", "adapter", "rootProject", "modules"],
+  "properties": {
+    "schema": {"const": "rn-apk.gradle-model/v1"},
+    "adapter": {
+      "type": "object",
+      "required": ["id", "agpFamily", "artifactSha256"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "agpFamily": {"type": "string", "minLength": 1},
+        "artifactSha256": {"$ref": "#/$defs/sha256"}
+      },
+      "additionalProperties": false
+    },
+    "rootProject": {"type": "string", "minLength": 1},
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/module"}
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"},
+    "filter": {
+      "type": "object",
+      "required": ["kind", "value"],
+      "properties": {
+        "kind": {"type": "string", "minLength": 1},
+        "value": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "required": ["kind", "path", "filters", "universal"],
+      "properties": {
+        "kind": {"enum": ["apk", "bundle"]},
+        "path": {"type": "string", "minLength": 1},
+        "metadataFile": {"type": ["string", "null"]},
+        "filters": {"type": "array", "items": {"$ref": "#/$defs/filter"}},
+        "universal": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "variant": {
+      "type": "object",
+      "required": ["name", "debuggable", "assembleTask", "compileSdk", "minSdk", "targetSdk", "buildTools", "abiFilters", "nativeBuild", "newArchitecture", "outputs"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "debuggable": {"type": "boolean"},
+        "applicationId": {"type": ["string", "null"]},
+        "assembleTask": {"type": "string", "pattern": "^:"},
+        "bundleTask": {"type": ["string", "null"]},
+        "compileSdk": {"type": "integer", "minimum": 1},
+        "minSdk": {"type": "integer", "minimum": 1},
+        "targetSdk": {"type": "integer", "minimum": 1},
+        "buildTools": {"type": "string", "minLength": 1},
+        "ndk": {"type": ["string", "null"]},
+        "cmake": {"type": ["string", "null"]},
+        "abiFilters": {"type": "array", "uniqueItems": true, "items": {"enum": ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]}},
+        "hermesEnabled": {"type": ["boolean", "null"]},
+        "nativeBuild": {"type": "boolean"},
+        "newArchitecture": {"type": "boolean"},
+        "outputs": {"type": "array", "items": {"$ref": "#/$defs/output"}}
+      },
+      "additionalProperties": false
+    },
+    "module": {
+      "type": "object",
+      "required": ["name", "projectPath", "directory", "kind", "variants"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "projectPath": {"type": "string", "pattern": "^:"},
+        "directory": {"type": "string"},
+        "kind": {"enum": ["application", "library"]},
+        "variants": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/variant"}}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

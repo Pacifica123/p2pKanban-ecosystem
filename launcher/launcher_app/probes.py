@@ -119,6 +119,8 @@ def _pacman_package(name: str) -> Callable[[Run, dict], dict]:
 
 
 PROBES: dict[str, Callable[[Run, dict], dict]] = {
+    "linux-x86_64": lambda run, host: {"ok": "linux" in host["tags"] and platform.machine() == "x86_64",
+                                     "detail": platform.machine(), "hint": None},
     "python3.11": _python,
     "docker": _docker,
     "git": _which("git", "нужен git"),

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.signing-identity/v1",
+  "type": "object",
+  "required": ["schema", "name", "material", "developmentOnly"],
+  "properties": {
+    "schema": {"const": "rn-apk.signing-identity/v1"},
+    "name": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,80}$"},
+    "material": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "keystore", "storeType", "alias", "secretFile"],
+          "properties": {
+            "kind": {"const": "keystore"},
+            "keystore": {"type": "string", "minLength": 1},
+            "storeType": {"enum": ["jks", "pkcs12"]},
+            "alias": {"type": "string", "minLength": 1},
+            "secretFile": {"type": "string", "minLength": 1}
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "privateKey", "certificate"],
+          "properties": {
+            "kind": {"const": "pkcs8-x509"},
+            "privateKey": {"type": "string", "minLength": 1},
+            "certificate": {"type": "string", "minLength": 1},
+            "secretFile": {"type": ["string", "null"]}
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "certificateSha256": {"type": ["string", "null"], "pattern": "^[0-9a-fA-F:]{64,95}$"},
+    "developmentOnly": {"type": "boolean"}
+  },
+  "additionalProperties": false
+}

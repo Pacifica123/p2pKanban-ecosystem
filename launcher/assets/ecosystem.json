@@ -41,12 +41,12 @@
         "android"
       ],
       "versionSource": "mobile/package.json#version",
-      "entry": "npm ci && npm run apk",
+      "entry": "python -B tools/ecosystem/lab.py build",
       "docs": "mobile/README.md",
       "requires": [],
       "install": [
         "Скачать APK последней сборки на телефон и установить (разрешить установку из этого источника).",
-        "Сборка из исходников: из каталога mobile/ — npm ci && npm run apk."
+        "Lab ARM64 из копии UserTestSpace через rn-apk. Обычный Android из expo.dev, профиль preview."
       ],
       "distribution": "apk",
       "eas": {
@@ -54,6 +54,12 @@
         "slug": "p2pkanban-mobile",
         "projectId": "19e01039-73f2-4df3-ac5b-ebe8a587b807",
         "profile": "preview"
+      },
+      "lab": {
+        "applicationId": "dev.p2pkanban.mobile.lab",
+        "identity": "p2pkanban-lab",
+        "abi": "arm64-v8a",
+        "certificateSha256": "5dbc0deded1a35a604c363a8fdba5f0436b4b4b50d33edbd43a40ffd1c0741be"
       }
     },
     {
@@ -98,6 +104,27 @@
       ],
       "install": [
         "python3 devctl/devctl.py self install"
+      ],
+      "audience": "developer"
+    },
+    {
+      "id": "rn-apk",
+      "dir": "rn-apk",
+      "summary": "Сборка и подпись Android Lab из расходуемой копии mobile.",
+      "formerRepository": "rnapk",
+      "role": "Сборщик React Native для Linux x86_64 с отдельным хранилищем инструментов и ключей.",
+      "platforms": [
+        "linux"
+      ],
+      "versionSource": "rn-apk/Cargo.toml#workspace.package.version",
+      "entry": "rn-apk --version",
+      "docs": "rn-apk/README.md",
+      "requires": [
+        "python3.11",
+        "linux-x86_64"
+      ],
+      "install": [
+        "Из расходуемой копии rn-apk/ выполнить cargo install --locked --path crates/rn-apk-cli либо установить проверенный бинарник P16."
       ],
       "audience": "developer"
     },

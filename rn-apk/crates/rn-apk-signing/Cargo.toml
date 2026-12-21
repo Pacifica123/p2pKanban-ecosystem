@@ -1,0 +1,18 @@
+[package]
+name = "rn-apk-signing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+hex.workspace = true
+rn-apk-android = { path = "../rn-apk-android" }
+rn-apk-core = { path = "../rn-apk-core" }
+rn-apk-store = { path = "../rn-apk-store" }
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[dev-dependencies]
+zip.workspace = true

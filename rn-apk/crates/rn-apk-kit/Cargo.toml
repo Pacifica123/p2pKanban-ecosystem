@@ -1,0 +1,23 @@
+[package]
+name = "rn-apk-kit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+rn-apk-core = { path = "../rn-apk-core" }
+rn-apk-project = { path = "../rn-apk-project" }
+rn-apk-store = { path = "../rn-apk-store" }
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+base64.workspace = true
+ed25519-dalek.workspace = true
+flate2.workspace = true
+tar.workspace = true

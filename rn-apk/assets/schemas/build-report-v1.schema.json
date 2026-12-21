@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.build-report/v1",
+  "type": "object",
+  "required": ["schema", "buildId", "finalPlanDigest", "sourceDigest", "snapshotDigest", "workspaceGraph", "metro", "verification", "distributionClass", "reproducibility"],
+  "properties": {
+    "schema": {"const": "rn-apk.build-report/v1"},
+    "buildId": {"type": "string", "minLength": 1},
+    "engine": {"enum": ["shell"]},
+    "bootstrapPlanDigest": {"$ref": "#/$defs/sha256"},
+    "finalPlanDigest": {"$ref": "#/$defs/sha256"},
+    "sourceDigest": {"$ref": "#/$defs/sha256"},
+    "snapshotDigest": {"$ref": "#/$defs/sha256"},
+    "gradleModelSha256": {"$ref": "#/$defs/sha256"},
+    "workspaceGraph": {"type": "object"},
+    "metro": {"type": "object"},
+    "androidBuild": {"type": "object"},
+    "collectedOutputs": {"type": "object"},
+    "normalizedApk": {"type": "object"},
+    "nativePlan": {"type": "object"},
+    "shellBuild": {"type": "object"},
+    "verification": {"type": "object"},
+    "distributionClass": {"enum": ["development", "publishable"]},
+    "reproducibility": {"enum": ["strict", "best-effort", "off"]}
+  },
+  "oneOf": [
+    {"required": ["bootstrapPlanDigest", "gradleModelSha256", "androidBuild", "collectedOutputs", "normalizedApk", "nativePlan"]},
+    {"required": ["engine", "shellBuild"]}
+  ],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "additionalProperties": false
+}

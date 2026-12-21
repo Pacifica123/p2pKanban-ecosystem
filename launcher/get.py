@@ -36,7 +36,7 @@ from pathlib import Path
 
 REPOSITORY = "Pacifica123/p2pKanban-ecosystem"
 BRANCH = "main"
-DIRECTIONS = ("web", "mobile", "abl", "devctl", "launcher", "pwa", "network")
+DIRECTIONS = ("web", "mobile", "abl", "devctl", "launcher", "pwa", "network", "rn-apk")
 ARCHIVE_MARKER = ".launcher-archive.json"
 USER_AGENT = "p2pkanban-launcher-get"
 

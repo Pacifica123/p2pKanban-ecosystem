@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.build-plan/v1",
+  "type": "object",
+  "required": ["schema", "body", "digest"],
+  "properties": {
+    "schema": {"const": "rn-apk.build-plan/v1"},
+    "body": {"type": "object"},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "additionalProperties": false
+}
+

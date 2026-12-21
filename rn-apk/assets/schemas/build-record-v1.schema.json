@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.build-record/v1",
+  "type": "object",
+  "required": ["schema", "buildId", "createdAtUnix", "engine", "planDigest", "outputDirectory", "apk", "apkSha256", "buildReport", "provenance"],
+  "properties": {
+    "schema": {"const": "rn-apk.build-record/v1"},
+    "buildId": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+    "createdAtUnix": {"type": "integer", "minimum": 1},
+    "engine": {"enum": ["compat", "shell"]},
+    "planDigest": {"$ref": "#/$defs/sha256"},
+    "outputDirectory": {"type": "string", "minLength": 1},
+    "apk": {"type": "string", "minLength": 1},
+    "apkSha256": {"$ref": "#/$defs/sha256"},
+    "buildReport": {"type": "string", "minLength": 1},
+    "provenance": {"type": "string", "minLength": 1}
+  },
+  "$defs": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+  "additionalProperties": false
+}

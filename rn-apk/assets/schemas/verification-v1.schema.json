@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.verification/v1",
+  "type": "object",
+  "required": ["schema", "apkSha256", "certificateSha256", "aligned", "verifiedV1", "verifiedV2", "verifiedV3", "verifiedV31"],
+  "properties": {
+    "schema": {"const": "rn-apk.verification/v1"},
+    "apkSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "certificateSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "aligned": {"const": true},
+    "verifiedV1": {"type": "boolean"},
+    "verifiedV2": {"type": "boolean"},
+    "verifiedV3": {"type": "boolean"},
+    "verifiedV31": {"type": "boolean"}
+  },
+  "additionalProperties": false
+}

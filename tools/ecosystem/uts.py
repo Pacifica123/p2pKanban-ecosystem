@@ -291,6 +291,7 @@ def host_facts() -> dict:
         "cargo": ["cargo", "--version"], "rustc": ["rustc", "--version"], "docker": ["docker", "--version"],
         "adb": ["adb", "version"], "java": ["java", "-version"], "pacman": ["pacman", "--version"],
         "devctl": ["devctl", "--version"],
+        "rn-apk": [os.environ.get("RN_APK_BIN", "rn-apk"), "--version"],
     }
     tools = {}
     for name, command in probes.items():
@@ -514,7 +515,13 @@ def probe_mobile_versions(check: Check, ctx: ProbeContext) -> ProbeOutcome:
 def probe_mobile_device(check: Check, ctx: ProbeContext) -> ProbeOutcome:
     source = mobile_source(ctx.root)
     version, code = source["app.json"], source["app.json versionCode"]
+    channel = os.environ.get("P2PKANBAN_ANDROID_CHANNEL", "lab")
+    if channel not in {"lab", "expo"}:
+        return ProbeOutcome("FAIL", "P2PKANBAN_ANDROID_CHANNEL должен быть lab или expo")
     package = source["applicationId"]
+    if channel == "lab":
+        components = json.loads((ctx.root / "ecosystem.json").read_text())["components"]
+        package = next(c["lab"]["applicationId"] for c in components if c["id"] == "mobile")
     deployed: list[dict] = []
     apk_dir = ctx.root / "mobile/dist"
     for apk in sorted(apk_dir.glob("*.apk")) if apk_dir.is_dir() else []:
@@ -540,7 +547,7 @@ def probe_mobile_device(check: Check, ctx: ProbeContext) -> ProbeOutcome:
             _, dump = capture(["adb", "-s", serial, "shell", "dumpsys", "package", package], timeout=60)
             ctx.log(f"$ adb -s {serial} shell dumpsys package {package} (фрагмент)\n" +
                     "\n".join(l for l in dump.splitlines() if re.search(r"versionCode|versionName|lastUpdateTime|firstInstallTime", l)) + "\n")
-            where = f"телефон {first_line(model) or serial}"
+            where = f"телефон {first_line(model) or serial} · {package}"
             found_code = re.search(r"versionCode=(\d+)", dump)
             found_name = re.search(r"versionName=(\S+)", dump)
             updated = re.search(r"lastUpdateTime=([0-9: -]+)", dump)
@@ -552,6 +559,8 @@ def probe_mobile_device(check: Check, ctx: ProbeContext) -> ProbeOutcome:
             device_code = int(found_code.group(1))
             relation = "match" if device_code == code else "behind" if device_code < code else "ahead"
             detail = f"обновлено {updated.group(1).strip()}" if updated else ""
+            if relation == "match" and (not found_name or found_name.group(1) != version):
+                relation = "different"
             if relation == "match":
                 detail += "; совпадение по versionCode (сборки с одинаковым versionCode неразличимы)"
             elif relation == "behind":
@@ -562,6 +571,8 @@ def probe_mobile_device(check: Check, ctx: ProbeContext) -> ProbeOutcome:
         if verdicts:
             if "match" in verdicts:
                 status, reason = "PASS", f"на телефоне versionCode {code}, как в исходниках"
+            elif "different" in verdicts:
+                status, reason = "FAIL", f"{package} имеет другой versionName"
             elif "behind" in verdicts:
                 status, reason = "FAIL", f"телефон отстаёт: стоит {', '.join(d['version'] for d in deployed if d['relation'] == 'behind')}, в исходниках {version} ({code})"
             elif "ahead" in verdicts:
@@ -570,7 +581,7 @@ def probe_mobile_device(check: Check, ctx: ProbeContext) -> ProbeOutcome:
                 status, reason = "FAIL", f"{package} не установлен на подключённом телефоне"
     if status == "BLOCKED":
         deployed.append({"where": "телефон", "version": None, "build": None, "relation": "unknown", "detail": reason})
-    record_version(ctx, "mobile", {"version": f"{version} ({code})"}, deployed)
+    record_version(ctx, "mobile", {"version": f"{version} ({code})", "applicationId": package}, deployed)
     return ProbeOutcome(status, reason)
 
 
@@ -665,7 +676,22 @@ def probe_devctl_installed(check: Check, ctx: ProbeContext) -> ProbeOutcome:
     return ProbeOutcome("WARN", f"установлен devctl {installed or '?'}, в исходниках {version}: {RELATION_RU[relation]}")
 
 
+def probe_rn_apk_installed(check: Check, ctx: ProbeContext) -> ProbeOutcome:
+    import tomllib
+    src = tomllib.loads((ctx.root / "rn-apk/Cargo.toml").read_text())["workspace"]["package"]["version"]
+    binary = os.environ.get("RN_APK_BIN", "rn-apk")
+    code, out = capture([binary, "--version"])
+    actual = out.strip().removeprefix("rn-apk ") if code == 0 else None
+    relation = "missing" if actual is None else "match" if actual == src else "different"
+    record_version(ctx, "rn-apk", {"version": src}, [
+        {"where": binary, "version": actual, "build": None, "relation": relation}])
+    if actual is None:
+        return ProbeOutcome("BLOCKED", "Нет доступной команды rn-apk")
+    return ProbeOutcome("PASS" if actual == src else "WARN", f"CLI {actual}, исходники {src}")
+
+
 PROBES: dict[str, Callable] = {
+    "rn-apk-installed": probe_rn_apk_installed,
     "web-node": probe_web_node,
     "web-node-build": probe_web_node_build,
     "mobile-versions": probe_mobile_versions,
@@ -1364,7 +1390,7 @@ def self_test() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--only", help="направления через запятую (ecosystem,web,mobile,abl,devctl)")
+    parser.add_argument("--only", help="направления через запятую (ecosystem,web,mobile,abl,devctl,rn-apk,launcher,pwa,network)")
     parser.add_argument("--skip", default="", help="уровни через запятую: static,build,host,device,manual")
     parser.add_argument("--allow-network", action="store_true", help="разрешить npm и UTS abl докачать зависимости")
     parser.add_argument("--no-runtime", action="store_true", help="UTS abl без запуска окна (нет графической сессии)")

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.normalized-apk/v1",
+  "type": "object",
+  "required": ["schema", "path", "sha256", "sourceSha256", "conversion", "qualifier"],
+  "properties": {
+    "schema": {"const": "rn-apk.normalized-apk/v1"},
+    "path": {"type": "string", "minLength": 1},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "sourceSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "conversion": {"enum": ["direct-single", "direct-universal", "selected-output", "bundletool-universal"]},
+    "qualifier": {"type": "string", "pattern": "^[a-z0-9_-]+$"}
+  },
+  "additionalProperties": false
+}

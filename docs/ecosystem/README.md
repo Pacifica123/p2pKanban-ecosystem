@@ -17,6 +17,7 @@
 | [presuppositions.md](presuppositions.md) | Зачем экосистема одна: мотивы и исходные допущения |
 | [principles.md](principles.md) | По каким правилам направления живут вместе |
 | [boundaries.md](boundaries.md) | Что принадлежит направлению, что общему слою, какие контракты их связывают |
+| [rn-apk.md](rn-apk.md) | Установка P16, подпись, сборка Android Lab из UserTestSpace после devctl |
 | [devctl.md](devctl.md) | Как devctl ведёт патчи по всей экосистеме |
 | [v3/README.md](v3/README.md) | Текущая сессия v3, организация фронтов, первый цикл и адреса плана |
 | [development.md](development.md) | Как готовить патч; обязательное обновление доски |

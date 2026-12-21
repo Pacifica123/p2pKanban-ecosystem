@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.hostpack/v1",
+  "type": "object",
+  "required": ["schema", "profileId", "runtimeAbiSha256", "schemaVersion", "entries"],
+  "properties": {
+    "schema": {"const": "rn-apk.hostpack/v1"},
+    "profileId": {"type": "string", "minLength": 1},
+    "runtimeAbiSha256": {"$ref": "#/$defs/sha256"},
+    "schemaVersion": {"type": "integer", "minimum": 1},
+    "entries": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/entry"}}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "entry": {
+      "type": "object",
+      "required": ["source", "destination", "sha256", "size"],
+      "properties": {
+        "source": {"type": "string", "minLength": 1},
+        "destination": {"type": "string", "minLength": 1},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "size": {"type": "integer", "minimum": 1}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

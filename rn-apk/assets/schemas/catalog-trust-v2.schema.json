@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.trust/v2",
+  "type": "object",
+  "required": ["schema", "root_id", "sequence", "minimum_sequence", "threshold", "keys"],
+  "properties": {
+    "schema": {"const": "rn-apk.trust/v2"},
+    "root_id": {"type": "string", "minLength": 1},
+    "sequence": {"type": "integer", "minimum": 1},
+    "minimum_sequence": {"type": "integer", "minimum": 0},
+    "threshold": {"type": "integer", "minimum": 1},
+    "keys": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string", "minLength": 1}}
+  },
+  "additionalProperties": false
+}

@@ -19,3 +19,11 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+
+# Lab release outputs and signing material belong outside the workspace.
+*.apk
+*.p12
+*.jks
+p2pKanban-lab-password.txt
+p2pKanban-Lab-keystore.zip
+p2pKanban-Lab-password.zip

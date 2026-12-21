@@ -1,0 +1,149 @@
+import groovy.json.JsonOutput
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+// This source is packaged as a signed GradleProbe capsule. The launcher binds
+// its SHA-256 into -PrnApkAdapterSha256 and rejects any catalog/inventory drift.
+
+def requiredProperty = { String name ->
+    def value = gradle.startParameter.projectProperties[name]
+    if (value == null || value.toString().isEmpty()) {
+        throw new GradleException("rn-apk probe property ${name} is required")
+    }
+    value.toString()
+}
+
+def scalar = { value ->
+    if (value == null) return null
+    if (value.metaClass.hasProperty(value, "apiLevel")) return value.apiLevel as Integer
+    def match = value.toString() =~ /([0-9]+)/
+    match.find() ? match.group(1).toInteger() : null
+}
+
+def relative = { File root, File value ->
+    def rootPath = root.toPath().toAbsolutePath().normalize()
+    def valuePath = value.toPath().toAbsolutePath().normalize()
+    if (!valuePath.startsWith(rootPath)) {
+        throw new GradleException("rn-apk probe output escapes root project")
+    }
+    rootPath.relativize(valuePath).toString().replace(File.separatorChar, '/' as char)
+}
+
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    if (root.tasks.findByName("rnApkWriteModel") != null) {
+        throw new GradleException("project already defines reserved task rnApkWriteModel")
+    }
+    root.tasks.register("rnApkWriteModel") {
+        group = "rn-apk"
+        description = "Writes the read-only rn-apk Android model"
+        doLast {
+            def adapterId = requiredProperty("rnApkAdapterId")
+            def adapterSha = requiredProperty("rnApkAdapterSha256")
+            def destination = new File(requiredProperty("rnApkModelOutput"))
+            def modules = []
+            def detectedAgpVersion = null
+
+            root.allprojects.sort { left, right -> left.path <=> right.path }.each { project ->
+                if (!project.plugins.hasPlugin("com.android.application")) return
+                def android = project.extensions.findByName("android")
+                if (android == null) return
+                try {
+                    def versionClass = Class.forName("com.android.Version", false, android.class.classLoader)
+                    detectedAgpVersion = versionClass
+                        .getField("ANDROID_GRADLE_PLUGIN_VERSION")
+                        .get(null)
+                        .toString()
+                } catch (ignored) {
+                    detectedAgpVersion = detectedAgpVersion ?: "unknown"
+                }
+                def defaultConfig = android.defaultConfig
+                def defaultAbis = []
+                try {
+                    defaultAbis.addAll(defaultConfig.ndk.abiFilters.collect { it.toString() })
+                } catch (ignored) {
+                    // Empty means AGP did not constrain ABI filters.
+                }
+                def variants = []
+                android.applicationVariants.all { variant ->
+                    def variantName = variant.name.toString()
+                    def capitalized = variantName.substring(0, 1).toUpperCase(Locale.ROOT) + variantName.substring(1)
+                    def outputs = []
+                    def metadata = new File(project.buildDir, "outputs/apk/${variantName}/output-metadata.json")
+                    variant.outputs.each { output ->
+                        def filters = []
+                        try {
+                            output.filters.each { filter ->
+                                filters << [kind: filter.filterType.toString(), value: filter.identifier.toString()]
+                            }
+                        } catch (ignored) {
+                            // The structured AGP output-metadata.json remains authoritative.
+                        }
+                        def outputFile = output.outputFile as File
+                        outputs << [
+                            kind: "apk",
+                            path: relative(root.projectDir, outputFile),
+                            metadataFile: relative(root.projectDir, metadata),
+                            filters: filters,
+                            universal: filters.isEmpty() || filters.any { it.value.equalsIgnoreCase("universal") }
+                        ]
+                    }
+                    def bundleTask = project.tasks.findByName("bundle${capitalized}")
+                    if (bundleTask != null) {
+                        def bundle = new File(project.buildDir, "outputs/bundle/${variantName}/${project.name}-${variantName}.aab")
+                        outputs << [kind: "bundle", path: relative(root.projectDir, bundle), filters: [], universal: true]
+                    }
+                    def ndkVersion = null
+                    def cmakeVersion = null
+                    try { ndkVersion = android.ndkVersion?.toString() } catch (ignored) {}
+                    try { cmakeVersion = android.externalNativeBuild?.cmake?.version?.toString() } catch (ignored) {}
+                    def newArchitecture = project.findProperty("newArchEnabled")?.toString()?.toBoolean() ?: false
+                    def hermes = project.findProperty("hermesEnabled")
+                    variants << [
+                        name: variantName,
+                        debuggable: variant.buildType.debuggable as Boolean,
+                        applicationId: variant.applicationId?.toString(),
+                        assembleTask: variant.assembleProvider.get().path,
+                        bundleTask: bundleTask?.path,
+                        compileSdk: scalar(android.compileSdkVersion),
+                        minSdk: scalar(variant.mergedFlavor.minSdkVersion ?: defaultConfig.minSdkVersion),
+                        targetSdk: scalar(variant.mergedFlavor.targetSdkVersion ?: defaultConfig.targetSdkVersion),
+                        buildTools: android.buildToolsVersion.toString(),
+                        ndk: ndkVersion,
+                        cmake: cmakeVersion,
+                        abiFilters: defaultAbis.sort(),
+                        hermesEnabled: hermes == null ? null : hermes.toString().toBoolean(),
+                        nativeBuild: cmakeVersion != null || newArchitecture,
+                        newArchitecture: newArchitecture,
+                        outputs: outputs
+                    ]
+                }
+                modules << [
+                    name: project.name,
+                    projectPath: project.path,
+                    directory: relative(root.projectDir, project.projectDir),
+                    kind: "application",
+                    variants: variants.sort { left, right -> left.name <=> right.name }
+                ]
+            }
+            if (modules.isEmpty()) {
+                throw new GradleException("rn-apk found no com.android.application module")
+            }
+            def model = [
+                schema: "rn-apk.gradle-model/v1",
+                adapter: [id: adapterId, agpFamily: detectedAgpVersion ?: "unknown", artifactSha256: adapterSha],
+                rootProject: root.name,
+                modules: modules
+            ]
+            destination.parentFile.mkdirs()
+            def temporary = new File(destination.parentFile, ".${destination.name}.${UUID.randomUUID()}.tmp")
+            temporary.setText(JsonOutput.prettyPrint(JsonOutput.toJson(model)), "UTF-8")
+            try {
+                Files.move(temporary.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary.toPath(), destination.toPath())
+            }
+        }
+    }
+}
+

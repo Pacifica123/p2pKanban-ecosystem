@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.metro-result/v1",
+  "type": "object",
+  "required": ["schema", "bundle", "assets", "hermes"],
+  "properties": {
+    "schema": {"const": "rn-apk.metro-result/v1"},
+    "bundle": {"type": "object"},
+    "assets": {"type": "array"},
+    "hermes": {"type": "object"}
+  },
+  "additionalProperties": false
+}
+

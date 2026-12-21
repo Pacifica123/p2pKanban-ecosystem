@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.provenance/v1",
+  "type": "object",
+  "required": ["schema", "buildId", "sourceDigest", "planDigest", "toolObjects", "dependencyLocks", "networkPolicy", "sandbox", "signingCertificateSha256", "apkSha256", "conversionPath", "workspaceGraphDigest"],
+  "properties": {
+    "schema": {"const": "rn-apk.provenance/v1"},
+    "buildId": {"type": "string", "minLength": 1},
+    "sourceDigest": {"$ref": "#/$defs/sha256"},
+    "planDigest": {"$ref": "#/$defs/sha256"},
+    "toolObjects": {"type": "array", "minItems": 1, "items": {"type": "object"}},
+    "dependencyLocks": {"type": "array", "minItems": 1, "items": {"type": "object"}},
+    "networkPolicy": {"enum": ["none", "resolve", "build"]},
+    "sandbox": {"enum": ["strict", "standard", "off"]},
+    "signingCertificateSha256": {"$ref": "#/$defs/sha256"},
+    "apkSha256": {"$ref": "#/$defs/sha256"},
+    "conversionPath": {"enum": ["direct-single", "direct-universal", "selected-output", "bundletool-universal", "shell-direct-aapt2"]},
+    "workspaceGraphDigest": {"$ref": "#/$defs/sha256"},
+    "runtimeInventorySha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "additionalProperties": false
+}

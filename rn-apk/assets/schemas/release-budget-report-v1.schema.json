@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.release-budget-report/v1",
+  "type": "object",
+  "required": ["schema", "hostId", "planDigest", "passed", "violations"],
+  "properties": {
+    "schema": {"const": "rn-apk.release-budget-report/v1"},
+    "hostId": {"type": "string", "minLength": 1},
+    "planDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "passed": {"type": "boolean"},
+    "violations": {"type": "array", "items": {"type": "object"}}
+  },
+  "additionalProperties": false
+}

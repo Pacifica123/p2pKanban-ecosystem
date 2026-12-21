@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.collected-outputs/v1",
+  "type": "object",
+  "required": ["schema", "apks", "bundles"],
+  "properties": {
+    "schema": {"const": "rn-apk.collected-outputs/v1"},
+    "apks": {"type": "array", "items": {"$ref": "#/$defs/apk"}},
+    "bundles": {"type": "array", "items": {"$ref": "#/$defs/bundle"}}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "base": {
+      "type": "object",
+      "required": ["path", "module", "variant", "sha256", "size"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "module": {"type": "string", "minLength": 1},
+        "variant": {"type": "string", "minLength": 1},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "size": {"type": "integer", "minimum": 1}
+      }
+    },
+    "apk": {
+      "allOf": [
+        {"$ref": "#/$defs/base"},
+        {
+          "type": "object",
+          "required": ["filters", "universal"],
+          "properties": {
+            "filters": {"type": "array", "items": {"type": "object"}},
+            "universal": {"type": "boolean"}
+          }
+        }
+      ]
+    },
+    "bundle": {"$ref": "#/$defs/base"}
+  },
+  "additionalProperties": false
+}

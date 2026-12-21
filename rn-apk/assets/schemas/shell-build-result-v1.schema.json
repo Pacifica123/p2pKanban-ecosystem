@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.shell-build-result/v1",
+  "type": "object",
+  "required": ["schema", "apk", "apkSha256", "runtimeInventorySha256", "entries", "aapt2Stdout", "aapt2Stderr"],
+  "properties": {
+    "schema": {"const": "rn-apk.shell-build-result/v1"},
+    "apk": {"type": "string", "minLength": 1},
+    "apkSha256": {"$ref": "#/$defs/sha256"},
+    "runtimeInventorySha256": {"$ref": "#/$defs/sha256"},
+    "entries": {"type": "integer", "minimum": 1},
+    "aapt2Stdout": {"type": "string"},
+    "aapt2Stderr": {"type": "string"}
+  },
+  "$defs": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+  "additionalProperties": false
+}

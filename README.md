@@ -1,6 +1,6 @@
 # p2pKanban — экосистема
 
-Один репозиторий, семь самостоятельных направлений. Снаружи это одно место,
+Один репозиторий, восемь самостоятельных направлений. Снаружи это одно место,
 где живёт весь канбан; внутри каждое направление остаётся собой: со своим
 стеком, своими командами, своей документацией и своей философией.
 
@@ -9,8 +9,9 @@
 | [`web/`](web/README.md) | web | Self-hosted узел: React/Vite + Rust/Axum + PostgreSQL в Docker | `cd web && python bootstrap.py` |
 | [`network/`](network/README.md) | Network | Движок, эталон r87 и испытания L0–L6 | `cd network && python -B lab.py serve --open` |
 | [`pwa/`](pwa/README.md) | PWA | Браузерная реплика с автономным журналом | `cd pwa && python -B start.py --usb` |
-| [`mobile/`](mobile/README.md) | Android | React Native/Expo-клиент, local-first + Nostr roaming | [expo.dev](https://expo.dev/), профиль `preview` |
+| [`mobile/`](mobile/README.md) | Android | React Native/Expo-клиент, local-first + Nostr roaming | [Lab ARM64](docs/ecosystem/rn-apk.md) или [expo.dev](https://expo.dev/), профиль `preview` |
 | [`abl/`](abl/README.md) | Arch-based Linux | Нативный Tauri 2 + Rust + SQLite клиент без Docker | `cd abl && python3 -B tools/uts_verify.py` |
+| [`rn-apk/`](docs/ecosystem/rn-apk.md) | rn-apk P16 | Сборщик Android Lab на Linux x86_64 | `python -B tools/ecosystem/lab.py build` |
 | [`devctl/`](devctl/README.md) | devctl | Конвейер zip-патчей для всех направлений | `python3 devctl/devctl.py self install` |
 | [`launcher/`](launcher/README.md) | launcher | Лаунчер экосистемы: витрина приложений, установка, обновление и сверка с `main` своими командами направлений ([E-ADR-004](docs/ecosystem/adr/E-ADR-004-ecosystem-launcher.md)) | `sh launcher/install.sh` (Windows: `launcher\install.bat`), затем `python launcher/launcher.py` |
 

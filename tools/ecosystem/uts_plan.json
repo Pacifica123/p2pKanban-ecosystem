@@ -548,7 +548,7 @@
         },
         {
           "id": "device",
-          "title": "На телефоне стоит сборка из этого дерева",
+          "title": "Телефон · версия Lab (для Expo задайте P2PKANBAN_ANDROID_CHANNEL=expo)",
           "level": "device",
           "probe": "mobile-device"
         }
@@ -652,6 +652,30 @@
           "level": "host",
           "gate": false,
           "probe": "devctl-installed"
+        }
+      ]
+    },
+    {
+      "id": "rn-apk",
+      "title": "rn-apk",
+      "dir": ".",
+      "checks": [
+        {
+          "id": "source",
+          "title": "Срез P16 и профиль Android Lab",
+          "level": "static",
+          "run": [
+            "{python}",
+            "-B",
+            "tools/ecosystem/check_lab.py"
+          ]
+        },
+        {
+          "id": "installed",
+          "title": "Установленный rn-apk P16",
+          "level": "host",
+          "gate": false,
+          "probe": "rn-apk-installed"
         }
       ]
     },

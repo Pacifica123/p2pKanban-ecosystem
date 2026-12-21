@@ -29,6 +29,7 @@ NAMES = {
     "launcher": ("Лаунчер", "⌂"),
     "pwa": ("PWA", "P"),
     "network": ("Network", "N"),
+    "rn-apk": ("rn-apk", "R"),
 }
 PLATFORM = {"windows": "Windows", "macos": "macOS", "linux": "Linux", "arch-linux": "Arch-based", "android": "Android"}
 VERDICT_KIND = {"current": "ok", "outdated": "warn", "modified": "warn", "ahead": "info", "absent": "info"}

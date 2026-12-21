@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 129,
-        "comments": 230,
+        "cards": 131,
+        "comments": 233,
         "checklists": 43,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-21T05:50:00Z",
+    "generatedAt": "2026-12-21T10:43:00Z",
     "selfHosted": true,
-    "boardRevision": 101,
-    "lastPatchId": "2026-12-21-mobile-board-delivery",
+    "boardRevision": 102,
+    "lastPatchId": "2026-12-21-rn-apk-mobile-ux",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -1408,6 +1408,26 @@
         "priority": "high",
         "position": 116384,
         "archivedAt": null
+      },
+      {
+        "id": "8a414df8-55bf-5cad-b442-a329dc163f1d",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "rn-apk P16 · выпуск Android Lab после devctl",
+        "description": "Получать подписанный APK из конкретной копии UserTestSpace. На хосте проверить импорт прежней подписи, обновление поверх Lab 35 и повторный выпуск без подмены ключа.",
+        "priority": "high",
+        "position": 117408,
+        "archivedAt": null
+      },
+      {
+        "id": "2e965bbc-aec0-5e0b-ab9f-7ddac371d2c4",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Android 36 · доска, списки и карточка",
+        "description": "Проверить поиск по пункту, переход к колонке, быстрое создание, перенос, сортировку, весь фон карточки, разделы и действия гостя на телефоне.",
+        "priority": "high",
+        "position": 118432,
+        "archivedAt": null
       }
     ],
     "labels": [
@@ -1529,6 +1549,13 @@
         "name": "pwa",
         "color": "#367aa1",
         "description": "Направление pwa/"
+      },
+      {
+        "id": "342eeeb6-26d0-5e47-bf8c-a5d2a220243c",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "name": "rn-apk",
+        "color": "#318c83",
+        "description": "Сборка Android Lab"
       }
     ],
     "cardLabels": [
@@ -2814,6 +2841,14 @@
       },
       {
         "cardId": "dee7dbc7-f6d0-4376-bf39-11c389efeb5a",
+        "labelId": "01a10d38-f90b-767e-92c8-3fda5e1c1561"
+      },
+      {
+        "cardId": "8a414df8-55bf-5cad-b442-a329dc163f1d",
+        "labelId": "342eeeb6-26d0-5e47-bf8c-a5d2a220243c"
+      },
+      {
+        "cardId": "2e965bbc-aec0-5e0b-ab9f-7ddac371d2c4",
         "labelId": "01a10d38-f90b-767e-92c8-3fda5e1c1561"
       }
     ],
@@ -5943,6 +5978,24 @@
         "cardId": "dee7dbc7-f6d0-4376-bf39-11c389efeb5a",
         "createdAt": "2026-12-21T05:50:00Z",
         "body": "patch 2026-12-21-mobile-board-delivery: Разделены чтение и повторная публикация. Явные версии удаления учитываются в кэше. Добавлены тесты доставки до второго ACK, повторного открытия и области нажатия. Проверка зависаний на устройстве остаётся открытой."
+      },
+      {
+        "id": "f7f735c6-a759-5cc9-b20e-b0d952421c7b",
+        "cardId": "dee7dbc7-f6d0-4376-bf39-11c389efeb5a",
+        "createdAt": "2026-12-21T10:43:00Z",
+        "body": "patch 2026-12-21-rn-apk-mobile-ux: Владелец подтвердил работу Lab 35. Отдельного протокола длительного простоя и межсетевого теста нет."
+      },
+      {
+        "id": "6f9e4c9c-8159-53c9-a2a9-12a0cb94340c",
+        "cardId": "8a414df8-55bf-5cad-b442-a329dc163f1d",
+        "createdAt": "2026-12-21T10:43:00Z",
+        "body": "patch 2026-12-21-rn-apk-mobile-ux: Добавлены исходники 6d2bfe1, карта, UTS, команды отдельного выпуска и связка с квитанцией devctl. Секреты остаются вне среза."
+      },
+      {
+        "id": "7a699983-f201-51d3-94a8-d31f367fd67f",
+        "cardId": "2e965bbc-aec0-5e0b-ab9f-7ddac371d2c4",
+        "createdAt": "2026-12-21T10:43:00Z",
+        "body": "patch 2026-12-21-rn-apk-mobile-ux: Уплотнена доска, добавлены поиск, переходы и быстрое создание. Действия каталогов вынесены из ограниченного Android Alert."
       }
     ],
     "boardAppearanceSettings": [],

@@ -159,3 +159,12 @@ abl и devctl — не гейты: их расхождение видно, но 
 каждый файл из плана существует. Сверка развёрнутого (`probe`) живёт в
 `tools/ecosystem/uts.py`, потому что сравнивает направление с хостом, а не
 направление с самим собой.
+
+## Android Lab и rn-apk
+
+`python -B tools/ecosystem/uts.py --only rn-apk,mobile --skip build` проверяет
+срез P16 и профиль, ищет CLI через RN_APK_BIN или PATH и запрашивает версию Lab через adb.
+Для проверки Expo задайте `P2PKANBAN_ANDROID_CHANNEL=expo`. Без телефона проверка
+устройства остаётся BLOCKED. Совпадение versionName и versionCode не доказывает
+идентичность APK. UTS не импортирует ключ и не выпускает APK.
+Команды сборки приведены в [rn-apk.md](rn-apk.md).

@@ -50,7 +50,7 @@ python -B tools/ecosystem/check_board.py --require-changed
 
 | Часть | Требование |
 |---|---|
-| `patchId` | `YYYY-MM-DD-<направление>-<имя>`; направление — `web`, `mobile`, `abl`, `devctl`, `launcher`, `pwa`, `network` или `ecosystem` |
+| `patchId` | `YYYY-MM-DD-<направление>-<имя>`; направление — `web`, `mobile`, `abl`, `devctl`, `launcher`, `pwa`, `network`, `rn-apk` или `ecosystem` |
 | `kind` | то же направление |
 | `files/` | полные версии изменённых файлов от корня репозитория |
 | `files/board/board.json` | всегда |

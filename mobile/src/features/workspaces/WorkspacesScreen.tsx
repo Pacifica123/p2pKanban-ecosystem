@@ -1,8 +1,9 @@
+import {Catalog} from '../../shared/ui/Navigation';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { useNetwork } from '../../app/NetworkProvider';
 import { getApiNodeOrigin } from '../../shared/api/client';
@@ -136,8 +137,7 @@ export function WorkspacesScreen({ navigation }: Props) {
 
   function openActions(workspace: Workspace) {
     if (workspace.currentUserRole !== 'owner') return;
-    Alert.alert(workspace.name, 'Выберите действие с пространством.', [
-      { text: 'Отмена', style: 'cancel' },
+    return {title: workspace.name, actions: [
       {
         text: 'Доступ и приглашения',
         onPress: () => navigation.navigate('WorkspaceAccess', {
@@ -177,7 +177,7 @@ export function WorkspacesScreen({ navigation }: Props) {
           );
         },
       },
-    ]);
+    ]};
   }
 
   return (
@@ -251,47 +251,15 @@ export function WorkspacesScreen({ navigation }: Props) {
         />
       ) : null}
 
-      <View style={styles.list}>
-        {items.map((workspace) => (
-          <Pressable
-            key={workspace.id}
-            onLongPress={workspace.currentUserRole === 'owner'
-              ? () => openActions(workspace)
-              : undefined}
-            onPress={() => navigation.navigate('Boards', {
+      <Catalog items={items} hint="Поиск пространств" actions={openActions}
+        detail={workspace => workspace.currentUserRole === 'owner' ? 'Владелец' : workspace.currentUserRole === 'member' ? 'Участник' : 'Только чтение'}
+        open={workspace => navigation.navigate('Boards', {
               workspaceId: workspace.id,
               workspaceName: workspace.name,
               workspaceRole: workspace.currentUserRole || 'guest',
               accessEpoch: workspace.accessEpoch || 1,
             })}
-            style={({ pressed }) => [
-              styles.row,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}
-          >
-            <View style={styles.rowBody}>
-              <Text style={[styles.rowTitle, { color: colors.text }]}>{workspace.name}</Text>
-              <Text style={[styles.rowDescription, { color: colors.muted }]} numberOfLines={2}>
-                {workspace.description || (workspace.visibility === 'private' ? 'Личное пространство' : 'Общее пространство')}
-              </Text>
-              <Text style={[styles.rowHint, { color: colors.muted }]}> 
-                {workspace.currentUserRole === 'owner'
-                  ? (workspace.isArchived
-                    ? 'Владелец · в архиве · удерживайте для действий'
-                    : 'Владелец · удерживайте для управления')
-                  : workspace.currentUserRole === 'member'
-                    ? 'Участник · можно изменять доски'
-                    : 'Гость · только чтение'}
-              </Text>
-            </View>
-            <Text style={[styles.chevron, { color: colors.muted }]}>›</Text>
-          </Pressable>
-        ))}
-      </View>
+      />
 
       <FormModal
         visible={modalVisible}
@@ -335,6 +303,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
   toolbar: {
+    flexWrap: 'wrap',
     minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
@@ -344,36 +313,5 @@ const styles = StyleSheet.create({
   summary: {
     flex: 1,
     fontSize: 13,
-  },
-  list: {
-    gap: spacing.sm,
-  },
-  row: {
-    minHeight: 82,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
-  },
-  rowBody: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  rowTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  rowDescription: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  rowHint: {
-    fontSize: 10,
-    lineHeight: 14,
-  },
-  chevron: {
-    fontSize: 28,
-    paddingLeft: spacing.sm,
   },
 });

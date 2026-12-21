@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rn-apk.offline-kit/v1",
+  "type": "object",
+  "required": ["schema", "body", "digest"],
+  "properties": {
+    "schema": {"const": "rn-apk.offline-kit/v1"},
+    "body": {
+      "type": "object",
+      "required": ["catalogSequence", "catalogSha256", "catalogPayloadSha256", "planDigest", "entries"],
+      "properties": {
+        "catalogSequence": {"type": "integer", "minimum": 0},
+        "catalogSha256": {"$ref": "#/$defs/sha256"},
+        "catalogPayloadSha256": {"$ref": "#/$defs/sha256"},
+        "planDigest": {"$ref": "#/$defs/sha256"},
+        "entries": {"type": "array", "minItems": 2, "items": {"type": "object"}}
+      },
+      "additionalProperties": false
+    },
+    "digest": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+  "additionalProperties": false
+}

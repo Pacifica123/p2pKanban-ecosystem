@@ -14,6 +14,7 @@
 | `web/` | Docker-стек, backend API, sync-core, миграции PostgreSQL, web UI, bootstrap и обновление узла | правила для mobile и abl |
 | `mobile/` | Expo-клиент, local-first хранилище, Nostr roaming на Android, сборка APK | backend и миграции |
 | `abl/` | Tauri-оболочка, Rust core, SQLite-профиль, pacman/AppImage-упаковка, UTS-проверки | Docker и localhost-backend |
+| `rn-apk/` | Гостевой срез P16. Инструменты сборки, подпись и проверка APK | Исходники mobile, ключи владельца и логика применения патчей |
 | `devctl/` | формат патча, конвейер `start`, приём патчей, эволюционный архив | смысл патчей конкретного продукта |
 | `network/` | Изолированный движок и лаборатория L0–L6. [Порядок переноса](adr/E-ADR-005-network.md) | Установленные клиенты и их данные |
 | `pwa/` | автономный браузерный клиент, собственный ключ, Web Worker, IndexedDB, кеш установки | сервер Web, секреты APK и выдача приглашений остаются у других участников |
