@@ -1,0 +1,2172 @@
+{
+  "revision": 103,
+  "sourceRevision": 102,
+  "openingPatch": "2026-12-29-ecosystem-v4-open",
+  "sources": {
+    "01a10d38-f939-79eb-a84a-c0de67397162": {
+      "code": "015",
+      "card": {
+        "id": "01a10d38-f939-79eb-a84a-c0de67397162",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f904-7176-addf-d8b91c9b4737",
+        "title": "Вложенный devctl/.devctl/workspace.json",
+        "description": "Зачем: внутри направления devctl лежит его собственный workspace с устаревшим разделом stage0 (zapret). Поиск workspace вверх от devctl/ находит его раньше корневого.\n\nГотово, когда: решено: оставить как workspace самого devctl с понятным предупреждением, или перенести в пример документации.",
+        "priority": "low",
+        "position": 6144,
+        "archivedAt": null
+      },
+      "checklistId": "1eccb783-68da-5fbf-a073-bc4e4bdea22e",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90d-7268-b14d-c1950da233b8",
+        "01a10d38-f911-7b6c-a164-7928c51ddcfd"
+      ],
+      "commentIds": [
+        "01a114f8-cc78-7008-9a66-88514bf98e66"
+      ]
+    },
+    "01a10f95-38aa-7562-af7e-abe03d82a331": {
+      "code": "039",
+      "card": {
+        "id": "01a10f95-38aa-7562-af7e-abe03d82a331",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f904-7176-addf-d8b91c9b4737",
+        "title": "DEBT-A00-001: откат devctl в репозитории без коммитов",
+        "description": "Зачем: devctl откатывает частично применённый патч через git reset --hard HEAD, а у репозитория без коммитов HEAD нет.\n\nГотово, когда: долг закрыт решением: исправить откат в devctl или признать неактуальным для монорепозитория, где HEAD всегда есть.\n\nИсточник: abl/docs/architecture/08-implementation-corrections-and-debt.md.",
+        "priority": "low",
+        "position": 10240,
+        "archivedAt": null
+      },
+      "checklistId": "1eccb783-68da-5fbf-a073-bc4e4bdea22e",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90d-7268-b14d-c1950da233b8",
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5",
+        "01a10d38-f911-7b6c-a164-7928c51ddcfd"
+      ],
+      "commentIds": []
+    },
+    "01a110ec-8b2a-7a09-ae76-58d5dbe63179": {
+      "code": "053",
+      "card": {
+        "id": "01a110ec-8b2a-7a09-ae76-58d5dbe63179",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "devctl: исключить .uts из снимков workspace",
+        "description": "Зачем: прогон UTS из корня репозитория кладёт отчёты в .uts/. В git они не попадают (.gitignore), но pre/post-снимки devctl смотрят на archive.exclude из .devctl/workspace.json, где .uts нет. Патч не может поправить .devctl (devctl inbox отклоняет такие пути).\n\nГотово, когда: в .devctl/workspace.json в archive.exclude есть \".uts\" (одна строка руками) или devctl умеет исключать каталоги из .gitignore. Пока обход — запускать UTS в копии UserTestSpace.",
+        "priority": "low",
+        "position": 12288,
+        "archivedAt": null
+      },
+      "checklistId": "1eccb783-68da-5fbf-a073-bc4e4bdea22e",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90d-7268-b14d-c1950da233b8",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": []
+    },
+    "01a11517-bfdf-7009-8ee0-86f13f7098bc": {
+      "code": "056",
+      "card": {
+        "id": "01a11517-bfdf-7009-8ee0-86f13f7098bc",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f904-7176-addf-d8b91c9b4737",
+        "title": "web: два smoke-теста backend падают и до R2",
+        "description": "Зачем: cargo test --include-ignored на чистом Postgres красный не из-за новых изменений, и это маскирует настоящие поломки.\n\nЧто видно (проверено на 520e41c и на патче R2 одинаково):\n- core_crud_smoke::workspace_members_smoke_flow — 400 «Workspace member role must be member or guest»: тест добавляет участника с ролью, которую API больше не принимает;\n- appearance_smoke::appearance_validation_and_permissions_are_enforced — падает в том же помощнике json_response (строка 101).\n\nГотово, когда: тесты отражают текущие правила ролей и внешнего вида и снова зелёные на Postgres.",
+        "priority": "low",
+        "position": 14336,
+        "archivedAt": null
+      },
+      "checklistId": "1eccb783-68da-5fbf-a073-bc4e4bdea22e",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f911-7b6c-a164-7928c51ddcfd"
+      ],
+      "commentIds": [
+        "01a11521-92bf-7002-a9f1-32c95e0a112b"
+      ]
+    },
+    "01a10d38-f93a-77b6-a292-90d5b43ed2dd": {
+      "code": "016",
+      "card": {
+        "id": "01a10d38-f93a-77b6-a292-90d5b43ed2dd",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Старая копия devctl v0.2 в web/tools/devctl.py",
+        "description": "Зачем: канонический devctl теперь лежит рядом; копия в web может запутать нейросеть, готовящую патч.\n\nГотово, когда: копия удалена или явно помечена как историческая, ссылки в web/docs/devctl ведут на devctl/.",
+        "priority": "low",
+        "position": 115360,
+        "archivedAt": null
+      },
+      "checklistId": "f90c2f60-27f3-5f41-9fd6-29c92679d873",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90d-7268-b14d-c1950da233b8",
+        "01a10d38-f911-7b6c-a164-7928c51ddcfd"
+      ],
+      "commentIds": [
+        "e317fba7-92ad-5c91-ab8b-1ba7b7849dec"
+      ]
+    },
+    "01a145a0-5001-7a1b-8c2d-3e4f5a6b7c80": {
+      "code": "065",
+      "card": {
+        "id": "01a145a0-5001-7a1b-8c2d-3e4f5a6b7c80",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Вход и подключение устройства между узлами: 401, 409, 429",
+        "description": "Зачем: John на хостах (2026-10-16): зарегистрировался, потом вход с другого узла пишет «Неверная почта или пароль», хотя пароль верный (mobile сборка 25 → узел 192.168.0.101:8082, POST /auth/native/sign-in → 401). Рядом: 409 на /auth/device-link/lan/connect («только чистый узел»), 429 rate_limited на опросе /auth/device-link/lan/inbox, таймауты всех трёх релеев на телефоне, «Host unreachable» на экране подключения. Отчёты сняты с текущего web (сборка f5d187667317), не со старого узла.\n\nРазбор по коду 74f3418:\n- 401 — ожидаемо по устройству: аккаунт хранится в базе узла, где его создали; другой узел его не знает (web/docs/architecture/web-node-link-v1.md). Баг в тексте: «неверный пароль» уводил в сторону.\n- 409 — ожидаемо: «Подключить с другого узла» и LAN-подключение без режима дополнения принимают только чистый целевой узел.\n- 429 — баг web: фоновый опрос подключения (inbox раз в 5 с из шапки и раз в 4 с на экране подключения, poll и mobile-poll раз в 3,5 с) считался в лимит входа 20 в минуту и блокировал сам вход и обновление сессии.\n- Релеи — сеть телефона не довела соединение ни до одного релея за 8 с, при этом узел отвечал. Похоже на блокировку у провайдера, не код.\n- Host unreachable к 192.168.0.105:8080 — телефон не достучался до ноутбука: файрвол ноутбука (REJECT host-prohibited) или изоляция клиентов в Wi-Fi.\n- Мелочи mobile: ключ устройства показан с буквальным «\\n»; «Скопировать подробности» у ошибки входа не несёт HTTP 401.\n\nГотово, когда: на Docker-узле экран подключения открыт 3 минуты без 429 и вход после этого проходит; на телефоне с APK versionCode 26 ошибка входа объясняет «аккаунт на другом узле», ключ устройства без «\\n», подробности ошибки входа содержат POST …/native/sign-in → 401; ошибка релеев говорит, открылось ли соединение.",
+        "priority": "urgent",
+        "position": 18432,
+        "archivedAt": null
+      },
+      "checklistId": "f90c2f60-27f3-5f41-9fd6-29c92679d873",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561"
+      ],
+      "commentIds": [
+        "01a145a0-5002-7b2c-8d3e-4f5a6b7c8d91",
+        "01a145a0-5003-7c3d-8e4f-5a6b7c8d9ea2"
+      ]
+    },
+    "01a145a8-c6a6-78d2-bbab-26881f47779c": {
+      "code": "066",
+      "card": {
+        "id": "01a145a8-c6a6-78d2-bbab-26881f47779c",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "UTS: контракт на хосте определяется по сборке, а не только по номеру версии",
+        "description": "Зачем: UTS r24 (74f3418) написал про abl «стоит 0.1.0-1 — контракта там нет» для error-report/1, хотя пакет pacman совпадал с деревом. Реализация записана в contracts/compatibility.json как «0.1.0+2026-10-07-abl-error-details», а номер версии abl патчем не рос, поэтому сравнение версий всегда давало «нет».\n\nРешение: если стоит сборка этого дерева (relation match) — контракт есть; если номер тот же, а сборка другая — «по версии не различить»; иначе прежнее сравнение версий.\n\nГотово, когда: следующий UTS на хосте показывает error-report/1 у abl как «есть», а у web-узла, собранного из текущего web, — тоже «есть».",
+        "priority": "medium",
+        "position": 19456,
+        "archivedAt": null
+      },
+      "checklistId": "f90c2f60-27f3-5f41-9fd6-29c92679d873",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": [
+        "01a145a8-7b12-7d6f-a7e2-b8f86b9ac4fa",
+        "01a158a0-e191-7c25-a8c0-5bd879b44992"
+      ]
+    },
+    "01a145a8-52c4-7bd9-bc42-62a6762a501a": {
+      "code": "067",
+      "card": {
+        "id": "01a145a8-52c4-7bd9-bc42-62a6762a501a",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "devctl: пачка привязана к id workspace одной машины",
+        "description": "Зачем: batch.json называет workspace по id из реестра машины, а id у одного и того же репозитория на разных машинах разный: на ноутбуке p2p-ecosystem, на ПК с Manjaro p2pkanban_ecosystem (projectDir p2pKanban_MANJAROHOST). Пачку 2026-10-16-host-fixes пришлось пересобирать под ПК. John давно отмечал эту проблему при работе с workspace на разных машинах и ОС.\n\nВарианты: сопоставлять workspace по remote и ветке (origin + main) или по id из .devctl/workspace.json в самом репозитории, а id реестра оставить псевдонимом; либо разрешить в batch.json список допустимых id; batch plan показывает, какой workspace выбран и почему.\n\nГотово, когда: одна и та же пачка проходит batch plan на ноутбуке и на ПК без правки batch.json. Делается в devctl-universal, затем гостевая копия devctl/ в монорепо.",
+        "priority": "medium",
+        "position": 31744,
+        "archivedAt": null
+      },
+      "checklistId": "f90c2f60-27f3-5f41-9fd6-29c92679d873",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90d-7268-b14d-c1950da233b8",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "dc768304-c616-5b27-ad87-00c84823997c"
+      ],
+      "commentIds": [
+        "01a145a8-6b28-7fb2-bf5a-55d3ad9bc470",
+        "01a15889-fa80-7195-a6b4-168ea3d6217e",
+        "01a158a0-992c-7b20-9523-9e1ba814cbee"
+      ]
+    },
+    "01a167c1-9f4d-703b-9a84-b0594f91e2ae": {
+      "code": "088",
+      "card": {
+        "id": "01a167c1-9f4d-703b-9a84-b0594f91e2ae",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "web: узел, пришедший в кольцо, видит доску без колонок и карточек",
+        "description": "Зачем: John (2026-10-22) — ноут-узел видит доску «релизы канбана» пустой (0 колонок, 0 карточек), хотя ПК-узел и Android видят её целиком; «Синхронизировать сейчас» не помогает, все ответы узла 200.\n\nПричина: ноутбук завёл доску из связки кольца (R2/R4) пустой оболочкой и ждёт снимок доски (board.snapshot) через роуминг: только снимок приносит колонки, а без колонок узел отвергает карточки. ПК публикует снимок заново лишь при изменении содержимого доски. «релизы канбана» не менялась с 17 октября, поэтому свежего снимка под её ключом не было: старый мог уйти с relay или быть запечатан прежним ключом (после смены эпохи содержимое то же, ключ новый). Пустая оболочка на ноутбуке к тому же публиковала свой пустой снимок.\n\nГотово, когда: после обновления web на ПК и ноутбуке доска «релизы канбана» на ноутбуке показывает 3 колонки и 4 карточки (в пределах пары минут опроса relay), другие доски не изменились.",
+        "priority": "high",
+        "position": 40960,
+        "archivedAt": null
+      },
+      "checklistId": "f90c2f60-27f3-5f41-9fd6-29c92679d873",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "72b33efb-162e-5c13-9c15-811438ad12af"
+      ],
+      "commentIds": [
+        "01a16706-1c26-7414-be84-92a84e26d8ed"
+      ]
+    },
+    "01a1676d-8c2f-74b2-bcd4-b979a3323ab2": {
+      "code": "091",
+      "card": {
+        "id": "01a1676d-8c2f-74b2-bcd4-b979a3323ab2",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Android в мобильной сети: relay «ответили 0 из 3»",
+        "description": "Зачем: John (2026-10-22), отчёт er-01235c9feb389f7a, сборка 30: в мобильной сети чтение доски даёт «Релейная связь недоступна» — damus не открылся, nos.lol и primal «открыли соединение, но не ответили за 8 с».\n\nПричина: один срок 8 с на relay, отсчитанный от создания сокета: рукопожатие в мобильной сети съедало его, а relay, передающий длинную историю доски, к 8-й секунде считался молчащим.\n\nГотово, когда: на телефоне с APK 31 в мобильной сети доска читается (в журнале «ответили N из 3», N ≥ 1) там, где сборка 30 давала 0 из 3. Relay, к которому оператор не пускает совсем, этим не лечится.",
+        "priority": "high",
+        "position": 43008,
+        "archivedAt": null
+      },
+      "checklistId": "f90c2f60-27f3-5f41-9fd6-29c92679d873",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "72b33efb-162e-5c13-9c15-811438ad12af"
+      ],
+      "commentIds": [
+        "01a1679f-94bf-76a0-a4d4-c2aa6725f95c",
+        "c17f9557-b536-54d3-a033-2cbcc1b08931"
+      ]
+    },
+    "c9e1c025-bcce-57df-ae99-afeb2b4f3359": {
+      "code": "M4",
+      "card": {
+        "id": "c9e1c025-bcce-57df-ae99-afeb2b4f3359",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Слова в чек-листах Android не обрезаются",
+        "description": "Зачем и готово, когда: Длинный русский текст, одиночное длинное слово, узкая ширина, крупный шрифт, просмотр/редактирование; флажок доступен, строки не перекрываются.",
+        "priority": "medium",
+        "position": 51200,
+        "archivedAt": null
+      },
+      "checklistId": "f90c2f60-27f3-5f41-9fd6-29c92679d873",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "cea4e116-feb4-5da5-b148-a55c5cbee79d"
+      ],
+      "commentIds": [
+        "8efa78fa-d536-53fc-9f2b-1c5f07e97b40",
+        "362fe1c2-870b-5a7d-8d86-6f44f26bfb64"
+      ]
+    },
+    "fdca0138-5d38-4633-91a6-ee6b9e5bd920": {
+      "code": "121",
+      "card": {
+        "id": "fdca0138-5d38-4633-91a6-ee6b9e5bd920",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Web · фон шапки колонки в CSS",
+        "description": "Зачем: устранить сброс предпросмотра при вводе CSS.\n\nГотово, когда: проверить .column-card__header с background: none !important на доске и в предпросмотре, затем незакрытое правило.",
+        "priority": "medium",
+        "position": 107168,
+        "archivedAt": null
+      },
+      "checklistId": "f90c2f60-27f3-5f41-9fd6-29c92679d873",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      ],
+      "commentIds": [
+        "65089048-2a4f-4208-b0c9-8a1f58dfe609"
+      ]
+    },
+    "01a10d38-f928-75c4-9188-bba303981dd8": {
+      "code": "004",
+      "card": {
+        "id": "01a10d38-f928-75c4-9188-bba303981dd8",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f908-7b4c-984d-17f3db36c31c",
+        "title": "devctl не может менять .env.example",
+        "description": "Зачем: devctl запрещает в патче любые .env.* (включая .env.example), а web хранит backend/.env.example и frontend/.env.example. Эти файлы нельзя изменить патчем.\n\nГотово, когда: выбрано и внедрено одно из решений: разрешить в devctl именно *.example, или переименовать файлы в web (env.example) с обновлением документации.",
+        "priority": "medium",
+        "position": 11264,
+        "archivedAt": null
+      },
+      "checklistId": "1528655c-c247-5137-92e9-120938cf77ae",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90d-7268-b14d-c1950da233b8",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f911-7b6c-a164-7928c51ddcfd"
+      ],
+      "commentIds": [
+        "01a114f8-cc78-7007-a623-3fdd664bc1f9"
+      ]
+    },
+    "01a10d38-f932-79de-a74e-9d120add6abc": {
+      "code": "008",
+      "card": {
+        "id": "01a10d38-f932-79de-a74e-9d120add6abc",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f908-7b4c-984d-17f3db36c31c",
+        "title": "Устаревшие статические проверки web",
+        "description": "Зачем: на исходном снапшоте web часть tools/check_*.py падает без связи с монорепозиторием: check_zero_config_bootstrap (README became dense again), check_mobile_web_feature_contract (ждёт VERSION 1.0.0), check_cross_client_crud_contract и check_web_customization_part2_contract (v1 versions are not aligned), check_card_deletion_scope_contract, check_release_prep. После переноса результаты те же.\n\nГотово, когда: у каждой проверки решение: обновить под 2.1.0, пометить исторической или удалить; список проверок для манифеста web-патча зелёный.",
+        "priority": "medium",
+        "position": 21504,
+        "archivedAt": null
+      },
+      "checklistId": "1528655c-c247-5137-92e9-120938cf77ae",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f911-7b6c-a164-7928c51ddcfd"
+      ],
+      "commentIds": [
+        "01a145a7-fe80-7002-b889-eb477132f635",
+        "01a145a8-248f-7ca1-ba3a-2657eb804a06",
+        "01a150fb-6b4a-7636-8da9-405896bbf854",
+        "01a150ff-4bf5-724b-8f9f-9238be9d439c"
+      ]
+    },
+    "01a1434b-bf0b-78a1-80d3-f82a4d0e7ddc": {
+      "code": "058",
+      "card": {
+        "id": "01a1434b-bf0b-78a1-80d3-f82a4d0e7ddc",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f908-7b4c-984d-17f3db36c31c",
+        "title": "web: OpenAPI отстал от узла на 8 маршрутов",
+        "description": "Зачем: web/tools/contract_parity_sweep.py --check красный на 6cef464. В OpenAPI нет 8 смонтированных маршрутов: POST /auth/device-link/prepare (им пользуется Android), /request, /supplement-request, /accept, /approve, GET /integrations/projects, GET /integrations/projects/{projectId}/receipts, POST …/receipts/preview. Описан несмонтированный POST /auth/device-link/lan/inbox. info.version 0.2.0 при web 2.1.0. Часть строк «frontend calls missing in backend» — шаблонные строки, которые сверка не разбирает (GET /ring и др.).\n\nГотово, когда: contract_parity_sweep.py --check зелёный; ложные срабатывания на шаблонных путях устранены в самой сверке; info.version совпадает с web/VERSION.\n\nПервый шаг E-ADR-001; полезен при любом решении по нему.",
+        "priority": "medium",
+        "position": 22528,
+        "archivedAt": null
+      },
+      "checklistId": "1528655c-c247-5137-92e9-120938cf77ae",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90f-7280-90b7-fa74f8206796",
+        "01a10d38-f911-7b6c-a164-7928c51ddcfd"
+      ],
+      "commentIds": [
+        "01a15853-0c00-7d37-8eef-404bf031a94f"
+      ]
+    },
+    "01a14330-47c0-735a-958d-4b8c66ef8ea5": {
+      "code": "062",
+      "card": {
+        "id": "01a14330-47c0-735a-958d-4b8c66ef8ea5",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f908-7b4c-984d-17f3db36c31c",
+        "title": "Android: приложение перестаёт отвечать после сопряжения с ноутбуком и после паузы",
+        "description": "Зачем: John на телефоне (2026-10-16): иногда всё перестаёт нажиматься, помогает только выгрузка из недавних. Сценарии: «Получить запрос с ноутбука», передумать и выйти; оставить приложение на несколько минут и вернуться.\n\nПричина (по коду и замеру): JS-поток занимался расшифровкой пакета подключения (мегабайты NIP-44 под одной подписью, синхронно; 12,7 с на 1,5 МБ в Node без JIT, на телефоне дольше). Она запускалась при каждом раскрытии панели подключения и после каждой проверки реплик; проверка реплик перезапускалась под открытой доской при каждой смене сети после паузы. Запросы к ноутбуку в LAN шли без тайм-аута.\n\nГотово, когда: на телефоне с APK versionCode 26 панель подключения раскрывается и сворачивается сразу; «Получить запрос» с неотвечающим IP отменяется кнопкой или «Назад» и сам заканчивается через 10 с; доска после 5–10 минут с погашенным экраном сразу отвечает на нажатия. Если зависание повторится, «Настройки → Скопировать подробности» после перезапуска покажет, какая работа шла.\n\nРазбор: mobile/docs/architecture/ui-freeze-20261016.md.",
+        "priority": "urgent",
+        "position": 17408,
+        "archivedAt": null
+      },
+      "checklistId": "1528655c-c247-5137-92e9-120938cf77ae",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561"
+      ],
+      "commentIds": [
+        "01a14330-47c2-701b-a20d-2af934c13776",
+        "01a1432e-2c47-736d-972c-0bd6e8b255ce",
+        "01a145a8-5a76-716c-b71d-934993d0380f",
+        "01a15913-703e-77cb-ace6-91418a779dfa"
+      ]
+    },
+    "01a1650a-7e1a-7c3b-9f4e-5c2a1b0d7e01": {
+      "code": "087",
+      "card": {
+        "id": "01a1650a-7e1a-7c3b-9f4e-5c2a1b0d7e01",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f908-7b4c-984d-17f3db36c31c",
+        "title": "web: приоритет и правки карточки слетают до сохранения",
+        "description": "Зачем: John (2026-10-22) — в web поставленный приоритет слетает: выбрал 4 звезды, нажал «Сохранить», приоритета нет.\n\nПричина: окно карточки переписывало поля формы из карточки каждый раз, когда объект карточки пересоздавался. Список карточек опрашивается раз в 3 с; если на доске поменялась любая карточка (телефон или abl синхронизировались, вторая вкладка), local-first снимок перечитывается и форма возвращает приоритет, название, описание и колонку к значениям узла. Сохранение затем отправляло priority: null. Воспроизведено в браузере на моке API.\n\nГотово, когда: на хосте в окне карточки выставленный приоритет и правки названия переживают ~10 с ожидания при работающем телефоне и сохраняются; поле, которое не правили, по-прежнему подхватывает изменение с другого устройства.\n\nmobile и abl не затронуты: модальное окно mobile сбрасывает форму только при смене карточки, в abl редактора приоритета нет.",
+        "priority": "high",
+        "position": 31744,
+        "archivedAt": null
+      },
+      "checklistId": "1528655c-c247-5137-92e9-120938cf77ae",
+      "targetCardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      ],
+      "commentIds": [
+        "01a1650a-7e1b-7d4c-8a5f-6d3b2c1e8f02",
+        "01a167f7-01e1-7f8d-91a4-8f985be2f172"
+      ]
+    },
+    "ef3df82e-9f39-5b31-913f-aeca988e646c": {
+      "code": "O4",
+      "card": {
+        "id": "ef3df82e-9f39-5b31-913f-aeca988e646c",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f906-7bcb-9c4b-d200e2342e39",
+        "title": "Оси синхронизации: столбец, устройство, свёртка и другие",
+        "description": "Зачем: превратить расхождения в пространство проверяемых состояний.\n\nГотово, когда: матрица колонка × устройство × CRUD × порядок × покрытие снимка/хвоста × epoch, явные условия сходимости и сохранения правок, эталонные векторы для поддерживаемых клиентов. Свёртку истории отличать от UI. Первый цикл S0/D/S1, затем перенос, удаления и локальная очередь.",
+        "priority": "urgent",
+        "position": 4096,
+        "archivedAt": null
+      },
+      "checklistId": "ddfb4fb5-6b23-5c6f-bbd9-a3cc747e0f4e",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90f-7280-90b7-fa74f8206796",
+        "72b33efb-162e-5c13-9c15-811438ad12af"
+      ],
+      "commentIds": [
+        "3543be8f-9b89-591a-b395-8f04525a4ff4",
+        "42f9e1ec-8b70-5ebb-8c0b-c928ef4c4036",
+        "72f0497b-f82a-5dc5-a00e-843aeeb34ae2",
+        "cb0e6ef8-d492-5724-a2c6-88efa0c2b3de",
+        "d34d1b69-bb8d-57ac-b18a-e41f4a5788f2",
+        "4cd4c44d-3838-5c24-83ab-37b3ccf21cf1",
+        "b8165341-6600-5080-94e3-9e9b72d6bae5",
+        "16678802-9bd9-5979-94ea-e98bd0ecb491",
+        "f0c636a6-c17b-59a8-bec1-b8f03833ffbf"
+      ]
+    },
+    "a9861653-5ada-55d7-90dc-72518c9469cf": {
+      "code": "O3",
+      "card": {
+        "id": "a9861653-5ada-55d7-90dc-72518c9469cf",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10f95-3881-7180-a590-42ae48360f07",
+        "title": "Фронт: концептуально-философское",
+        "description": "Зачем: определить логическое право состояния вне зависимости от транспорта.\n\nГотово, когда: формализованы локальная запись, допуск, доставка, достаточность хранения и восстановление; условный инвариант LAN/relay с предпосылками, контрпримерами и проверяемыми обязательствами.",
+        "priority": "high",
+        "position": 22528,
+        "archivedAt": null
+      },
+      "checklistId": "ddfb4fb5-6b23-5c6f-bbd9-a3cc747e0f4e",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "01a10d38-f90f-7280-90b7-fa74f8206796",
+        "72b33efb-162e-5c13-9c15-811438ad12af"
+      ],
+      "commentIds": [
+        "44b9be4f-c7b3-5c73-a443-ee296ed2c25f",
+        "0c928db1-3934-55ed-877b-2c9b3798ac8a",
+        "1f9ca048-fae3-5f6e-a85a-b15361eb4741",
+        "484732d2-162d-5a99-8204-1c5ff6677ab8",
+        "9ef9f18d-0d5f-5b3c-bfcd-7ac3b87478da"
+      ]
+    },
+    "01a16783-851c-74eb-9db4-b539bd1db9fb": {
+      "code": "092",
+      "card": {
+        "id": "01a16783-851c-74eb-9db4-b539bd1db9fb",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "Android: после смены сети изменения других узлов приходят с задержкой",
+        "description": "Заметка John (2026-10-22, APK 30): после перехода на мобильную сеть телефон какое-то время не видит изменений с других узлов, потом подгружает. Не ошибка, решать позже (v3). Что посмотреть: опрос доски раз в 15 с с откатом после неудач, возможный полный перечит доски после смены сети, сроки relay (patch 2026-10-22-mobile-relay-deadlines), подписка на relay вместо опроса.",
+        "priority": "low",
+        "position": 18432,
+        "archivedAt": null
+      },
+      "checklistId": "ddfb4fb5-6b23-5c6f-bbd9-a3cc747e0f4e",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "72b33efb-162e-5c13-9c15-811438ad12af"
+      ],
+      "commentIds": [
+        "6a81e4af-c08a-5de2-835a-e072f9797203"
+      ]
+    },
+    "01a11500-4075-7014-84d0-172d4a4e2652": {
+      "code": "055",
+      "card": {
+        "id": "01a11500-4075-7014-84d0-172d4a4e2652",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f904-7176-addf-d8b91c9b4737",
+        "title": "abl: в простое без сети или без D-Bus 12% CPU и 194 пробуждения в секунду",
+        "description": "Зачем: UTS uts_20261006T110629Z_r8_520e41c на ноутбуке владельца (debug-бинарник, настоящий WebKitGTK): в хаос-сценариях bus-gone и offline-netns простой 11–12% одного ядра, а обычный простой даёт 194 переключения контекста в секунду при пороге proposed 150. В облаке под Xvfb те же пробы давали 0% и 4,5/с, поэтому это свойство настоящей графики или опроса, а не шум измерения.\n\nГотово, когда: release-прогон A18 на ноутбуке показал, сохраняется ли это без debug; если да — найден источник (WebKit-композитор, повторные попытки D-Bus/Secret Service, таймеры) и простой без сети ≤ 3% CPU, пробуждения в пределах бюджета или ADR о другом пороге.",
+        "priority": "medium",
+        "position": 13312,
+        "archivedAt": null
+      },
+      "checklistId": "ddfb4fb5-6b23-5c6f-bbd9-a3cc747e0f4e",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5",
+        "01a10d38-f910-74f8-a779-e200fcd40acc",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "72b33efb-162e-5c13-9c15-811438ad12af"
+      ],
+      "commentIds": []
+    },
+    "01a10f95-389e-714d-858b-6eaa8db344c1": {
+      "code": "031",
+      "card": {
+        "id": "01a10f95-389e-714d-858b-6eaa8db344c1",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f904-7176-addf-d8b91c9b4737",
+        "title": "Компакция журнала реплики и chunked baseline",
+        "description": "Зачем: журнал доски растёт бесконечно; переигрывание после нового события синхронно и растёт с историей; Android AsyncStorage не читает запись больше ~2 МБ.\n\nГотово, когда: журнал компактизируется без потери tombstone и версий полей, baseline делится на части с manifest, переигрывание ограничено по времени.\n\nИсточник: mobile/docs/architecture/replica-recovery-20260915.md, долг 3; mobile/docs/architecture/ui-responsiveness-20261006.md.",
+        "priority": "high",
+        "position": 9216,
+        "archivedAt": null
+      },
+      "checklistId": "ddfb4fb5-6b23-5c6f-bbd9-a3cc747e0f4e",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f911-7b6c-a164-7928c51ddcfd",
+        "01a10d38-f910-74f8-a779-e200fcd40acc",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "72b33efb-162e-5c13-9c15-811438ad12af"
+      ],
+      "commentIds": []
+    },
+    "01a10f95-389b-71ee-9b0e-94b5aedecc46": {
+      "code": "028",
+      "card": {
+        "id": "01a10f95-389b-71ee-9b0e-94b5aedecc46",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10f95-3881-7180-a590-42ae48360f07",
+        "title": "R5: удаление устройства из кольца и ротация ключей досок",
+        "description": "Зачем: этап решения «кольцо устройств» (docs/ecosystem/trusted-devices.md).\n\nГотово, когда: этап реализован, проверен детерминированно и принят на хосте.\n\nНачинается после R4. Порядок обновления контрактов: web-узлы → mobile → abl.",
+        "priority": "medium",
+        "position": 4096,
+        "archivedAt": null
+      },
+      "checklistId": "a774011c-4089-5012-b5a5-e4c998cae8c8",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "01a10d38-f90f-7280-90b7-fa74f8206796",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "72b33efb-162e-5c13-9c15-811438ad12af"
+      ],
+      "commentIds": []
+    },
+    "01a10f95-389c-79bd-afda-fd40e83dfc1e": {
+      "code": "029",
+      "card": {
+        "id": "01a10f95-389c-79bd-afda-fd40e83dfc1e",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10f95-3881-7180-a590-42ae48360f07",
+        "title": "R6: abl: нативные адаптеры кольца, связки и встречи в Rust core",
+        "description": "Зачем: этап решения «кольцо устройств» (docs/ecosystem/trusted-devices.md).\n\nГотово, когда: этап реализован, проверен детерминированно и принят на хосте.\n\nНачинается после R5. Порядок обновления контрактов: web-узлы → mobile → abl.\n\nПроверка: тесты Rust core читают векторы всех трёх контрактов в contracts/.",
+        "priority": "medium",
+        "position": 5120,
+        "archivedAt": null
+      },
+      "checklistId": "a774011c-4089-5012-b5a5-e4c998cae8c8",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5",
+        "01a10d38-f90f-7280-90b7-fa74f8206796",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "72b33efb-162e-5c13-9c15-811438ad12af"
+      ],
+      "commentIds": [
+        "01a15950-6e98-7918-86a0-98a6b98521e4"
+      ]
+    },
+    "01a10f95-389d-7574-bae7-d09e465050e7": {
+      "code": "030",
+      "card": {
+        "id": "01a10f95-389d-7574-bae7-d09e465050e7",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10f95-3881-7180-a590-42ae48360f07",
+        "title": "node-rpc/1: запросы к своему узлу из другой сети",
+        "description": "Зачем: чтение истории и статуса синхронизации с домашнего узла без HTTP-доступа к нему (web/docs/architecture/shared-history-and-node-connectivity.md).\n\nГотово, когда: зашифрованный канал запрос–ответ поверх relay с проверкой прав отвечающим узлом; UI различает прямой, через relay, кэш и недоступно.\n\nНачинается после R3: устройства кольца — список тех, кому узел отвечает.",
+        "priority": "medium",
+        "position": 6144,
+        "archivedAt": null
+      },
+      "checklistId": "a774011c-4089-5012-b5a5-e4c998cae8c8",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "01a10d38-f90f-7280-90b7-fa74f8206796"
+      ],
+      "commentIds": []
+    },
+    "01a15878-5ff4-7272-bd51-5de311a49e66": {
+      "code": "080",
+      "card": {
+        "id": "01a15878-5ff4-7272-bd51-5de311a49e66",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f904-7176-addf-d8b91c9b4737",
+        "title": "Лаунчер L6: вступление устройства в кольцо при установке",
+        "description": "Зачем: E-ADR-002 п.4 — профиль установки любого направления включает вступление устройства в кольцо аккаунта, а не привязку к одному узлу.\n\nГотово, когда: лаунчер при установке web или abl ведёт к вступлению в кольцо (rendezvous/1) или явно говорит, что направление этого ещё не умеет.\n\nЖдёт решения John по E-ADR-002 и этапов кольца R3–R6.",
+        "priority": "low",
+        "position": 16384,
+        "archivedAt": null
+      },
+      "checklistId": "a774011c-4089-5012-b5a5-e4c998cae8c8",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a15878-5ff4-745f-bf7f-c892478000fa",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": []
+    },
+    "01a15950-6e95-7da7-8d10-d273eb53120a": {
+      "code": "084",
+      "card": {
+        "id": "01a15950-6e95-7da7-8d10-d273eb53120a",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10f95-3881-7180-a590-42ae48360f07",
+        "title": "abl: живая синхронизация доски по roaming/1",
+        "description": "Зачем: abl сейчас не синхронизируется ни с кем. Слой A10 (outbox, merge, replay, эпохи) готов и покрыт тестами, но в рантайме его никто не создаёт, а сетевого клиента в abl нет. Правки на abl копятся в pending_local_changes и никуда не уходят; правки с телефона и web в abl не приходят. Данные попадают в abl только разовым импортом через LAN-мост в пустой профиль.\n\nГотово, когда: abl отправляет и принимает события доски по p2p-kanban-roaming/1 через relay кольца; матрица web ↔ abl и Android ↔ abl (create, edit, move, archive, delete, чек-листы) сходится на хосте; помета allow(dead_code) с модулей sync снята.\n\nНачинается после R6 (ключи досок и relay приходят из кольца). Контракт roaming/1 не меняется. Источник: DEBT-A10-002 в abl/docs/architecture/08-implementation-corrections-and-debt.md.",
+        "priority": "high",
+        "position": 17408,
+        "archivedAt": null
+      },
+      "checklistId": "a774011c-4089-5012-b5a5-e4c998cae8c8",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5",
+        "01a10d38-f911-7b6c-a164-7928c51ddcfd"
+      ],
+      "commentIds": [
+        "01a15950-6e96-78a5-9486-b78e2959e262"
+      ]
+    },
+    "a63931ab-9c34-501d-9ce2-670b86523f8a": {
+      "code": "M3",
+      "card": {
+        "id": "a63931ab-9c34-501d-9ce2-670b86523f8a",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f904-7176-addf-d8b91c9b4737",
+        "title": "Комментарии можно оставлять из другой сети на Android, как чек-листы",
+        "description": "Зачем и готово, когда: Добавление с устойчивым ID, автором, правами; Android пишет при выключенном ПК, после доставки ровно один комментарий; повтор, перезапуск, удаление карточки и старый клиент. Сначала контракт.",
+        "priority": "medium",
+        "position": 18432,
+        "archivedAt": null
+      },
+      "checklistId": "a774011c-4089-5012-b5a5-e4c998cae8c8",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90f-7280-90b7-fa74f8206796",
+        "cea4e116-feb4-5da5-b148-a55c5cbee79d"
+      ],
+      "commentIds": [
+        "8d7684c4-00a8-55b5-9bdc-bdb8ecdab7c5"
+      ]
+    },
+    "01a1679b-3be2-788a-86f4-300a98f7d0f8": {
+      "code": "090",
+      "card": {
+        "id": "01a1679b-3be2-788a-86f4-300a98f7d0f8",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "mobile и abl: удалить все карточки в колонке",
+        "description": "Продолжение web-кнопки (patch 2026-10-22-web-clear-column) для v3. В mobile нельзя просто повторить deleteCard N раз: каждое удаление подписывает событие relay и пишет снимок доски на диск, на Redmi 9T пачка таких операций может подвесить JS-поток. Нужна одна операция очереди на пачку (или удаления в time-slice с одним сохранением снимка). abl — своя реализация в Rust core.",
+        "priority": "low",
+        "position": 17408,
+        "archivedAt": null
+      },
+      "checklistId": "a774011c-4089-5012-b5a5-e4c998cae8c8",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5"
+      ],
+      "commentIds": []
+    },
+    "01a10d38-f933-71c3-b86b-4879e82ea632": {
+      "code": "009",
+      "card": {
+        "id": "01a10d38-f933-71c3-b86b-4879e82ea632",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f904-7176-addf-d8b91c9b4737",
+        "title": "Импорт доски в Android",
+        "description": "Зачем: доска экосистемы импортируется в web и abl, но mobile пока не умеет импорт/экспорт (README mobile).\n\nГотово, когда: mobile импортирует p2p_planner_bundle v1 хотя бы как новую копию доски, и самоприменимая доска видна на телефоне.",
+        "priority": "medium",
+        "position": 4096,
+        "archivedAt": null
+      },
+      "checklistId": "a774011c-4089-5012-b5a5-e4c998cae8c8",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561"
+      ],
+      "commentIds": [
+        "01a147cd-4f97-726f-845d-137a4904afe1"
+      ]
+    },
+    "3f4e4dff-0251-55d8-96ef-9d21fa479f1f": {
+      "code": "M1",
+      "card": {
+        "id": "3f4e4dff-0251-55d8-96ef-9d21fa479f1f",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f904-7176-addf-d8b91c9b4737",
+        "title": "«Аватарки» досок (цвет-иконка подобно тому как в project у нейронок)",
+        "description": "Зачем и готово, когда: Выбор цвета/иконки; старые доски сохраняют вид. Решить область синхронизации; проверить две доски, темы и перезапуск.",
+        "priority": "medium",
+        "position": 17408,
+        "archivedAt": null
+      },
+      "checklistId": "7ef86935-3c1f-59ae-8496-9d2ec976d5cc",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5",
+        "01a10d38-f90f-7280-90b7-fa74f8206796",
+        "cea4e116-feb4-5da5-b148-a55c5cbee79d"
+      ],
+      "commentIds": [
+        "e49f49b1-86a6-541b-a283-cad873529b4d",
+        "5fbb47be-caeb-5ff8-940b-84cd5f8770e3"
+      ]
+    },
+    "743ecab4-3197-5e8b-a560-930f7e1aedb6": {
+      "code": "M5",
+      "card": {
+        "id": "743ecab4-3197-5e8b-a560-930f7e1aedb6",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f904-7176-addf-d8b91c9b4737",
+        "title": "Расписание",
+        "description": "Зачем и готово, когда: Сначала согласовать сценарий и объём (даты, дни, напоминания, повторяемость); первый кандидат — задачи по дням с переходом к карточке.",
+        "priority": "medium",
+        "position": 19456,
+        "archivedAt": null
+      },
+      "checklistId": "7ef86935-3c1f-59ae-8496-9d2ec976d5cc",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "cea4e116-feb4-5da5-b148-a55c5cbee79d"
+      ],
+      "commentIds": [
+        "a65624ff-3c0e-5946-8c3c-c2e66b5f91c7"
+      ]
+    },
+    "12765fea-8f4b-5300-90b3-f084981d357b": {
+      "code": "M6",
+      "card": {
+        "id": "12765fea-8f4b-5300-90b3-f084981d357b",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f904-7176-addf-d8b91c9b4737",
+        "title": "Возможность «провалить» пункт чек-листа и карточку",
+        "description": "Зачем и готово, когда: Явные исходы: не завершено / выполнено / провалено, отдельно от колонки; повторное открытие, история, экспорт, синхронизация и совместимость. Статистика позже.",
+        "priority": "medium",
+        "position": 20480,
+        "archivedAt": null
+      },
+      "checklistId": "7ef86935-3c1f-59ae-8496-9d2ec976d5cc",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "01a10d38-f90f-7280-90b7-fa74f8206796",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5",
+        "cea4e116-feb4-5da5-b148-a55c5cbee79d"
+      ],
+      "commentIds": [
+        "f38b519a-3c0d-5c89-8ab9-66f0a856ec6a"
+      ]
+    },
+    "01a10f95-38b5-7de9-b8f3-babfe42e7c36": {
+      "code": "I2",
+      "card": {
+        "id": "01a10f95-38b5-7de9-b8f3-babfe42e7c36",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f904-7176-addf-d8b91c9b4737",
+        "title": "Интеграция с GitHub",
+        "description": "Зачем: следующая карточка дорожной карты web: внешний проверяемый источник изменений для проектов и receipts.\n\nГотово, когда: есть решение по модели Project/ExternalResource и первый провайдер GitHub проверяется на реальном репозитории.\n\nИсточник: web/docs/product/v1-execution-roadmap.md («Далее», высокий), github-devctl-project-integration-concept-v1.md (идейный документ).",
+        "priority": "medium",
+        "position": 12288,
+        "archivedAt": null
+      },
+      "checklistId": "7ef86935-3c1f-59ae-8496-9d2ec976d5cc",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90d-7268-b14d-c1950da233b8",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "dc768304-c616-5b27-ad87-00c84823997c"
+      ],
+      "commentIds": [
+        "f14afa0a-af03-59db-a910-925ca493503d"
+      ]
+    },
+    "01a10f95-38b6-74ea-befe-60f3b57150e0": {
+      "code": "043",
+      "card": {
+        "id": "01a10f95-38b6-74ea-befe-60f3b57150e0",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10f95-3881-7180-a590-42ae48360f07",
+        "title": "Интеграция с Obsidian",
+        "description": "Зачем: карточка «Потом» дорожной карты web; Android уже передаёт карточку как .md.\n\nГотово, когда: формат двусторонней связи с vault выбран и реализован в web и Android.\n\nНачинается после интеграции с GitHub: формат не закрепляется раньше rich text и внешнего источника.",
+        "priority": "low",
+        "position": 9216,
+        "archivedAt": null
+      },
+      "checklistId": "7ef86935-3c1f-59ae-8496-9d2ec976d5cc",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561"
+      ],
+      "commentIds": []
+    },
+    "ed0e0686-2a26-5134-ac1a-50de80465fec": {
+      "code": "I3",
+      "card": {
+        "id": "ed0e0686-2a26-5134-ac1a-50de80465fec",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10f95-3881-7180-a590-42ae48360f07",
+        "title": "Интеграция синхро-атласа в дебаг-отладку для понимания",
+        "description": "Готово, когда: реальный trace по attempt_id превращается в разбор фаз/узлов/операций и последней подтверждённой стадии; fixtures явно отделены, отсутствующая отметка = нет данных. Без секретов и внешнего CDN в рабочем клиенте.",
+        "priority": "medium",
+        "position": 21504,
+        "archivedAt": null
+      },
+      "checklistId": "7ef86935-3c1f-59ae-8496-9d2ec976d5cc",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "dc768304-c616-5b27-ad87-00c84823997c"
+      ],
+      "commentIds": [
+        "6731739d-25e2-5770-b840-aca073c2af6c",
+        "71baebd9-1819-5943-9958-bfa994e04940",
+        "5ba5d5a3-adca-52ae-b590-540ed4a64d02",
+        "2f7cdb30-613e-5049-a27b-e62d08de5d47"
+      ]
+    },
+    "fc21cc7d-fc91-5b94-a1ab-6b8b555697fd": {
+      "code": "I1",
+      "card": {
+        "id": "fc21cc7d-fc91-5b94-a1ab-6b8b555697fd",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "title": "Более качественная интеграция с devctl",
+        "description": "Готово, когда: проверены receipts devctl 0.10.0 (успешный, упавший, повтор, конфликт ID), связь с карточкой и переносимость batch между workspace; receipt не заменяет критерий приёмки.",
+        "priority": "medium",
+        "position": 11264,
+        "archivedAt": null
+      },
+      "checklistId": "7ef86935-3c1f-59ae-8496-9d2ec976d5cc",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90d-7268-b14d-c1950da233b8",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "dc768304-c616-5b27-ad87-00c84823997c"
+      ],
+      "commentIds": [
+        "560bf22a-0450-596b-8f8e-a2c8a8888a3d",
+        "77b6e091-48a5-5c7e-967e-1541b3b88bc5",
+        "d8c01e30-432c-54ec-bb2a-6af7a91379df"
+      ]
+    },
+    "01a10d38-f934-7acc-9b24-15d3d47764cd": {
+      "code": "010",
+      "card": {
+        "id": "01a10d38-f934-7acc-9b24-15d3d47764cd",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "Живая доска: синхронизация board.json с работающим узлом",
+        "description": "Зачем: сейчас доска — файл, который правит патч. Настоящий dogfooding — работать с ней в самом p2pKanban и возвращать изменения в репозиторий.\n\nГотово, когда: есть инструмент, который нормализует экспорт доски из узла (стабильные ID, порядок, без летучих полей) и превращает его в board/board.json.\n\nСложность: web при импорте создаёт копию с новыми ID, abl сохраняет исходные ID только в пустом профиле.",
+        "priority": "low",
+        "position": 1024,
+        "archivedAt": null
+      },
+      "checklistId": "7ef86935-3c1f-59ae-8496-9d2ec976d5cc",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      ],
+      "commentIds": []
+    },
+    "01a10d38-f935-724d-9299-299fd9a58eaa": {
+      "code": "011",
+      "card": {
+        "id": "01a10d38-f935-724d-9299-299fd9a58eaa",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "devctl receipts двигают карточки корневой доски",
+        "description": "Зачем: web уже принимает devctl receipts и integrations.p2pKanban.workItems в манифесте. Корневая доска могла бы получать evidence так же.\n\nГотово, когда: патч ссылается на ID карточки доски, а после devctl start появляется receipt, который подтверждает её переход.",
+        "priority": "low",
+        "position": 2048,
+        "archivedAt": null
+      },
+      "checklistId": "7ef86935-3c1f-59ae-8496-9d2ec976d5cc",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90d-7268-b14d-c1950da233b8",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": []
+    },
+    "01a10d38-f93b-7f2d-8030-2427cb79f624": {
+      "code": "017",
+      "card": {
+        "id": "01a10d38-f93b-7f2d-8030-2427cb79f624",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "Эволюционный архив всей экосистемы с бюджетом по направлениям",
+        "description": "Зачем: devctl zip по монорепозиторию будет делить бюджет между четырьмя проектами случайно.\n\nГотово, когда: devctl zip умеет приоритизировать направление патча и корневой слой, сохраняя краткий контекст соседей.",
+        "priority": "low",
+        "position": 6144,
+        "archivedAt": null
+      },
+      "checklistId": "104ded07-3e0f-5b58-8b2a-1d420e4da77b",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90d-7268-b14d-c1950da233b8"
+      ],
+      "commentIds": []
+    },
+    "01a10f95-38a8-7a94-9e9b-4b3541ec4d0d": {
+      "code": "037",
+      "card": {
+        "id": "01a10f95-38a8-7a94-9e9b-4b3541ec4d0d",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10f95-3881-7180-a590-42ae48360f07",
+        "title": "abl Gate G: кандидат GA",
+        "description": "Зачем: итоговый шлюз дорожной карты abl.\n\nГотово, когда: бюджеты пройдены или приняты ADR, реальная миграция Docker→desktop, офлайн-комплект без исходных источников, восстановление из backup, открытых рисков высокой серьёзности 0.\n\nНачинается после A18. Источник: abl/docs/architecture/07-roadmap-devctl-tests-experiments-do-not.md, Gate G.",
+        "priority": "low",
+        "position": 8192,
+        "archivedAt": null
+      },
+      "checklistId": "104ded07-3e0f-5b58-8b2a-1d420e4da77b",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5"
+      ],
+      "commentIds": [
+        "01a15950-6e97-7829-85a8-64c71cb15d7e"
+      ]
+    },
+    "01a10f95-38a9-71ae-a31a-a5dd62a95db1": {
+      "code": "038",
+      "card": {
+        "id": "01a10f95-38a9-71ae-a31a-a5dd62a95db1",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "A19: эксперименты Iroh и Arch ARM",
+        "description": "Зачем: необязательная ветка доказательств из дорожной карты abl.\n\nГотово, когда: есть критерии успеха; неудача не влияет на путь к GA.\n\nИсточник: abl/docs/architecture/07-roadmap-devctl-tests-experiments-do-not.md.",
+        "priority": "low",
+        "position": 8192,
+        "archivedAt": null
+      },
+      "checklistId": "104ded07-3e0f-5b58-8b2a-1d420e4da77b",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5"
+      ],
+      "commentIds": []
+    },
+    "01a159b8-23e4-77fc-9a53-6d3a9c99386d": {
+      "code": "085",
+      "card": {
+        "id": "01a159b8-23e4-77fc-9a53-6d3a9c99386d",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10f95-3881-7180-a590-42ae48360f07",
+        "title": "Второй, тестовый web-узел: своя база, секреты и порт",
+        "description": "Зачем: John (2026-10-20, E-ADR-004 п.9) хочет на выбор тестовый web рядом с рабочим, не трогая рабочий.\n\nГотово, когда: bootstrap.py умеет второй узел со своим Compose-проектом, томами, секретами, каталогом состояния и портом (например, start --instance test); status --json и launcher.json знают про экземпляр; web/launcher.json переводит профиль second-node в supported:true; лаунчер показывает оба узла.\n\nСегодня: один узел на checkout — Compose-проект p2pkanban-bootstrap захардкожен, его тома и .dev-bootstrap/container-stack.json общие для start, update, rollback, reset и updater UI. Поэтому это отдельный патч web с приёмкой на хосте, а не часть L2.",
+        "priority": "medium",
+        "position": 18432,
+        "archivedAt": null
+      },
+      "checklistId": "104ded07-3e0f-5b58-8b2a-1d420e4da77b",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a15878-5ff4-745f-bf7f-c892478000fa"
+      ],
+      "commentIds": []
+    },
+    "01a10d38-f93d-7fe6-936c-a91af3d14a80": {
+      "code": "019",
+      "card": {
+        "id": "01a10d38-f93d-7fe6-936c-a91af3d14a80",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f909-73a3-809e-e77de27e2794",
+        "title": "Перенести историю коммитов исходных репозиториев",
+        "description": "Зачем: инициирующий патч переносит содержимое без истории, чтобы начать с чистого корня.\n\nГотово, когда: если понадобится, история вливается через git filter-repo в подкаталоги отдельным решением.\n\nПочему не сейчас: история доступна в старых репозиториях и в архивах devctl; переписывание истории не даёт пользы до появления удалённого репозитория.",
+        "priority": "low",
+        "position": 1024,
+        "archivedAt": null
+      },
+      "checklistId": "e9737788-b3bb-5cb9-ad97-dec02831d58f",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": []
+    },
+    "01a10d38-f93e-7dda-b182-d32023c6d573": {
+      "code": "020",
+      "card": {
+        "id": "01a10d38-f93e-7dda-b182-d32023c6d573",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f909-73a3-809e-e77de27e2794",
+        "title": "Общий код между web, mobile и abl",
+        "description": "Зачем: TypeScript-модели и Rust-логика синхронизации повторяются в нескольких направлениях.\n\nГотово, когда: общий пакет появляется только для контракта, реализованного трижды и расходящегося.\n\nПочему не сейчас: принцип «связываем контрактами, а не кодом»; сначала ступень contracts/.",
+        "priority": "low",
+        "position": 2048,
+        "archivedAt": null
+      },
+      "checklistId": "e9737788-b3bb-5cb9-ad97-dec02831d58f",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": []
+    },
+    "01a145b0-6001-7a1b-8c2d-3e4f5a6b7c81": {
+      "code": "073",
+      "card": {
+        "id": "01a145b0-6001-7a1b-8c2d-3e4f5a6b7c81",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Android в мобильной сети: новые доски и пространства не появляются",
+        "description": "Зачем: John (2026-10-17): после привязки к ПК и перехода на мобильную сеть видны только доски, загруженные в домашней сети, новые не появляются, в «Пространствах» «Офлайн-копия».\n\nРазбор по коду c3bc6f6: без LAN узел недоступен, и новое приходит только через каталог устройства на релеях (p2p-kanban-device-catalog/1). Две причины:\n- web: узел вносил телефон в каталог только для досок пространств, где телефон уже открывал доску; новые доски в старом пространстве приходили, новое пространство — никогда. Проверено на PostgreSQL 16.\n- сеть: 16.10 у телефона не ответил ни один из трёх релеев, а ошибку каталога экран молча проглатывал, оставалась только «Офлайн-копия».\n\nГотово, когда: на ПК создано новое пространство с доской, телефон на мобильной сети через минуту-две показывает его (при доступных релеях); при недоступных релеях на «Пространствах» и «Досках» видна причина с «Скопировать подробности».",
+        "priority": "high",
+        "position": 22528,
+        "archivedAt": null
+      },
+      "checklistId": "a90b18e2-6879-5a3b-b893-6c000f9357ba",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561"
+      ],
+      "commentIds": [
+        "01a145b0-6002-7b2c-8d3e-4f5a6b7c8d92",
+        "01a145b0-6003-7c3d-8e4f-5a6b7c8d9ea3"
+      ]
+    },
+    "b2f668cd-92ef-5fd0-b41b-b798aed8fbde": {
+      "code": "O1",
+      "card": {
+        "id": "b2f668cd-92ef-5fd0-b41b-b798aed8fbde",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Фронт: скорость (код/сеть)",
+        "description": "Зачем: локализовать затраты до восстановления и на отзывчивость UI.\n\nГотово, когда: профиль по фазам, p50/p95 на одинаковых входах, парные замеры до/после; отдельно LAN/WAN, холодный/тёплый кеш, ABL release. Паузы Android 171/113/16 с исследовать независимо от reducer.\n\nP1-кандидат 15.12: transport pagination + durable scan hint + coalescing; автономные FAIL→PASS, тесты TypeScript/Jest/Android/relay требуются на хосте. Это не закрытие O1: Android p50/p95, CPU/native attribution и ABL остаются открыты.",
+        "priority": "high",
+        "position": 5120,
+        "archivedAt": null
+      },
+      "checklistId": "a90b18e2-6879-5a3b-b893-6c000f9357ba",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f910-74f8-a779-e200fcd40acc",
+        "72b33efb-162e-5c13-9c15-811438ad12af"
+      ],
+      "commentIds": [
+        "9d89bf79-ee7b-5b15-b2f6-04045753af45",
+        "c1a86b50-6cbd-5776-9548-97b3ebd8dc05",
+        "70775b63-9c5e-58eb-bf1a-2ce1601edbb8",
+        "54042854-6258-5c60-a998-0c81e1789c20",
+        "1cf46508-15e3-5801-adac-03d320379d96",
+        "b104e20a-fbcb-5f65-b079-f141ecede432",
+        "669a324d-32ab-5efc-8def-aea053256366",
+        "49b24d0b-9dfc-55b5-932f-d210db30d10d"
+      ]
+    },
+    "43b30228-2aa8-5b87-b83c-2e10b136825e": {
+      "code": "O2",
+      "card": {
+        "id": "43b30228-2aa8-5b87-b83c-2e10b136825e",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Фронт: комплекс мер (дебаг, разработка, диагностика, актуализация)",
+        "description": "Зачем: устранить слепые зоны диагностики и ускорить цикл.\n\nГотово, когда: attempt_id, фазы и исходы связывают журнал, UTS, R0 и сборку; отдельно учитывать lifecycle/heartbeat, число полученных, проверенных и применённых событий. Повторить один сценарий по отчёту.\n\nP1-кандидат 15.12: trace v2, lifecycle/coverage/admission/dependency; локальные проверки A. R0/UTS/Atlas native-интеграция и поле B/D остаются открыты.",
+        "priority": "high",
+        "position": 44032,
+        "archivedAt": null
+      },
+      "checklistId": "a90b18e2-6879-5a3b-b893-6c000f9357ba",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "01a10d38-f90d-7268-b14d-c1950da233b8",
+        "72b33efb-162e-5c13-9c15-811438ad12af"
+      ],
+      "commentIds": [
+        "6acf45b1-0118-5694-b9dc-c316064b7a9d",
+        "2a39f463-1099-59fb-a784-96e591a12a14",
+        "b0b616e6-4933-59b3-a890-ab290680dc78",
+        "0831af27-c3e3-5219-8e3a-cb924cab31d3",
+        "959c8539-90d0-54c5-8302-6ef4caaabe39",
+        "aaa8b296-85a4-54ae-adea-2cb6aa27103d",
+        "47f00884-bab4-5cca-a7d1-0834ee6c2674"
+      ]
+    },
+    "9b4b7585-f759-5d85-8b4b-5ffbf691dad8": {
+      "code": "113",
+      "card": {
+        "id": "9b4b7585-f759-5d85-8b4b-5ffbf691dad8",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "P2: целостность идентичности и lifecycle web",
+        "description": "A: allocator replica_seq, frozen retry, атомарный приём history. B: известные tombstones, scope guards, запрет вывода удаления из частичного snapshot. C: coherence/recovery HOLD. Координатор: Dot 7/7 PG/Rust и restart после исправления Nostr ID фикстуры. Дополнен guard чужой карточки в snapshot; его PG-регрессия и штатный Docker gate требуют запуска. C — остаточные дефекты, HOLD.",
+        "priority": "high",
+        "position": 52224,
+        "archivedAt": null
+      },
+      "checklistId": "a90b18e2-6879-5a3b-b893-6c000f9357ba",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      ],
+      "commentIds": [
+        "e02877cf-787d-5f14-af16-f8db967d1cd0"
+      ]
+    },
+    "4a7c9f40-9b31-47dc-9249-320353c753be": {
+      "code": "114",
+      "card": {
+        "id": "4a7c9f40-9b31-47dc-9249-320353c753be",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Кольцо устройств. Восстановление Android через мобильную сеть",
+        "description": "Принять на существующей паре после долгой разлуки. ПК публикует операции и отключается. Телефон без Wi-Fi восстанавливает карточки, перенос, удаления и чек-листы, сохраняет локальную правку. Сверить обратное применение и повторное открытие. При неполноте показать статус. См. docs/ecosystem/v3/cross-network-recovery.md.",
+        "priority": "urgent",
+        "position": 100000,
+        "archivedAt": null
+      },
+      "checklistId": "a90b18e2-6879-5a3b-b893-6c000f9357ba",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "01a10d38-f90f-7280-90b7-fa74f8206796"
+      ],
+      "commentIds": [
+        "210a800c-0159-4da3-a785-aaee2617aceb"
+      ]
+    },
+    "a16d0c45-4617-46f6-b060-b51c933791d7": {
+      "code": "115",
+      "card": {
+        "id": "a16d0c45-4617-46f6-b060-b51c933791d7",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "PWA 0.1.0 · автономная доска и вход в кольцо",
+        "description": "На Android установить из Chrome. Проверить холодный запуск без ПК, QR от Web, получение тестовой доски, исходящую очередь при перезапуске и применение на Web и APK. Сверить переносы и чек-листы после отключения сети. Инструкция в pwa/README.md.",
+        "priority": "high",
+        "position": 101024,
+        "archivedAt": null
+      },
+      "checklistId": "a90b18e2-6879-5a3b-b893-6c000f9357ba",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": [
+        "a83d35be-9856-44af-878c-9387839c0643"
+      ]
+    },
+    "22b69364-aeb5-537c-9072-0accf3aa291d": {
+      "code": "119",
+      "card": {
+        "id": "22b69364-aeb5-537c-9072-0accf3aa291d",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Network N2 · доставка между сетями и повторное чтение",
+        "description": "На ПК и Android открыть N2 Интернет. Проверить обе стороны, поменять роли и сохранить JSON с обоих устройств. Сравнить OK, подтверждение применения и новое чтение. Отдельно выполнить RA 7 и основной набор N1/N2 локально. Инструкция в network/N2.md.",
+        "priority": "high",
+        "position": 105120,
+        "archivedAt": null
+      },
+      "checklistId": "a90b18e2-6879-5a3b-b893-6c000f9357ba",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90f-7280-90b7-fa74f8229189",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "72b33efb-162e-5c13-9c15-811438ad12af"
+      ],
+      "commentIds": [
+        "acb6a8dc-c7a9-5027-afbb-5d36f39c91db"
+      ]
+    },
+    "dee7dbc7-f6d0-4376-bf39-11c389efeb5a": {
+      "code": "129",
+      "card": {
+        "id": "dee7dbc7-f6d0-4376-bf39-11c389efeb5a",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Android 35 · обратная синхронизация, удаление и нажатие на карточку",
+        "description": "Зачем: При неполном подтверждении отправки на телефоне задерживаются входящие правки. Старый снимок оставлял удалённые карточки. Часть карточки не принимала нажатия.\n\nГотово, когда: На существующей паре проверить чекбокс Android → Web → Android, удаление везде, повторное открытие, нажатия, перенос и простой. Проверить Wi-Fi и сеть оператора.",
+        "priority": "high",
+        "position": 116384,
+        "archivedAt": null
+      },
+      "checklistId": "a90b18e2-6879-5a3b-b893-6c000f9357ba",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561"
+      ],
+      "commentIds": [
+        "e53cfd95-c613-4ba9-bc62-a3bc04fd8b1c",
+        "f7f735c6-a759-5cc9-b20e-b0d952421c7b"
+      ]
+    },
+    "8a414df8-55bf-5cad-b442-a329dc163f1d": {
+      "code": "130",
+      "card": {
+        "id": "8a414df8-55bf-5cad-b442-a329dc163f1d",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "rn-apk P16 · выпуск Android Lab после devctl",
+        "description": "Получать подписанный APK из конкретной копии UserTestSpace. На хосте проверить импорт прежней подписи, обновление поверх Lab 35 и повторный выпуск без подмены ключа.",
+        "priority": "high",
+        "position": 117408,
+        "archivedAt": null
+      },
+      "checklistId": "80e3e6dc-a7c0-5644-b419-b87a23a47dc1",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "342eeeb6-26d0-5e47-bf8c-a5d2a220243c"
+      ],
+      "commentIds": [
+        "6f9e4c9c-8159-53c9-a2a9-12a0cb94340c"
+      ]
+    },
+    "2e965bbc-aec0-5e0b-ab9f-7ddac371d2c4": {
+      "code": "131",
+      "card": {
+        "id": "2e965bbc-aec0-5e0b-ab9f-7ddac371d2c4",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Android 36 · доска, списки и карточка",
+        "description": "Проверить поиск по пункту, переход к колонке, быстрое создание, перенос, сортировку, весь фон карточки, разделы и действия гостя на телефоне.",
+        "priority": "high",
+        "position": 118432,
+        "archivedAt": null
+      },
+      "checklistId": "80e3e6dc-a7c0-5644-b419-b87a23a47dc1",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561"
+      ],
+      "commentIds": [
+        "7a699983-f201-51d3-94a8-d31f367fd67f"
+      ]
+    },
+    "01a10f95-38a6-775e-bfb2-96e1d18fa22c": {
+      "code": "035",
+      "card": {
+        "id": "01a10f95-38a6-775e-bfb2-96e1d18fa22c",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "A17: AppImage и офлайн-комплект выпуска — приёмка на Arch",
+        "description": "Зачем: комплект реализован на уровне инструментов; реальный AppImage не проверен.\n\nГотово, когда: реальный AppImage: FUSE и extract/run, WebKitGTK, офлайн-проверка подписи комплекта.\n\nИсточник: abl/docs/IMPLEMENTATION_STATUS.md.",
+        "priority": "medium",
+        "position": 6144,
+        "archivedAt": null
+      },
+      "checklistId": "80e3e6dc-a7c0-5644-b419-b87a23a47dc1",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5"
+      ],
+      "commentIds": [
+        "01a11055-7b49-71c2-be7c-b532f5d427b1"
+      ]
+    },
+    "01a10d38-f929-72d4-96d0-73cfecee0dbe": {
+      "code": "005",
+      "card": {
+        "id": "01a10d38-f929-72d4-96d0-73cfecee0dbe",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Канал обновления web-узлов: монорепозиторий, только коммиты web/",
+        "description": "Зачем: container_bootstrap.py и update_control_plane.py скачивали архив корня Pacifica123/p2p_planner и ждали bootstrap.py в корне. В монорепозитории web лежит в web/, а коммиты идут во все направления.\n\nРешение: канал — main монорепозитория Pacifica123/p2pKanban-ecosystem; обновлением считается последний коммит, менявший web/ (GitHub commits?path=web); из архива берётся web/; узел, собранный из более позднего коммита с тем же web/, плашку не видит (GitHub compare); прежний адрес p2p_planner в состоянии узла переводится на монорепозиторий.\n\nГотово, когда: на Docker-хосте узел после разового update --source-dir <монорепо>/web сам видит следующий коммит в web/, не видит коммиты mobile/abl/board и обновляется из GitHub без потери данных.",
+        "priority": "high",
+        "position": 17408,
+        "archivedAt": null
+      },
+      "checklistId": "80e3e6dc-a7c0-5644-b419-b87a23a47dc1",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f910-74f8-a779-e200fcd40acc"
+      ],
+      "commentIds": [
+        "01a14314-d080-7001-a1aa-1c0c9bb48a44",
+        "01a145a7-fe80-7001-b10d-b3d95f477a75",
+        "01a15067-7bf3-72c7-86f3-c4f1f166aba8",
+        "01a15023-af1a-7c47-82f8-44cc08dcbecc",
+        "01a15067-6e2b-72dc-8598-e1c490c708b7",
+        "01a158a0-1603-77c8-b140-31f5db93af5b"
+      ]
+    },
+    "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2": {
+      "code": "109",
+      "card": {
+        "id": "e4138ca5-cbc7-56f7-ba16-fb95d038b6f2",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R2: постоянный runtime web и безопасный перенос",
+        "description": "Runtime вне checkout/workspace/UTS; штатный здоровый legacy deployment переносит state, active source, историю и backup без изменения Docker containers/images/volumes. A: модельные отказы, pending/retry, копирование и делегирование. B/D: dry-run → adopt-running → runtime-status; сравнить container/image IDs, URL и прежние данные. L-R3 autostart, L-R4 launcher actions и L-R5 reboot/delete остаются открытыми.",
+        "priority": "high",
+        "position": 46080,
+        "archivedAt": null
+      },
+      "checklistId": "80e3e6dc-a7c0-5644-b419-b87a23a47dc1",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      ],
+      "commentIds": [
+        "001a20e7-dfa3-56b9-8b52-f2ab96a15498"
+      ]
+    },
+    "7a262133-6efd-5b6c-bc05-e0f4133f2147": {
+      "code": "110",
+      "card": {
+        "id": "7a262133-6efd-5b6c-bc05-e0f4133f2147",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R3: восстановление control plane после перезагрузки",
+        "description": "Linux/systemd user supervisor из постоянного runtime L-R2, явное enable + linger, восстановление loopback control plane при готовом штатном deployment без Docker-мутаций и зависимости от checkout. A: 21 изолированный тест (в том числе реальный loopback), полный web unittest, синтаксис unit. B/D: включить на Manjaro, проверить новый boot ID, прежние containers/images/volumes, active/enabled, health и прежнюю доску. L-R4/L-R5 отдельно.",
+        "priority": "high",
+        "position": 47104,
+        "archivedAt": null
+      },
+      "checklistId": "80e3e6dc-a7c0-5644-b419-b87a23a47dc1",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      ],
+      "commentIds": [
+        "053b9aea-cd8c-5372-9693-5e8354d54c97"
+      ]
+    },
+    "fdaebae0-af21-5cd9-8ab4-82324cab60c3": {
+      "code": "111",
+      "card": {
+        "id": "fdaebae0-af21-5cd9-8ab4-82324cab60c3",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R4: управление установленными приложениями из любого launcher",
+        "description": "Web L-R2 runtime: start/stop/update/rollback/diagnostics/reset независимо от checkout, повторная проверка marker/Docker/state. ABL pacman: launch/status/remove без исходников, update из checkout. CLI/Qt/doctor используют общий маршрут. A: 85 PASS, 1 Qt skip; B/D: проверить на Manjaro, не удалять рабочий deployment. L-R5 отдельно.",
+        "priority": "high",
+        "position": 48128,
+        "archivedAt": null
+      },
+      "checklistId": "80e3e6dc-a7c0-5644-b419-b87a23a47dc1",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a15878-5ff4-745f-bf7f-c892478000fa",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      ],
+      "commentIds": [
+        "07da1bea-395a-54a7-a081-b221cbecbea8",
+        "d63b4eb3-0491-5c16-8ac0-c11d099a9eec"
+      ]
+    },
+    "69fbce1c-38bf-517a-a3be-f9cda43df5d6": {
+      "code": "112",
+      "card": {
+        "id": "69fbce1c-38bf-517a-a3be-f9cda43df5d6",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R5: приёмка независимости установки от checkout",
+        "description": "Launcher 0.5.3: исправлен compose down → stopped → start при наличии подтверждённого runtime и обоих volumes. Наблюдатель before/switched/rebooted/stopped/restarted сверяет CLI/doctor/target, boot_id, Docker identity, PostgreSQL cluster и тестовую карточку, релиз и ABL package. A: 96 PASS, 1 Qt skip; B/D: живой Manjaro, две UTS-копии, reboot без ручного восстановления, stop/start, UI. Реальные update/rollback/reset/remove не входят. См. launcher/docs/L-R5-acceptance.md.",
+        "priority": "high",
+        "position": 49152,
+        "archivedAt": null
+      },
+      "checklistId": "80e3e6dc-a7c0-5644-b419-b87a23a47dc1",
+      "targetCardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "labelIds": [
+        "01a15878-5ff4-745f-bf7f-c892478000fa",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      ],
+      "commentIds": [
+        "13825a94-ab4c-55e7-b168-edfd5806aa26"
+      ]
+    },
+    "bb26a0be-58a6-5a90-82da-a462b4d1f906": {
+      "code": "E2",
+      "card": {
+        "id": "bb26a0be-58a6-5a90-82da-a462b4d1f906",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "title": "Анти-воркслоп",
+        "description": "Готово, когда: результаты требуют проверяемого изменения, измерения или решения; регрессия до/после, фактическое свидетельство уровня A/B/C/D, отсутствие фиктивной приёмки; удалять правила без эффекта.",
+        "priority": "medium",
+        "position": 13312,
+        "archivedAt": null
+      },
+      "checklistId": "11a09e73-9cc6-5be6-b4e6-11469b2ef9d8",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "4ce9942e-0913-5c00-9fd4-f174914616fd"
+      ],
+      "commentIds": [
+        "879b09c1-3e52-5cf3-8c32-c35ccb879129"
+      ]
+    },
+    "76ccc84d-ef3b-5b27-8efc-4257a331b7b5": {
+      "code": "E1",
+      "card": {
+        "id": "76ccc84d-ef3b-5b27-8efc-4257a331b7b5",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "title": "Набор навыков для исполнителя GPT 6.2 Sol",
+        "description": "Готово, когда: компактные воспроизводимые навыки поиска контракта, devctl-патча, проверки и передачи среза испытаны на реальной задаче в новом чате. Исходная формулировка скриншота: «Набор навыков для клода».",
+        "priority": "medium",
+        "position": 12288,
+        "archivedAt": null
+      },
+      "checklistId": "11a09e73-9cc6-5be6-b4e6-11469b2ef9d8",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "4ce9942e-0913-5c00-9fd4-f174914616fd"
+      ],
+      "commentIds": [
+        "81e9ddbf-c2a6-5a1c-b7b0-0fc9b6cb8b83"
+      ]
+    },
+    "01a10d38-f936-7499-a62f-2242506eaccd": {
+      "code": "012",
+      "card": {
+        "id": "01a10d38-f936-7499-a62f-2242506eaccd",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f904-7176-addf-d8b91c9b4737",
+        "title": "Матрица совместимости и порядок обновления направлений",
+        "description": "Зачем: правило «сначала все web-узлы, потом Android» живёт в PATCH_SUMMARY отдельных патчей. abl добавляет третьего участника протоколов.\n\nГотово, когда: в корне есть машиночитаемая матрица: какие версии web, mobile и abl совместимы по каждому контракту; проверка доски или контрактов её читает.",
+        "priority": "medium",
+        "position": 5120,
+        "archivedAt": null
+      },
+      "checklistId": "11a09e73-9cc6-5be6-b4e6-11469b2ef9d8",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "01a10d38-f90f-7280-90b7-fa74f8206796"
+      ],
+      "commentIds": [
+        "01a110de-cf8d-72a8-89d8-abab6fecfc59"
+      ]
+    },
+    "01a10d38-f937-7f2c-8998-2d7e32d8f820": {
+      "code": "013",
+      "card": {
+        "id": "01a10d38-f937-7f2c-8998-2d7e32d8f820",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "Теги и релизы по направлениям",
+        "description": "Зачем: в одном репозитории нужен способ выпускать направления независимо.\n\nГотово, когда: теги вида web/v2.1.0, mobile/v2.1.0, abl/a17, devctl/v0.8.0; GitHub Releases по направлениям; подписанный APK из CI (идея из README mobile).",
+        "priority": "low",
+        "position": 3072,
+        "archivedAt": null
+      },
+      "checklistId": "11a09e73-9cc6-5be6-b4e6-11469b2ef9d8",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": []
+    },
+    "01a10d38-f938-78cc-b33f-7ffc93b83a64": {
+      "code": "014",
+      "card": {
+        "id": "01a10d38-f938-78cc-b33f-7ffc93b83a64",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "CI на GitHub с фильтрами по путям",
+        "description": "Зачем: после появления удалённого репозитория нужно, чтобы push в web/ не запускал сборку abl, а проверка доски шла всегда.\n\nГотово, когда: workflows по направлениям с paths-фильтрами и общий job проверки доски и карты направлений.",
+        "priority": "low",
+        "position": 4096,
+        "archivedAt": null
+      },
+      "checklistId": "11a09e73-9cc6-5be6-b4e6-11469b2ef9d8",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": []
+    },
+    "01a10d38-f93c-7b0c-b701-bed5702fede9": {
+      "code": "018",
+      "card": {
+        "id": "01a10d38-f93c-7b0c-b701-bed5702fede9",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "Автоматизировать признаки удачного воркспейса",
+        "description": "Зачем: критерии из docs/ecosystem/success-criteria.md пока проверяются глазами.\n\nГотово, когда: проверка считает: доля коммитов с изменённой доской, ссылки между направлениями через ../, доска против git log.",
+        "priority": "low",
+        "position": 7168,
+        "archivedAt": null
+      },
+      "checklistId": "11a09e73-9cc6-5be6-b4e6-11469b2ef9d8",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": []
+    },
+    "01a10f95-3896-737a-8c0e-3324943106e3": {
+      "code": "023",
+      "card": {
+        "id": "01a10f95-3896-737a-8c0e-3324943106e3",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f905-7498-9234-5378892b360e",
+        "title": "R0: «Проверка перед поездкой» в Android",
+        "description": "Зачем: сделать сцену «доски недоступны» видимой дома, до отъезда, на текущих механизмах без нового протокола.\n\nГотово, когда: кнопка в настройках отключает пути LAN/HTTP, получает каталог и базовый снимок каждой подготовленной доски только через relay и называет конкретную нехватку (нет снимка, нет общего relay, ключ просрочен).\n\nПервый этап docs/ecosystem/trusted-devices.md. Затем то же в web.",
+        "priority": "high",
+        "position": 4096,
+        "archivedAt": null
+      },
+      "checklistId": "11a09e73-9cc6-5be6-b4e6-11469b2ef9d8",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "72b33efb-162e-5c13-9c15-811438ad12af"
+      ],
+      "commentIds": []
+    },
+    "01a145b5-737d-77c5-95d7-3bdebf8cbdaf": {
+      "code": "068",
+      "card": {
+        "id": "01a145b5-737d-77c5-95d7-3bdebf8cbdaf",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "UIX-раннер web: шаг screenshot для скриншотов учебника",
+        "description": "Зачем: методология учебников (docs/ecosystem/textbooks.md, раздел 7) берёт скриншоты не из git, а снимает их по docs/textbooks/shots.json и кладёт в GitHub Release издания. web/tools/uiux/ сейчас кликает и проверяет, но экраны не снимает: в scenario_runner.py и cdp_client.py нет Page.captureScreenshot.\n\nГотово, когда: у сценария есть шаг screenshot (имя файла, тема, размер окна), команда снимает все скриншоты web из shots.json в каталог вне репозитория, и это проверено на хосте с Chromium.\n\nНе входит: скриншоты mobile и abl (для них свои средства: adb screencap, Xvfb) и выкладка в релиз.",
+        "priority": "low",
+        "position": 14336,
+        "archivedAt": null
+      },
+      "checklistId": "11a09e73-9cc6-5be6-b4e6-11469b2ef9d8",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      ],
+      "commentIds": [
+        "01a145b5-737e-73f2-8c6d-beef958c7938"
+      ]
+    },
+    "01a147a1-3c73-7cce-baf3-317f70c74407": {
+      "code": "071",
+      "card": {
+        "id": "01a147a1-3c73-7cce-baf3-317f70c74407",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "UTS принимает отчёт кнопки приёмки",
+        "description": "Зачем: отчёт кнопки «Проверка приёмки» (p2p-kanban-acceptance-report/1) — доказательство уровня «на устройстве», но сейчас его читает только человек и агент.\n\nГотово, когда: uts.py --client-report <файл.md> разбирает JSON после маркера, сверяет сборку клиента с деревом и засчитывает шаги PASS как проверки уровня device для карточек из covers (docs/ecosystem/self-acceptance.md).",
+        "priority": "low",
+        "position": 15360,
+        "archivedAt": null
+      },
+      "checklistId": "11a09e73-9cc6-5be6-b4e6-11469b2ef9d8",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": [
+        "01a147a1-3c73-769b-882a-bd7b5dccc450"
+      ]
+    },
+    "01a1439e-24c0-7a24-ab77-e6bcba0e38d1": {
+      "code": "064",
+      "card": {
+        "id": "01a1439e-24c0-7a24-ab77-e6bcba0e38d1",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "abl: запоминать тему приложения через Rust core",
+        "description": "Зачем: в abl выбор темы интерфейса сбрасывается на Графит при каждом запуске. Фронтенду запрещены localStorage и sessionStorage (проверки A07–A09), долговременное состояние живёт за границей Rust core.\n\nКак: команда desktop_api_get/set_ui_preferences и запись в профиле (SQLite profile или файл настроек в XDG_CONFIG_HOME), id темы из словаря p2p-kanban-ui-themes/1, неизвестное значение → graphite. Нужна миграция или файл вне профиля — решить в патче.\n\nГотово, когда: выбранная тема переживает перезапуск на Arch.",
+        "priority": "low",
+        "position": 13312,
+        "archivedAt": null
+      },
+      "checklistId": "57b328ec-0e24-5b24-9f96-ce89a01fe6a4",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5",
+        "01a10d38-f911-7b6c-a164-7928c51ddcfd"
+      ],
+      "commentIds": []
+    },
+    "01a15878-5ff4-76ce-9cd6-30a1e6f980e2": {
+      "code": "081",
+      "card": {
+        "id": "01a15878-5ff4-76ce-9cd6-30a1e6f980e2",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f903-78da-8167-4cc2859b0f5e",
+        "title": "Пастельная тема в словаре ui-themes",
+        "description": "Зачем: John хочет для лаунчера «пастельный пластик». Каркас (скругления, тени) лаунчер делает сам, а цвета берёт из общего словаря, поэтому пастельная тема, если нужна, добавляется в словарь для всех направлений сразу.\n\nГотово, когда: тема в docs/ecosystem/ui-themes.json проходит контрасты check_ui_themes.py и появилась в копиях направлений.",
+        "priority": null,
+        "position": 16384,
+        "archivedAt": null
+      },
+      "checklistId": "57b328ec-0e24-5b24-9f96-ce89a01fe6a4",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": []
+    },
+    "01a16788-2fbc-7482-ae64-be4afbfa0dab": {
+      "code": "089",
+      "card": {
+        "id": "01a16788-2fbc-7482-ae64-be4afbfa0dab",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "web: удалить все карточки в колонке",
+        "description": "Зачем: John (2026-10-22) — почистить колонку «Готово» одним действием, последняя хотелка v2.\n\nКак: в шапке колонки кнопка «Удалить все карточки колонки» (только у колонки с карточками и только с правом записи). Подтверждение называет число карточек и предупреждает, что архивные карточки колонки тоже удалятся и что отменить нельзя. Карточки удаляются по одной тем же DELETE /cards/{id}?scope=all_devices, что и в окне карточки: на другие узлы и телефоны уходят обычные card.delete, новых маршрутов, контрактов и событий нет. Подзадачи удаляются раньше родителя, уже удалённая карточка (404) не ошибка, первая настоящая ошибка останавливает очистку и называет, сколько удалено.\n\nНе сделано в v2: mobile и abl. На телефоне каждое удаление подписывается и сохраняет снимок доски на диск, пачка таких операций на слабом телефоне рискует новым зависанием; abl — отдельная реализация. Перенесено в v3.\n\nГотово, когда: на хосте колонка с несколькими карточками (одна архивная) очищается после подтверждения, «Отмена» ничего не удаляет, на телефоне и ноут-узле эти карточки исчезают после синхронизации.",
+        "priority": "medium",
+        "position": 41984,
+        "archivedAt": null
+      },
+      "checklistId": "4093c1b1-7c27-5bb6-a088-634aa545d430",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      ],
+      "commentIds": [
+        "01a167f1-7886-7778-8c84-2458503d5ddd"
+      ]
+    },
+    "74a33025-789c-556c-a31f-c2c063b9df27": {
+      "code": "M2",
+      "card": {
+        "id": "74a33025-789c-556c-a31f-c2c063b9df27",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Круглая аватарка аккаунта: flat/минимализм",
+        "description": "Зачем и готово, когда: Круглый плоский аватар в местах текущего аватара; темы, узкий экран, пустое изображение, переключение аккаунта.",
+        "priority": "medium",
+        "position": 50176,
+        "archivedAt": null
+      },
+      "checklistId": "4093c1b1-7c27-5bb6-a088-634aa545d430",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561",
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5",
+        "cea4e116-feb4-5da5-b148-a55c5cbee79d"
+      ],
+      "commentIds": [
+        "780c3ca8-3a1a-5583-bb40-15e28ec34ea2",
+        "9cc7edf9-908d-585f-b1dd-86bc971f8b23"
+      ]
+    },
+    "cb32884b-7f7d-4862-893c-93884209ecba": {
+      "code": "120",
+      "card": {
+        "id": "cb32884b-7f7d-4862-893c-93884209ecba",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Web · CSS для отдельной доски",
+        "description": "Зачем: настроить шрифты, фон, колонки, карточки и индикаторы.\n\nГотово, когда: на хосте проверить пример, перезагрузку, независимость двух досок и удаление CSS.",
+        "priority": "medium",
+        "position": 106144,
+        "archivedAt": null
+      },
+      "checklistId": "4093c1b1-7c27-5bb6-a088-634aa545d430",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      ],
+      "commentIds": [
+        "8d8cd072-e700-4273-b7fd-35e62aed3bf2"
+      ]
+    },
+    "4eb3d867-79ca-5f6d-ae91-ebe2f4482693": {
+      "code": "122",
+      "card": {
+        "id": "4eb3d867-79ca-5f6d-ae91-ebe2f4482693",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Экосистема · документация, доска и UTS",
+        "description": "Зачем: Убрана инструкция CLAUDE.md. Аудит пропускает отдельные рабочие копии до обхода и индексирует пути. Повторные обходы цепочек родителей устранены. В UTS и метки направлений добавлена PWA.\n\nГотово, когда: Сверить список проверок UTS и видимость PWA на хосте.",
+        "priority": "medium",
+        "position": 108192,
+        "archivedAt": null
+      },
+      "checklistId": "4093c1b1-7c27-5bb6-a088-634aa545d430",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": [
+        "0501bc7b-3ad8-52a0-bdb1-425be6bd23c4"
+      ]
+    },
+    "d5e73615-fe44-5174-a1ad-e351ec9e94a2": {
+      "code": "124",
+      "card": {
+        "id": "d5e73615-fe44-5174-a1ad-e351ec9e94a2",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Android · списки карточек и старый курсор",
+        "description": "Зачем: Карточки сгруппированы один раз на изменение данных и сортировки. Убраны повторный обработчик сети, мёртвые функции и старый курсор из кода. Сохранённые данные не удаляются. Проверка требует scan hints. Актуализированы инструкции по APK.\n\nГотово, когда: В расходуемой копии провести typecheck и Jest. На APK из expo.dev проверить порядок, архив, перенос и восстановление после смены сети.",
+        "priority": "medium",
+        "position": 110240,
+        "archivedAt": null
+      },
+      "checklistId": "4093c1b1-7c27-5bb6-a088-634aa545d430",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561"
+      ],
+      "commentIds": [
+        "66f4b405-5231-5ce3-9970-39e433b9f702"
+      ]
+    },
+    "80799566-b14a-527b-a5e2-04500b67ca90": {
+      "code": "125",
+      "card": {
+        "id": "80799566-b14a-527b-a5e2-04500b67ca90",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "ABL · колонки и общие функции проверок",
+        "description": "Зачем: Группировка по колонкам и связям доски заменяет повторные обходы. Чтение файлов унифицировано в проверках. A01 отличает текст встроенной доски от runtime. Эталонные хеши сохранены.\n\nГотово, когда: На Arch проверить сборку, счётчики, порядок и перестановку карточек.",
+        "priority": "medium",
+        "position": 111264,
+        "archivedAt": null
+      },
+      "checklistId": "4093c1b1-7c27-5bb6-a088-634aa545d430",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5"
+      ],
+      "commentIds": [
+        "b6a8b073-b74f-5465-8356-068487688900"
+      ]
+    },
+    "40400eb7-44fe-5198-918c-d91d31b76526": {
+      "code": "126",
+      "card": {
+        "id": "40400eb7-44fe-5198-918c-d91d31b76526",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "PWA · проверка и раздача одного набора файлов",
+        "description": "Зачем: Сервер отдаёт проверенные байты из памяти. Исключено повторное чтение ресурсов. Проверки действуют и при python -O. Кеш обновлён штатным генератором.\n\nГотово, когда: На прежнем origin проверить обновление Service Worker, офлайн-вход и сохранность профиля.",
+        "priority": "medium",
+        "position": 112288,
+        "archivedAt": null
+      },
+      "checklistId": "4093c1b1-7c27-5bb6-a088-634aa545d430",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "6cab8714-19dc-59ef-96dd-076dbcda6f4c"
+      ],
+      "commentIds": [
+        "9c07c841-7091-5d5d-ac5d-a5446f48b68d"
+      ]
+    },
+    "a6b03c0e-1709-5de0-986d-474365760356": {
+      "code": "127",
+      "card": {
+        "id": "a6b03c0e-1709-5de0-986d-474365760356",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Network · общие ресурсы стенда",
+        "description": "Зачем: Обе версии лаборатории используют один комплект неизменяемых ресурсов оболочки. Скрипты Worker раздельны. Движок, baseline и reference не менялись.\n\nГотово, когда: Проверить L6 в изолированном профиле, в том числе раздельные Worker.",
+        "priority": "medium",
+        "position": 113312,
+        "archivedAt": null
+      },
+      "checklistId": "4093c1b1-7c27-5bb6-a088-634aa545d430",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90f-7280-90b7-fa74f8229189"
+      ],
+      "commentIds": [
+        "74c2a364-bc62-5e73-99e7-70ff353a8e76"
+      ]
+    },
+    "c9188de5-d339-5bda-8023-4e20f2bca045": {
+      "code": "128",
+      "card": {
+        "id": "c9188de5-d339-5bda-8023-4e20f2bca045",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Web · уборка старого конвейера и ускорение досок",
+        "description": "Зачем: Сняты встроенный devctl v0.2, устаревшие шаблоны, планы и переходная обёртка авторизации. Проверка watcher выполняет реальный dry-run. Сборка проверочного ZIP перенесена во временный каталог. Переиспользуются группировка, сортировка, индексы доски проекта и проверки контрактов.\n\nГотово, когда: В расходуемой копии проверить Vite, Vitest, Docker, обновление узла, drag-and-drop и порядок по приоритету. Для работы наблюдателя использовать bootstrap.py watch-updates или штатный автозапуск.",
+        "priority": "medium",
+        "position": 114336,
+        "archivedAt": null
+      },
+      "checklistId": "4093c1b1-7c27-5bb6-a088-634aa545d430",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d"
+      ],
+      "commentIds": [
+        "5e4dcbb2-1245-5717-b8c2-7ce119754a76"
+      ]
+    },
+    "01a15878-5ff4-7f63-ac2a-055fd715c478": {
+      "code": "076",
+      "card": {
+        "id": "01a15878-5ff4-7f63-ac2a-055fd715c478",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Лаунчер L2: контракт launcher-entry/1 и web из лаунчера",
+        "description": "Зачем: ставить, запускать, останавливать и обновлять web из окна, а настройки вроде порта и --listen менять в GUI, а не флагами.\n\nГотово, когда: contracts/launcher-entry/1 со схемой и векторами; web/launcher.json объявляет команды bootstrap.py; лаунчер выполняет их с предпросмотром --dry-run и показывает вывод; на Windows и Arch web ставится и обновляется из лаунчера.\n\nНачнётся после L1. Порядок: корень (контракт) → web → launcher. Тестовый web (выбор John 2026-10-20): лаунчер предлагает оба варианта — тот же узел на другом порту или второй узел со своей БД и каталогом; второй требует поддержки в web (патч web до или вместе с L2), E-ADR-004 п.9.",
+        "priority": "medium",
+        "position": 34816,
+        "archivedAt": null
+      },
+      "checklistId": "fccb460a-07cc-5095-82b9-c80aef168c86",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a15878-5ff4-745f-bf7f-c892478000fa",
+        "01a10d38-f90a-7e3f-977a-c94d264b5e5d",
+        "01a10d38-f90f-7280-90b7-fa74f8206796"
+      ],
+      "commentIds": [
+        "01a159b3-6dd2-7081-9c8e-c80c9f7f0d33",
+        "01a159b8-23e4-7202-9294-4714a2023868",
+        "01a159c2-99e8-7550-bc50-f2fff43581a5"
+      ]
+    },
+    "01a15878-5ff4-773e-9b1f-a188bdb4ce6a": {
+      "code": "077",
+      "card": {
+        "id": "01a15878-5ff4-773e-9b1f-a188bdb4ce6a",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Лаунчер L3: abl из лаунчера",
+        "description": "Зачем: на Arch ставить и обновлять abl тем же окном.\n\nГотово, когда: abl/launcher.json объявляет установку и обновление пакетным путём abl; лаунчер ставит abl на Arch.\n\nНачнётся после L2. Ограничение: сегодня у abl есть путь сборки и приёмки (A15, A17), но нет одной пользовательской команды установки — её создаёт патч abl, не лаунчер.",
+        "priority": "medium",
+        "position": 35840,
+        "archivedAt": null
+      },
+      "checklistId": "fccb460a-07cc-5095-82b9-c80aef168c86",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a15878-5ff4-745f-bf7f-c892478000fa",
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5"
+      ],
+      "commentIds": [
+        "01a159c5-a378-778f-86c3-e6f498eef06a"
+      ]
+    },
+    "01a15878-5ff4-7c61-aca1-5461df814646": {
+      "code": "078",
+      "card": {
+        "id": "01a15878-5ff4-7c61-aca1-5461df814646",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Лаунчер L4: ссылка на APK и «ожидайте APK»",
+        "description": "Зачем: на компьютере всегда видна ссылка на свежий APK из expo.dev, а коммит в mobile без новой сборки сразу заметен, чтобы вовремя собрать и не сидеть на неактуалке.\n\nГотово, когда: по токену Expo (EXPO_TOKEN или поле в окне, хранится только на машине) лаунчер берёт у EAS последнюю завершённую Android-сборку профиля preview проекта ecosystem.json#mobile.eas: ссылку на APK, версию, коммит; плашка «ожидайте APK», когда коммит в mobile/ новее сборки, и «собирается», пока сборка идёт; без токена — ссылка на страницу сборок. Проверено на хосте, что ссылка на APK внутренней сборки открывается без входа.\n\nНачнётся после L1. Выбор John 2026-10-20: EAS по токену, а не файл-указатель через патч (E-ADR-004 п.6). Патч mobile не нужен.",
+        "priority": "medium",
+        "position": 36864,
+        "archivedAt": null
+      },
+      "checklistId": "fccb460a-07cc-5095-82b9-c80aef168c86",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a15878-5ff4-745f-bf7f-c892478000fa",
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561"
+      ],
+      "commentIds": [
+        "01a159ca-bb00-7035-be9a-ad8cc77efbc8"
+      ]
+    },
+    "01a15878-5ff4-795a-bd8c-288379f34ac3": {
+      "code": "079",
+      "card": {
+        "id": "01a15878-5ff4-795a-bd8c-288379f34ac3",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Лаунчер L5: скачивание, самообновление, doctor",
+        "description": "Зачем: новая машина получает лаунчер и выбранные направления одной командой, а сам лаунчер обновляется, как web.\n\nГотово, когда: полный клон или sparse по выбранным направлениям (без git — архив коммита); лаунчер обновляет свой checkout по коммитам в launcher/; doctor собирает предпосылки всех направлений.\n\nНачнётся после L2.",
+        "priority": "low",
+        "position": 37888,
+        "archivedAt": null
+      },
+      "checklistId": "fccb460a-07cc-5095-82b9-c80aef168c86",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a15878-5ff4-745f-bf7f-c892478000fa"
+      ],
+      "commentIds": [
+        "01a159d1-281e-7b00-9d00-674b012a5b7a"
+      ]
+    },
+    "01a162c1-3427-7700-8d52-ad7994de02b4": {
+      "code": "086",
+      "card": {
+        "id": "01a162c1-3427-7700-8d52-ad7994de02b4",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Лаунчер: сверка любой копии с main и «Скачать с GitHub»",
+        "description": "Зачем: John (2026-10-22) — лаунчер, запущенный из копии UTS или из zip, присланного другом, писал «каталог не является git-checkout» и не показывал, насколько копия отстаёт от GitHub; человек без git должен видеть, что ничего не установлено, и подтянуть нужное прямо с GitHub.\n\nСделано (лаунчер 0.5.0): без git копия сверяется с main по содержимому файлов — sha blob-ов как в git против дерева main на GitHub (git/trees); если не совпадает с последней версией каталога, лаунчер ищет совпадение среди 10 последних коммитов каталога и пишет «устарело: как main N коммитов назад» или «не как в main» со списком файлов. Деревья кешируются по sha. Установка без коммита в status сверяется по копии, из которой ставил лаунчер. Лаунчер, рядом с которым экосистемы нет, берёт каталог из main и даёт «Скачать с GitHub» на карточке; get.py дополняет sparse-клон, архив и копию без git. self-update обновляет копию без git архивом main поверх. Кнопки карточки больше не обрезаются: две кнопки, остальное в «Ещё».\n\nГотово, когда: на Manjaro из копии UTS колонка «Эта копия» показывает версию каждого направления без жёлтой плашки; лаунчер из отдельно распакованного zip показывает «не скачано» и «Скачать с GitHub» ставит выбранное направление.\n\nДальше: web пишет activeRevision только для сборки из git-checkout (source_revision) — для копии без git это отдельная правка web; без GITHUB_TOKEN GitHub даёт 60 запросов в час на машину.",
+        "priority": null,
+        "position": 38912,
+        "archivedAt": null
+      },
+      "checklistId": "fccb460a-07cc-5095-82b9-c80aef168c86",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a15878-5ff4-745f-bf7f-c892478000fa"
+      ],
+      "commentIds": [
+        "01a162c1-3427-7e2a-8e50-b2afe1ad7525"
+      ]
+    },
+    "e1589d32-d450-51eb-9824-2e17059fcc9a": {
+      "code": "108",
+      "card": {
+        "id": "e1589d32-d450-51eb-9824-2e17059fcc9a",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "L-R1: обнаружение установок web и ABL вне checkout",
+        "description": "Цель: состояние установки не зависит от checkout, UTS, реестра действий или отсутствия launcher.json. A: Docker labels/images/mounts/health + pacman -Q, unknown при недоступности; CLI/GUI/doctor. B/D: сравнить несколько копий на хосте, не перезапуская bootstrap и не изменяя тома. L-R2 — постоянный runtime и перенос; L-R3 — восстановление control plane; L-R4 — управление из любой копии; L-R5 — приёмка после смены/удаления UTS и перезагрузки.",
+        "priority": "high",
+        "position": 45056,
+        "archivedAt": null
+      },
+      "checklistId": "fccb460a-07cc-5095-82b9-c80aef168c86",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a15878-5ff4-745f-bf7f-c892478000fa",
+        "ac0635bd-b19a-59a1-a20a-8cfe9081ce36"
+      ],
+      "commentIds": [
+        "03164004-07cc-54c0-9c6a-570bf6aa7f0c"
+      ]
+    },
+    "68b63df0-9620-58d3-8793-03200117e7d2": {
+      "code": "123",
+      "card": {
+        "id": "68b63df0-9620-58d3-8793-03200117e7d2",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "Лаунчер · каталог и выборочная загрузка",
+        "description": "Зачем: Копия каталога синхронизирована с семью направлениями. Выборочная выгрузка учитывает pwa и network. Убраны лишние импорты.\n\nГотово, когда: Проверить окно без checkout и выборочную загрузку без добавления посторонних направлений.",
+        "priority": "medium",
+        "position": 109216,
+        "archivedAt": null
+      },
+      "checklistId": "fccb460a-07cc-5095-82b9-c80aef168c86",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a15878-5ff4-745f-bf7f-c892478000fa"
+      ],
+      "commentIds": [
+        "d2fb2547-4e32-5e2c-b08a-7bfec63c3212"
+      ]
+    },
+    "01a10d38-f931-7932-ab01-88e49268c31c": {
+      "code": "007",
+      "card": {
+        "id": "01a10d38-f931-7932-ab01-88e49268c31c",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f908-7b4c-984d-17f3db36c31c",
+        "title": "Измерять дрейф якорей abl относительно web, mobile и devctl",
+        "description": "Зачем: abl/evidence/source-anchors.json заморозил sha256 файлов соседей на 2026-09-12; сейчас изменилась половина (15 из 30). Раньше сравнить было не с чем, теперь соседи в одном дереве.\n\nГотово, когда: корневая проверка выводит, какие якоря разошлись, без изменения замороженных файлов abl; отчёт попадает в лог devctl.",
+        "priority": "medium",
+        "position": 23552,
+        "archivedAt": null
+      },
+      "checklistId": "e55d6980-3a42-5e70-a789-273523be2734",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5",
+        "01a10d38-f90f-7280-90b7-fa74f8206796",
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": [
+        "01a1585c-33c0-7f31-9157-d2e3f091468b"
+      ]
+    },
+    "01a10f95-38a5-745e-9e30-38b702987a07": {
+      "code": "034",
+      "card": {
+        "id": "01a10f95-38a5-745e-9e30-38b702987a07",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f908-7b4c-984d-17f3db36c31c",
+        "title": "A16: backup, doctor, safe-mode, восстановление — приёмка на Arch",
+        "description": "Зачем: восстановление реализовано в исходниках; canonical Cargo и real-binary UTS не пройдены.\n\nГотово, когда: канонический UTS A16 зелёный: испорченная БД, отказ миграции, полный диск, восстановление из резервной копии.\n\nИсточник: abl/docs/IMPLEMENTATION_STATUS.md.",
+        "priority": "medium",
+        "position": 14336,
+        "archivedAt": null
+      },
+      "checklistId": "e55d6980-3a42-5e70-a789-273523be2734",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90c-7600-92f4-91ab461e2ef5"
+      ],
+      "commentIds": [
+        "01a11055-7b48-70fb-9edb-04781f150451",
+        "01a11500-4075-700b-b9fd-b6bc0726ec5b"
+      ]
+    },
+    "01a10f95-38bf-7493-aab9-e7bfaec955d5": {
+      "code": "045",
+      "card": {
+        "id": "01a10f95-38bf-7493-aab9-e7bfaec955d5",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f908-7b4c-984d-17f3db36c31c",
+        "title": "Мотивация и пресуппозиции экосистемы записаны",
+        "description": "Зачем: причина объединения в одну экосистему (теряется знание о проблеме раньше, чем её можно исправить) жила только в разговорах.\n\nГотово, когда: docs/ecosystem/presuppositions.md есть и связан с принципами.",
+        "priority": "medium",
+        "position": 2048,
+        "archivedAt": null
+      },
+      "checklistId": "e55d6980-3a42-5e70-a789-273523be2734",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": [
+        "01a10f95-38c0-7531-bc4e-6713743da277"
+      ]
+    },
+    "01a10f95-38c1-7bf4-97ac-e3dad107cde5": {
+      "code": "046",
+      "card": {
+        "id": "01a10f95-38c1-7bf4-97ac-e3dad107cde5",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f908-7b4c-984d-17f3db36c31c",
+        "title": "Планы направлений перенесены на доску",
+        "description": "Зачем: дорожные карты abl, web и долги mobile были видны только внутри направлений.\n\nГотово, когда: этапы планов стоят в ближайших колонках, источник указан в описании, сопоставление в board/README.md.\n\nДля этапов, ждущих предшественника, добавлена колонка «Запланировано».",
+        "priority": "medium",
+        "position": 3072,
+        "archivedAt": null
+      },
+      "checklistId": "e55d6980-3a42-5e70-a789-273523be2734",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      ],
+      "commentIds": [
+        "01a10f95-38c2-78ca-82ad-4004e9fb2007"
+      ]
+    },
+    "01a110ec-8b29-724b-8058-69fc42d97094": {
+      "code": "052",
+      "card": {
+        "id": "01a110ec-8b29-724b-8058-69fc42d97094",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f908-7b4c-984d-17f3db36c31c",
+        "title": "mobile: записывать коммит сборки в APK",
+        "description": "Зачем: UTS экосистемы сверяет APK на телефоне с деревом только по versionCode. Две сборки с одним versionCode неразличимы, а приёмка mobile часто отстаёт, и старый APK может встретиться с новым web.\n\nГотово, когда: APK несёт коммит или отпечаток исходников (например, в versionName или в ресурсе, который читается через dumpsys или adb), и UTS отличает «тот же versionCode, другая сборка».",
+        "priority": "medium",
+        "position": 18432,
+        "archivedAt": null
+      },
+      "checklistId": "e55d6980-3a42-5e70-a789-273523be2734",
+      "targetCardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "labelIds": [
+        "01a10d38-f90b-767e-92c8-3fda5e1c1561"
+      ],
+      "commentIds": [
+        "01a11527-f64a-7002-9c30-e31c81bf456e",
+        "01a145a8-6393-7f69-b114-fb9f57952182"
+      ]
+    }
+  },
+  "planV3": {
+    "O1": {
+      "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "checklistItemId": "b2f668cd-92ef-5fd0-b41b-b798aed8fbde"
+    },
+    "O2": {
+      "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "checklistItemId": "43b30228-2aa8-5b87-b83c-2e10b136825e"
+    },
+    "O3": {
+      "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "checklistItemId": "a9861653-5ada-55d7-90dc-72518c9469cf"
+    },
+    "O4": {
+      "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "checklistItemId": "ef3df82e-9f39-5b31-913f-aeca988e646c"
+    },
+    "M1": {
+      "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "checklistItemId": "3f4e4dff-0251-55d8-96ef-9d21fa479f1f"
+    },
+    "M2": {
+      "cardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "checklistItemId": "74a33025-789c-556c-a31f-c2c063b9df27"
+    },
+    "M3": {
+      "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "checklistItemId": "a63931ab-9c34-501d-9ce2-670b86523f8a"
+    },
+    "M4": {
+      "cardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+      "checklistItemId": "c9e1c025-bcce-57df-ae99-afeb2b4f3359"
+    },
+    "M5": {
+      "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "checklistItemId": "743ecab4-3197-5e8b-a560-930f7e1aedb6"
+    },
+    "M6": {
+      "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "checklistItemId": "12765fea-8f4b-5300-90b3-f084981d357b"
+    },
+    "I1": {
+      "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "checklistItemId": "fc21cc7d-fc91-5b94-a1ab-6b8b555697fd"
+    },
+    "I2": {
+      "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "checklistItemId": "01a10f95-38b5-7de9-b8f3-babfe42e7c36"
+    },
+    "I3": {
+      "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+      "checklistItemId": "ed0e0686-2a26-5134-ac1a-50de80465fec"
+    },
+    "T1": {
+      "cardId": "01a1434b-bf0c-79fd-b6a1-8441075228c5",
+      "checklistItemId": "e4ded709-8bb8-5d56-991a-82aa8ca0a284"
+    },
+    "T2": {
+      "cardId": "01a1434b-bf0c-79fd-b6a1-8441075228c5",
+      "checklistItemId": "e4b33389-3340-5c1c-9df6-44aff213aaa3"
+    },
+    "T3": {
+      "cardId": "01a1434b-bf0c-79fd-b6a1-8441075228c5",
+      "checklistItemId": "172f50e7-a147-5b0e-a934-c7e28926094d"
+    },
+    "E1": {
+      "cardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "checklistItemId": "76ccc84d-ef3b-5b27-8efc-4257a331b7b5"
+    },
+    "E2": {
+      "cardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+      "checklistItemId": "bb26a0be-58a6-5a90-82da-a462b4d1f906"
+    }
+  }
+}

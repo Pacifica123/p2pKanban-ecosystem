@@ -10,7 +10,7 @@ UserTestSpace. Проверяет все направления по tools/ecosy
     python3 -B tools/ecosystem/uts.py                    # полный прогон
     python3 -B tools/ecosystem/uts.py --only web,mobile  # часть направлений
     python3 -B tools/ecosystem/uts.py --skip build       # без долгих сборок
-    python3 -B tools/ecosystem/uts.py --interactive      # спросить о карточках «Ждёт хоста»
+    python3 -B tools/ecosystem/uts.py --interactive      # спросить о карточках и пунктах «Ждёт хоста»
     python3 -B tools/ecosystem/uts.py --list             # показать план
     python3 -B tools/ecosystem/uts.py --self-test        # проверить сам тестер
 
@@ -718,22 +718,40 @@ def board_cards(root: Path, column_name: str, directions: set[str]) -> list[Chec
     labels: dict[str, list[str]] = {}
     for edge in payload.get("cardLabels", []):
         labels.setdefault(edge["cardId"], []).append(label_names.get(edge["labelId"], ""))
-    checklists = {c["id"]: c["cardId"] for c in payload.get("checklists", [])}
+    # A checklist under a planning card can carry separate host checks.
+    # Preserve the old check key and one answer per UUID across directions.
+    live = {c["id"]: c for c in payload.get("cards", []) if not c.get("archivedAt")}
+    checklists = {c["id"]: c for c in payload.get("checklists", [])}
     open_items: dict[str, list[str]] = {}
-    for item in sorted(payload.get("checklistItems", []), key=lambda i: i.get("position", 0)):
-        if not item.get("isDone"):
-            open_items.setdefault(checklists.get(item["checklistId"], ""), []).append(item["title"])
     checks = []
-    cards = sorted((c for c in payload.get("cards", []) if c.get("columnId") == column["id"] and not c.get("archivedAt")),
-                   key=lambda c: c.get("position", 0))
-    for card in cards:
+
+    def add(key, title, owners, items, **meta):
+        info = {"cardId": key, "title": title, "openItems": items, "directions": owners, **meta}
+        short = hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]
+        for owner in owners:
+            checks.append(Check(direction=owner, id=f"card-{short}", title=title, level="manual",
+                                gate=False, card=info))
+
+    for item in sorted(payload.get("checklistItems", []), key=lambda i: i.get("position", 0)):
+        group = checklists.get(item["checklistId"])
+        if item.get("isDone") or not group or group["cardId"] not in live:
+            continue
+        parent = live[group["cardId"]]
+        if parent["columnId"] == column["id"]:
+            open_items.setdefault(parent["id"], []).append(item["title"])
+        elif group.get("title", "").startswith(column_name + " · "):
+            match = re.fullmatch(r"\[([a-z0-9+-]+)\] (.+)", item["title"])
+            owners = match[1].split("+") if match else []
+            if not owners or len(set(owners)) != len(owners) or not set(owners) <= directions:
+                raise PlanError(f"Проверьте направления приёмки у пункта {item['id']}")
+            add(item["id"], match[2], owners, [], parentCardId=parent["id"], checklistItemId=item["id"])
+
+    for card in sorted(live.values(), key=lambda c: c.get("position", 0)):
+        if card["columnId"] != column["id"]:
+            continue
         owners = ["ecosystem" if name == "экосистема" else name for name in labels.get(card["id"], [])]
         owners = [name for name in owners if name in directions] or ["ecosystem"]
-        info = {"cardId": card["id"], "title": card["title"], "openItems": open_items.get(card["id"], []), "directions": owners}
-        for owner in owners:
-            short = hashlib.sha1(card["id"].encode("utf-8")).hexdigest()[:8]
-            checks.append(Check(direction=owner, id=f"card-{short}", title=card["title"], level="manual",
-                                gate=False, card=info))
+        add(card["id"], card["title"], owners, open_items.get(card["id"], []))
     return checks
 
 
@@ -908,13 +926,14 @@ class Runner:
     def ask_card(self, check: Check) -> Result:
         card = check.card or {}
         make = lambda status, reason, extra=None: Result(check.direction, check.id, check.title, "manual", False, status, reason,
-                                                         details={"cardId": card.get("cardId"), "openItems": card.get("openItems", []), **(extra or {})})
+                                                         details={**{k: card[k] for k in ("cardId", "checklistItemId", "parentCardId", "openItems") if k in card}, **(extra or {})})
         if card.get("cardId") in self.answers:
             answer = self.answers[card["cardId"]]
             return make(answer["status"], answer["reason"], {"answeredAt": answer["at"]})
         if not self.options.interactive:
             return make("SKIP", "нужно подтверждение человека: запустите с --interactive")
-        print(f"\n— Карточка «{card['title']}» ({', '.join(card['directions'])})")
+        unit = "Пункт" if card.get("checklistItemId") else "Карточка"
+        print(f"\n— {unit} «{card['title']}» ({', '.join(card['directions'])})")
         for item in card.get("openItems", []):
             print(f"    · {item}")
         while True:
@@ -1194,7 +1213,7 @@ def render_summary(report: dict, runner: Runner) -> str:
         out.append("")
     cards = [r for r in runner.results if r.level == "manual"]
     if cards:
-        out += [f"## Карточки «{runner.plan.get('boardColumn')}»", "",
+        out += [f"## Ручная приёмка «{runner.plan.get('boardColumn')}»", "",
                 "Ручная приёмка с доски. Отвечать — с флагом `--interactive`; ответы попадают в report.json.", ""]
         seen = set()
         for result in cards:
@@ -1340,6 +1359,19 @@ def self_test() -> int:
                              "checklists": [], "checklistItems": []},
                  "origin": {"boardRevision": 7, "lastPatchId": "self-test"}}
         (root / "board/board.json").write_text(json.dumps(board), encoding="utf-8")
+        # Exercise the native checklist format without changing the scoring fixture.
+        demo = json.loads(json.dumps(board))
+        demo["payload"]["cards"].append({"id": "queue", "columnId": "planned"})
+        demo["payload"]["checklists"] = [{"id": "h", "title": "Ждёт хоста · Проба", "cardId": "queue"}]
+        demo["payload"]["checklistItems"] = [
+            {"id": "pending", "title": "[alpha+beta] Проверка", "checklistId": "h"},
+            {"id": "done", "title": "[alpha] Принято", "checklistId": "h", "isDone": True}]
+        fixture = root / "board/board.json"
+        fixture.write_text(json.dumps(demo), encoding="utf-8")
+        selected = board_cards(root, plan["boardColumn"], {"alpha", "beta"})
+        if len(selected) != 3 or {c.direction for c in selected if c.card.get("checklistItemId") == "pending"} != {"alpha", "beta"}:
+            errors.append("UTS: потеря или повтор ручных проверок из чек-листа")
+        fixture.write_text(json.dumps(board), encoding="utf-8")
         plan_path = Path(temp) / "plan.json"
         plan_path.write_text(json.dumps(plan), encoding="utf-8")
         options = argparse.Namespace(only=None, skip=set(), allow_network=False, no_runtime=False, interactive=False,
@@ -1394,7 +1426,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skip", default="", help="уровни через запятую: static,build,host,device,manual")
     parser.add_argument("--allow-network", action="store_true", help="разрешить npm и UTS abl докачать зависимости")
     parser.add_argument("--no-runtime", action="store_true", help="UTS abl без запуска окна (нет графической сессии)")
-    parser.add_argument("--interactive", action="store_true", help="спросить о карточках «Ждёт хоста»")
+    parser.add_argument("--interactive", action="store_true", help="спросить о карточках и пунктах «Ждёт хоста»")
     parser.add_argument("--web-url", help="адрес web-узла, если он не в Docker этого хоста")
     parser.add_argument("--out", help=f"куда класть прогоны (по умолчанию {OUT_DIR}/ в корне дерева)")
     parser.add_argument("--list", action="store_true", help="показать план и выйти")

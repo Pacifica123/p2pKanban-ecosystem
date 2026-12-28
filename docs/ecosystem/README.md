@@ -19,7 +19,9 @@
 | [boundaries.md](boundaries.md) | Что принадлежит направлению, что общему слою, какие контракты их связывают |
 | [rn-apk.md](rn-apk.md) | Установка P16, подпись, сборка Android Lab из UserTestSpace после devctl |
 | [devctl.md](devctl.md) | Как devctl ведёт патчи по всей экосистеме |
-| [v3/README.md](v3/README.md) | Текущая сессия v3, организация фронтов, первый цикл и адреса плана |
+| [v4/README.md](v4/README.md) | Текущий цикл v4 с 29.12.2026, очередь и адреса задач |
+| [v4/opening.md](v4/opening.md) | Отчёт v3 → v4, воспроизведённый случай, риски и гипотезы |
+| [v3/README.md](v3/README.md) | Архив v3, решения O1–O4, P1–P3 и исходный план |
 | [development.md](development.md) | Как готовить патч; обязательное обновление доски |
 | [integration-path.md](integration-path.md) | Как от «лежат рядом» дойти до «работают как одно целое» |
 | [success-criteria.md](success-criteria.md) | По каким признакам воркспейс удачен |
