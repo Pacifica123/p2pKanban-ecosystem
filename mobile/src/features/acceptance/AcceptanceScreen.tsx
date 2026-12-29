@@ -50,6 +50,7 @@ export function AcceptanceScreen({ navigation }: Props) {
   const [results, setResults] = useState<StepResult[]>([]);
   const [running, setRunning] = useState(false);
   const [report, setReport] = useState<AcceptanceReport | null>(null);
+  const [currentStep, setCurrentStep] = useState("");
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [readySince, setReadySince] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -104,6 +105,7 @@ export function AcceptanceScreen({ navigation }: Props) {
     setResults([]);
     setReport(null);
     setNotice(null);
+    const active = () => !controller.signal.aborted && abortRef.current === controller;
     const ctx = newMobileContext({
       nodeOrigin: connection.nodeOrigin,
       user: auth.user ? { id: auth.user.id, email: auth.user.email } : null,
@@ -116,10 +118,12 @@ export function AcceptanceScreen({ navigation }: Props) {
       }),
       board: {
         open: async (boardId, workspaceId) => {
+          if (!active()) throw new Error('Проверка остановлена');
           runtimeRef.current = null;
           setTarget({ boardId, workspaceId });
           const deadline = Date.now() + 30_000;
           for (;;) {
+            if (!active()) throw new Error('Проверка остановлена');
             // Read through a function: TypeScript would keep the `null` assigned above.
             const current = mounted();
             if (current?.boardId === boardId && current.runtime.hydrated) return current.runtime;
@@ -127,8 +131,8 @@ export function AcceptanceScreen({ navigation }: Props) {
             await new Promise((done) => setTimeout(done, 250));
           }
         },
-        current: () => runtimeRef.current?.runtime ?? null,
-        close: () => { runtimeRef.current = null; setTarget(null); },
+        current: () => active() ? runtimeRef.current?.runtime ?? null : null,
+        close: () => { if (!active()) return; runtimeRef.current = null; setTarget(null); },
       },
       ui: {
         theme: () => themeRef.current.theme,
@@ -140,11 +144,18 @@ export function AcceptanceScreen({ navigation }: Props) {
     logLine('info', 'acceptance', `проверка приёмки ${ctx.runId} начата`);
     const done = await runSteps(steps, ctx, {
       signal: controller.signal,
+      onStart: (id, title) => {
+        setCurrentStep(title);
+        logLine('info', 'acceptance', id + ' · начало');
+      },
+      onInterrupt: () => controller.abort(),
       onStep: (result) => {
         logLine(result.status === 'FAIL' ? 'warn' : 'info', 'acceptance', `${result.id}: ${result.status}`);
         setResults((current) => [...current, result]);
       },
     });
+    setCurrentStep("");
+    answer(false);
     setTarget(null);
     setReport(buildAcceptanceReport({
       runId: ctx.runId, startedAt, finishedAt: new Date().toISOString(), software: mobileSoftware(),
@@ -199,6 +210,7 @@ export function AcceptanceScreen({ navigation }: Props) {
         </Text>
         <Button label={running ? 'Проверяем…' : 'Запустить проверку'} variant="primary" loading={running}
           disabled={running} onPress={() => void start()} />
+        {running && currentStep ? <Text style={{color:colors.text}}>{currentStep}</Text> : null}
         {running ? <Button label="Остановить" variant="ghost" onPress={() => { abortRef.current?.abort(); answer(false); }} /> : null}
       </Panel>
 

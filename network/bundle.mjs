@@ -62,3 +62,4 @@ for (const [entry, name] of [
 }
 fs.writeFileSync('assets/NOTICE.txt', [...licenses].sort().join('\n\n'));
 fs.writeFileSync('assets/FIELD-NOTICE.txt', [...fieldLicenses].sort().join('\n\n'));
+await import('./lab/n3/build.mjs');

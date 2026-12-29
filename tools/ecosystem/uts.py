@@ -738,13 +738,14 @@ def board_cards(root: Path, column_name: str, directions: set[str]) -> list[Chec
             continue
         parent = live[group["cardId"]]
         if parent["columnId"] == column["id"]:
-            open_items.setdefault(parent["id"], []).append(item["title"])
+            open_items.setdefault(parent["id"], []).extend(item["title"].splitlines())
         elif group.get("title", "").startswith(column_name + " · "):
-            match = re.fullmatch(r"\[([a-z0-9+-]+)\] (.+)", item["title"])
+            headline, *notes = item["title"].splitlines() or [""]
+            match = re.fullmatch(r"\[([a-z0-9+-]+)\] (.+)", headline)
             owners = match[1].split("+") if match else []
             if not owners or len(set(owners)) != len(owners) or not set(owners) <= directions:
                 raise PlanError(f"Проверьте направления приёмки у пункта {item['id']}")
-            add(item["id"], match[2], owners, [], parentCardId=parent["id"], checklistItemId=item["id"])
+            add(item["id"], match[2], owners, [line for line in notes if line.strip()], parentCardId=parent["id"], checklistItemId=item["id"])
 
     for card in sorted(live.values(), key=lambda c: c.get("position", 0)):
         if card["columnId"] != column["id"]:
@@ -1249,6 +1250,7 @@ def render_summary(report: dict, runner: Runner) -> str:
                 continue
             seen.add(card_id)
             out.append(f"- [{result.status}] {result.title} — {result.reason}")
+            out.extend(f"  - {item}" for item in result.details.get("openItems", []))
         out.append("")
     if report["manualEvidence"].get("abl"):
         out += ["## Что abl просит подтвердить глазами", ""] + [f"- {item}" for item in report["manualEvidence"]["abl"]] + [""]
@@ -1395,7 +1397,7 @@ def self_test() -> int:
         demo["payload"]["cards"].append({"id": "queue", "columnId": "planned"})
         demo["payload"]["checklists"] = [{"id": "h", "title": "Ждёт хоста · Проба", "cardId": "queue"}]
         demo["payload"]["checklistItems"] = [
-            {"id": "pending", "title": "[alpha+beta] Проверка", "checklistId": "h"},
+            {"id": "pending", "title": "[alpha+beta] Проверка\nСверить положение после перезапуска", "checklistId": "h"},
             {"id": "done", "title": "[alpha] Принято", "checklistId": "h", "isDone": True}]
         fixture = root / "board/board.json"
         fixture.write_text(json.dumps(demo), encoding="utf-8")
@@ -1411,6 +1413,8 @@ def self_test() -> int:
         from contextlib import redirect_stdout
         import io
         chosen = [c for c in selected if c.card.get("checklistItemId") == "pending"]
+        if not all(c.title=="Проверка" and c.card["openItems"]==["Сверить положение после перезапуска"] for c in chosen):
+            errors.append("UTS: условие приёмки потеряно")
         focused = argparse.Namespace(**vars(options), ask=[chosen[0].id])
         focused.interactive = True
         probe = Runner(root, plan, focused, root, quiet=True)

@@ -16,6 +16,7 @@ export interface StepDefinition<Ctx> {
   covers?: string[];
   /** Ids of steps that must have passed (PASS, WARN or INFO) before this one runs. */
   needs?: string[];
+  manual?: boolean;
   run: (ctx: Ctx) => Promise<StepOutcome | string | void>;
 }
 
@@ -43,26 +44,47 @@ const OK: StepStatus[] = ['PASS', 'WARN', 'INFO'];
 export async function runSteps<Ctx>(
   steps: StepDefinition<Ctx>[],
   ctx: Ctx,
-  options: { onStep?: (result: StepResult, index: number) => void; signal?: AbortSignal; now?: () => number } = {},
+  options: { stepMs?: number; onStart?: (id: string, title: string) => void; onInterrupt?: () => void; onStep?: (result: StepResult, index: number) => void; signal?: AbortSignal; now?: () => number } = {},
 ): Promise<StepResult[]> {
   const now = options.now ?? (() => Date.now());
   const results: StepResult[] = [];
   const statusOf = new Map<string, StepStatus>();
+  let stopped = false;
   for (const [index, step] of steps.entries()) {
     const started = now();
     let outcome: StepOutcome;
     const blocked = (step.needs ?? []).find((id) => !OK.includes(statusOf.get(id) ?? 'SKIP'));
-    if (options.signal?.aborted) {
-      outcome = skip('проверка остановлена');
+    if (stopped) {
+      outcome = skip('прогон прерван');
+    } else if (options.signal?.aborted) {
+      stopped = true;
+      outcome = fail('Прогон остановлен до завершения. Результат неполный.');
     } else if (blocked) {
       const title = steps.find((candidate) => candidate.id === blocked)?.title ?? blocked;
       outcome = skip(`не выполнено: не прошёл шаг «${title}»`);
     } else {
+      options.onStart?.(step.id, step.title);
+      const budget = options.stepMs ?? 150_000;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let cancel = () => {};
+      const interrupt = new Promise<never>((_, reject) => {
+        const halt = (reason: string) => {
+          stopped = true;
+          reject(new Error(reason + '. Прогон неполный. Запрос мог выполниться, тестовые доски могли остаться.'));
+        };
+        cancel = () => halt('Остановлено пользователем');
+        options.signal?.addEventListener('abort', cancel, {once:true});
+        if (!step.manual) timer = setTimeout(() => halt('Шаг не завершён за ' + budget / 1000 + ' с'), budget);
+      });
       try {
-        const value = await step.run(ctx);
+        const value = await Promise.race([interrupt, step.run(ctx)]);
         outcome = typeof value === 'string' ? pass(value) : value ?? pass();
       } catch (error) {
         outcome = fail(describeError(error));
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
+        options.signal?.removeEventListener('abort', cancel);
+        if (stopped) options.onInterrupt?.();
       }
     }
     const result: StepResult = {

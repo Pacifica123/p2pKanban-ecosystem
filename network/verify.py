@@ -91,6 +91,7 @@ if __name__=='__main__':
         node=shutil.which('node')
         if node and int(subprocess.check_output([node,'-p','process.versions.node.split(".")[0]']))>=18:
             subprocess.run([node,'lab/plan-tests.mjs'],cwd=ROOT,check=True,timeout=15)
+            subprocess.run([node,'lab/n3/run.mjs','--check'],cwd=ROOT,check=True,timeout=20)
             for baseline in (True,False):
                 runtime(node,sums,baseline)
         else:

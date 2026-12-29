@@ -22,7 +22,7 @@
 
 [Первая волна правок и приёмка](docs/ecosystem/v4/wave-1.md)
 
-**v4 · 29 декабря 2026 года.** [Отчёт перехода](docs/ecosystem/v4/opening.md) · [Рабочая очередь](docs/ecosystem/v4/README.md) · [Доска проекта](board/README.md). До выбора архитектуры проверяем сходимость и доставку по отдельности.
+**v4 · 30 декабря 2026 года.** [Пересмотр задач и N3](docs/ecosystem/v4/n3.md) · [Отчёт перехода](docs/ecosystem/v4/opening.md) · [Рабочая очередь](docs/ecosystem/v4/README.md) · [Доска проекта](board/README.md). До выбора архитектуры проверяем сходимость и доставку по отдельности.
 
 Один репозиторий, восемь самостоятельных направлений. Снаружи это одно место,
 где живёт весь канбан; внутри каждое направление остаётся собой: со своим
@@ -31,7 +31,7 @@
 | Каталог | Направление | Что это | Запуск в рабочей копии |
 |---|---|---|---|
 | [`web/`](web/README.md) | web | Self-hosted узел: React/Vite + Rust/Axum + PostgreSQL в Docker | `cd web && python bootstrap.py` |
-| [`network/`](network/README.md) | Network | Движок, эталон r87 и испытания L0–L6 | `cd network && python -B lab.py serve --open` |
+| [`network/`](network/README.md) | Network | Движок, эталон r87, L0–L6 и [N3](network/N3.md) | `cd network && python -B lab.py serve --open` |
 | [`pwa/`](pwa/README.md) | PWA | Браузерная реплика с автономным журналом | `cd pwa && python -B start.py --usb` |
 | [`mobile/`](mobile/README.md) | Android | React Native/Expo-клиент, local-first + Nostr roaming | [Lab ARM64](docs/ecosystem/rn-apk.md) или [expo.dev](https://expo.dev/), профиль `preview` |
 | [`abl/`](abl/README.md) | Arch-based Linux | Нативный Tauri 2 + Rust + SQLite клиент без Docker | `cd abl && python3 -B tools/uts_verify.py` |

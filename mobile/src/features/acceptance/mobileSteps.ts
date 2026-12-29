@@ -91,7 +91,6 @@ export const MOBILE_REMAINING = [
   'Посмотреть на четыре темы глазами: тёмно-синей нет, текст читается.',
   'Перезапустить приложение посреди работы и оставить телефон на ночь в фоне (Doze): карточки не теряются.',
   'Несколько устройств одновременно на одной доске через relay.',
-  'Кольцо устройств на телефоне появится с этапом R3.',
 ];
 
 export function newMobileContext(input: Omit<MobileAcceptanceContext, 'runId' | 'stamp' | 'node' | 'phaseCards'>, now = new Date()): MobileAcceptanceContext {
@@ -157,7 +156,7 @@ async function waitQueueEmpty(ctx: MobileAcceptanceContext, timeoutMs: number) {
 
 function promptStep(prompt: Prompt, needs: string[]): StepDefinition<MobileAcceptanceContext> {
   return {
-    id: prompt.id, phase: prompt.title, title: `Просьба: ${prompt.title.toLowerCase()}`, needs,
+    id: prompt.id, manual: true, phase: prompt.title, title: `Просьба: ${prompt.title.toLowerCase()}`, needs,
     run: async (ctx) => {
       const done = await ctx.ask(prompt);
       const net = ctx.network();

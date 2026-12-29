@@ -328,7 +328,8 @@ export function FormModal({
   onClose,
   navigation,
   pageKey,
-}: PropsWithChildren<{ navigation?: ReactNode; pageKey?: string; visible: boolean; title: string; onClose: () => void }>) {
+  centered,
+}: PropsWithChildren<{ centered?: boolean; navigation?: ReactNode; pageKey?: string; visible: boolean; title: string; onClose: () => void }>) {
   const colors = useAppColors();
   const { preferences } = useAppearance();
   const { bottom } = useSafeAreaInsets();
@@ -342,10 +343,10 @@ export function FormModal({
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : spacing.sm}
-        style={[styles.modalBackdrop, { backgroundColor: colors.overlay }]}
+        style={[styles.modalBackdrop, centered && {justifyContent:"center", paddingHorizontal: spacing.sm}, { backgroundColor: colors.overlay }]}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.modalSheet, { backgroundColor: colors.background }]}>
+        <View style={[styles.modalSheet, centered && {borderRadius:radius.lg}, { backgroundColor: colors.background }]}>
           <View style={styles.modalHeader}>
             <Text numberOfLines={1} style={[styles.modalTitle, { color: colors.text }]}>{title}</Text>
             <Button label="Закрыть" variant="ghost" compact onPress={onClose} />

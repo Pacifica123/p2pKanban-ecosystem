@@ -44,6 +44,7 @@ export function AcceptancePage() {
     setReport(null);
     setCopied(null);
     const ctx = newWebContext();
+    ctx.signal = controller.signal;
     const startedAt = new Date().toISOString();
     logLine('info', 'acceptance', `проверка приёмки ${ctx.runId} начата`);
     const done = await runSteps(steps, ctx, {

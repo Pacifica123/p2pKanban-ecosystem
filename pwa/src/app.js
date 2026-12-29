@@ -578,6 +578,14 @@ async function save(kind, args, after = close) {
     saving = false;
   }
 }
+function projectRow(i) {
+  const [first, ...notes] = i.title.split('\n');
+  const label = esc(first.replace(/^\[[a-z0-9+-]+\] (?=\[)/, ''));
+  return '<div class="project-row"><input type="checkbox" disabled aria-label="' + label + '" ' +
+    (i.isDone ? 'checked' : '') + '>' + (notes.length ?
+      '<details><summary>' + label + '</summary><small class="pre">' + esc(notes.join('\n')) + '</small></details>'
+      : '<span>' + label + '</span>') + '</div>';
+}
 function checkRows(c, readonly) {
   return (s.checklistsByCardId[c.id] || [])
     .sort(pos)
@@ -591,7 +599,7 @@ function checkRows(c, readonly) {
         [...l.items]
           .sort(pos)
           .map(
-            (i) =>
+            (i) => readonly ? projectRow(i) :
               '<div class="check" data-list="' +
               esc(l.id) +
               '"><input type="checkbox" aria-label="' +

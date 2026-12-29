@@ -37,10 +37,16 @@ describe('ProjectBoardPage', () => {
     expect(screen.getAllByTestId('project-board-column').length).toBe(8);
     expect(screen.queryByRole('button', { name: /Удалить|Переименовать|Создать/ })).toBeNull();
 
-    const card = screen.getAllByTestId('project-board-card')[0];
+    const card = screen.getByText('глобалка');
     await userEvent.click(card);
     const details = await screen.findByTestId('project-board-card-details');
     expect(within(details).getByText(/только чтение/)).toBeInTheDocument();
+    const boxes = within(details).getAllByRole('checkbox');
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const box of boxes) expect(box).toBeDisabled();
+    const toggle = details.querySelector('li summary')!;
+    await userEvent.click(toggle);
+    expect(toggle.parentElement).toHaveAttribute('open');
     expect(requests.every((r) => r.startsWith('GET '))).toBe(true);
   });
 });

@@ -635,3 +635,33 @@ textarea {
 .project-board__details li.is-done { color: var(--ui-text-muted); }
 .project-board__body, .project-board__comment { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .project-board__comment { display: grid; gap: .15rem; padding: .4rem; border-radius: 6px; background: var(--ui-surface-muted); }
+
+/* Project board is read-only. Keep editorial notes out of the scan path. */
+dialog.project-reader {
+  margin: auto; padding: 0; width: min(760px, 94vw); max-width: 94vw;
+  max-height: 88vh; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface);
+  color: var(--ui-text, inherit); box-shadow: 0 16px 70px #0005;
+}
+.project-reader::backdrop { background: rgb(0 0 0 / 55%); }
+.project-reader .project-reader-body {
+  display: grid; grid-template-columns: minmax(0, 1fr);
+  gap: 16px; padding: 0 clamp(16px, 4vw, 30px) 24px;
+  overflow-wrap: anywhere; font-size: 1rem; line-height: 1.48;
+}
+.project-reader .project-head, .project-reader .drawer__header {
+  position: sticky; top: 0; background: var(--ui-surface); z-index: 1;
+  padding: 16px 0 12px; border-bottom: 1px solid var(--ui-border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.project-reader .project-board-checklist ul { list-style: none; margin: 8px 0 0; padding: 0; gap: 0; }
+.project-reader .project-board-checklist li {
+  display: grid; grid-template-columns: 19px minmax(0, 1fr); align-items: start;
+  gap: 12px; border-top: 1px solid var(--ui-border); padding: 11px 0;
+}
+.project-reader li input[type=checkbox]:disabled { margin: 3px 0 0; width: 18px; height: 18px; opacity: .9; cursor: default; }
+.project-reader summary { cursor: pointer; }
+.project-reader .project-note { white-space: pre-line; font-size: .9rem; margin-top: 6px; color: var(--ui-text-muted); }
+.project-reader .project-board-comments { display: block; }
+.project-reader .project-board-comment { margin-top: 10px; }
+.project-reader .project-board-checklist h4 { display: flex; justify-content: space-between; gap: 8px; }

@@ -45,7 +45,32 @@ export interface WebAcceptanceContext {
   columns?: BoardColumn[];
   cardId?: string;
   importedBoardId?: string;
+  signal?: AbortSignal;
   ring?: { enabled: boolean; ring: unknown };
+}
+
+/** Bound the client wait even when a session refresh or response body stalls. */
+export async function exchangeRing(signal?: AbortSignal, budget = 60_000) {
+  type Reply = { lastSync: null | { quorum: boolean; errors: string[]; fetched: number } };
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stop = () => {};
+  const guard = new Promise<never>((_, reject) => {
+    const interrupt = (message: string) => {
+      reject(new Error("POST /api/v1/ring/sync · " + message + ". Кворум неизвестен. Узел мог продолжить обмен."));
+      controller.abort();
+    };
+    stop = () => interrupt('проверка остановлена');
+    signal?.addEventListener('abort', stop, {once:true});
+    timer = setTimeout(() => interrupt("нет результата за " + budget / 1000 + " с"), budget);
+  });
+  try {
+    if (signal?.aborted) { stop(); return await guard; }
+    return await Promise.race([guard, apiRequest<Reply>('/ring/sync', {method:'POST',signal:controller.signal})]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
+  }
 }
 
 export function newWebContext(now = new Date()): WebAcceptanceContext {
@@ -56,7 +81,6 @@ export function newWebContext(now = new Date()): WebAcceptanceContext {
 /** The web test plan answers the D items it cannot do itself. */
 export const WEB_REMAINING = [
   'Посмотреть на четыре темы глазами: тёмно-синей нет, текст читается.',
-  'Создать кольцо устройств и перенести в него телефон (один раз, необратимо), затем повторить проверку: шаг кольца станет PASS.',
   'Если проверка показала доступное обновление узла — нажать «Обновить», дождаться перезапуска и повторить проверку.',
   'Матрица web → web через общий relay: нужен второй узел.',
   'Release-gates, release ZIP, backup/restore, stop/start/rollback — UTS на хосте.',
@@ -333,7 +357,7 @@ export function webSteps(): StepDefinition<WebAcceptanceContext>[] {
       needs: ['ring.view'],
       run: async (ctx) => {
         if (!ctx.ring?.ring) return skip('кольца нет');
-        const view = await apiRequest<{ lastSync: null | { quorum: boolean; errors: string[]; fetched: number } }>('/ring/sync', { method: 'POST' });
+        const view = await exchangeRing(ctx.signal);
         const sync = view.lastSync;
         expectThat(sync, 'узел не записал итог синхронизации');
         if (!sync.quorum) return fail(`кворум не собран; ошибки: ${sync.errors.join('; ') || 'нет'}`);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getProjectBoard, getProjectBoardSummary } from '@/features/projectBoard/api/projectBoard';
 import {
@@ -140,16 +140,14 @@ function ProjectBoardCardDetails({ preview, card, onClose }: { preview: IndexedB
   const column = preview.columns.find((item) => item.id === card.columnId);
   const checklists = cardChecklists(preview, card.id);
   const comments = cardComments(preview, card.id);
+  const ref = useProjectDialog();
   return (
-    <div className="drawer" onClick={onClose} role="presentation">
-      <aside
-        className="drawer__surface"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
+    <dialog ref={ref} className="project-reader" onCancel={onClose}
+        onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
         aria-labelledby="project-board-card-title"
         data-testid="project-board-card-details"
       >
+        <div className="project-reader-body">
         <div className="drawer__header">
           <div>
             <h3 id="project-board-card-title">{card.title}</h3>
@@ -163,28 +161,54 @@ function ProjectBoardCardDetails({ preview, card, onClose }: { preview: IndexedB
         {card.description ? <MarkdownView source={card.description} /> : <p className="muted">Без описания.</p>}
         {checklists.map((checklist) => (
           <section key={checklist.id} className="project-board-checklist">
-            <h4>{checklist.title}</h4>
+            <h4>{checklist.title} <small className="muted">{checklist.items.filter(i => i.isDone).length}/{checklist.items.length}</small></h4>
             <ul>
               {checklist.items.map((item) => (
-                <li key={item.id} className={item.isDone ? 'is-done' : ''}>
-                  <span aria-hidden="true">{item.isDone ? '✓' : '○'}</span> {item.title}
-                </li>
+                <ProjectItem key={item.id} item={item} />
               ))}
             </ul>
           </section>
         ))}
         {comments.length ? (
-          <section className="project-board-comments">
-            <h4>Комментарии</h4>
+          <details className="project-board-comments">
+            <summary>Комментарии · {comments.length}</summary>
             {comments.map((comment) => (
               <article key={comment.id} className="project-board-comment">
                 {comment.createdAt ? <p className="muted">{comment.createdAt.slice(0, 10)}</p> : null}
                 <MarkdownView source={comment.body} />
               </article>
             ))}
-          </section>
+          </details>
         ) : null}
-      </aside>
-    </div>
+      </div>
+    </dialog>
   );
+}
+
+function ProjectItem({ item }: { item: { title: string; isDone: boolean } }) {
+  const [name, ...notes] = item.title.split('\n');
+  const label = name.replace(/^\[[a-z0-9+-]+\] (?=\[)/, '');
+  return (
+    <li className={item.isDone ? 'is-done' : ''}>
+      <input type="checkbox" checked={item.isDone} disabled aria-label={label} />
+      {notes.length ? (
+        <details>
+          <summary>{label}</summary>
+          <div className="project-note">{notes.join('\n')}</div>
+        </details>
+      ) : <span>{label}</span>}
+    </li>
+  );
+}
+
+function useProjectDialog() {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (dialog.showModal) dialog.showModal();
+    else dialog.setAttribute('open', '');
+    return () => dialog.close?.();
+  }, []);
+  return ref;
 }

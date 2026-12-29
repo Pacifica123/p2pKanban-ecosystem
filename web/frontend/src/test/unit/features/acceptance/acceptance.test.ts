@@ -6,7 +6,7 @@ import {
 } from '@/features/acceptance/report';
 import { fail, info, pass, runSteps, type StepDefinition } from '@/features/acceptance/runner';
 import {
-  CROSS_BOARD, CROSS_ITEM_FOR_ANDROID, CROSS_ITEM_FOR_WEB, LONG_COMMENT, newWebContext, TEST_WORKSPACE, webSteps,
+  exchangeRing, CROSS_BOARD, CROSS_ITEM_FOR_ANDROID, CROSS_ITEM_FOR_WEB, LONG_COMMENT, newWebContext, TEST_WORKSPACE, webSteps,
 } from '@/features/acceptance/webSteps';
 import { ApiError } from '@/shared/api/errors';
 
@@ -202,4 +202,16 @@ describe('web plan against a node in memory', () => {
     expect(node.checklists.find((l) => l.id === 'android-list').items[0].isDone).toBe(true);
     expect(node.boards.filter((b) => !b.deleted).map((b) => b.name)).toEqual([CROSS_BOARD]);
   });
+});
+
+it('bounds ring wait without guessing quorum and aborts the request', async () => {
+  let signal: AbortSignal | undefined;
+  vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => {
+    signal = init?.signal ?? undefined;
+    return new Promise<Response>(() => {});
+  }));
+  try {
+    await expect(exchangeRing(undefined, 20)).rejects.toThrow('Кворум неизвестен');
+    expect(signal?.aborted).toBe(true);
+  } finally { vi.unstubAllGlobals(); }
 });

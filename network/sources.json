@@ -187,6 +187,11 @@
       "source": "web/backend/tests/regression/fixtures/frozen-card.json",
       "copy": "reference/web/tests/regression/fixtures/frozen-card.json",
       "sha256": "533ba403da489093450f8c3af51dff1dd5c58f7f9fbe723d71acac3e61851be2"
+    },
+    {
+      "source": "mobile/src/features/roaming/merge.ts",
+      "copy": "reference/android104/merge.ts",
+      "sha256": "bf49d71148872574b180bcf84f2830548f1c97365b50f1bfd35a6cf0e5de77dd"
     }
   ],
   "extracted": [

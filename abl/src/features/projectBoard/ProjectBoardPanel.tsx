@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectBoardPayload } from '../../shared/api/types';
 import { ErrorDetails } from '../../shared/errorReport/ErrorDetails';
 import { getProjectBoard } from './api';
@@ -68,14 +68,26 @@ function ProjectBoardTile({ card, open, onToggle }: { card: ProjectBoardCard; op
         {card.comments.length ? `комментариев: ${card.comments.length}` : ''}
       </small>
       {open ? (
-        <div className="project-board__details">
+        <ProjectDialog card={card} close={onToggle} />
+      ) : null}
+    </article>
+  );
+}
+
+function ProjectDialog({ card, close }: { card: ProjectBoardCard; close: () => void }) {
+  const ref = useProjectDialog();
+  return (
+    <dialog ref={ref} className="project-reader" aria-label={card.title} onCancel={close}
+      onClick={event => { if (event.target === event.currentTarget) close(); }}>
+        <div className="project-reader-body project-board__details">
+          <div className="project-head"><strong>{card.title}</strong><button type="button" onClick={close} aria-label="Закрыть">×</button></div>
           <p className="project-board__body">{card.description || 'Без описания.'}</p>
           {card.checklists.map((checklist) => (
-            <div key={checklist.id}>
+            <div className="project-board-checklist" key={checklist.id}>
               <strong>{checklist.title}</strong>
               <ul>
                 {checklist.items.map((item) => (
-                  <li key={item.id} className={item.isDone ? 'is-done' : ''}>{item.isDone ? '✓' : '○'} {item.title}</li>
+                  <ProjectItem key={item.id} item={item} />
                 ))}
               </ul>
             </div>
@@ -87,7 +99,34 @@ function ProjectBoardTile({ card, open, onToggle }: { card: ProjectBoardCard; op
             </p>
           ))}
         </div>
-      ) : null}
-    </article>
+    </dialog>
   );
+}
+
+function ProjectItem({ item }: { item: { title: string; isDone: boolean } }) {
+  const [name, ...notes] = item.title.split('\n');
+  const label = name.replace(/^\[[a-z0-9+-]+\] (?=\[)/, '');
+  return (
+    <li className={item.isDone ? 'is-done' : ''}>
+      <input type="checkbox" checked={item.isDone} disabled aria-label={label} />
+      {notes.length ? (
+        <details>
+          <summary>{label}</summary>
+          <div className="project-note">{notes.join('\n')}</div>
+        </details>
+      ) : <span>{label}</span>}
+    </li>
+  );
+}
+
+function useProjectDialog() {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (dialog.showModal) dialog.showModal();
+    else dialog.setAttribute('open', '');
+    return () => dialog.close?.();
+  }, []);
+  return ref;
 }

@@ -88,7 +88,7 @@ export function ProjectBoardScreen({ navigation }: Props) {
           </ScrollView>
         </>
       )}
-      <FormModal visible={Boolean(openCard)} title={openCard?.title ?? ''} onClose={() => setOpenCard(null)}>
+      <FormModal centered visible={Boolean(openCard)} title={openCard?.title ?? ''} onClose={() => setOpenCard(null)}>
         {openCard ? <CardDetails card={openCard} /> : null}
       </FormModal>
     </Screen>
@@ -121,9 +121,7 @@ function CardDetails({ card }: { card: ProjectBoardCardView }) {
         <View key={checklist.id} style={styles.section}>
           <Text textBreakStrategy="simple" style={[styles.sectionTitle, { color: colors.text }]}>{checklist.title}</Text>
           {checklist.items.map((item) => (
-            <Text key={item.id} textBreakStrategy="simple" style={[styles.checklistBody, { color: item.isDone ? colors.muted : colors.text }]}>
-              {item.isDone ? '✓' : '○'} {item.title}
-            </Text>
+            <ReadOnlyItem key={item.id} {...item} />
           ))}
         </View>
       ))}
@@ -138,6 +136,28 @@ function CardDetails({ card }: { card: ProjectBoardCardView }) {
           ))}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+function ReadOnlyItem({title, isDone}: {title:string; isDone:boolean}) {
+  const [expanded, setExpanded] = useState(false);
+  const colors = useAppColors();
+  const [first = '', ...notes] = title.split('\n');
+  const label = first.replace(/^\[[a-z0-9+-]+\] (?=\[)/, '');
+  return (
+    <View style={{flexDirection:'row', gap:10, paddingVertical:10, borderTopWidth:1, borderColor:colors.border}}>
+      <View accessible accessibilityLabel={label} accessibilityRole="checkbox" accessibilityState={{checked:isDone,disabled:true}}
+        style={{width:19,height:19,borderWidth:1.5,borderColor:colors.muted,borderRadius:4,alignItems:'center',justifyContent:'center'}}>
+        {isDone && <Text allowFontScaling={false} style={{color:colors.text,fontWeight:'700'}}>✓</Text>}
+      </View>
+      <View style={{flex:1}}>
+        {notes.length ? <Pressable onPress={()=>setExpanded(!expanded)} accessibilityRole="button"
+          accessibilityState={{expanded}} hitSlop={6}>
+          <Text style={{color:isDone?colors.muted:colors.text}}>{expanded?'▾ ':'▸ '}{label}</Text>
+        </Pressable> : <Text style={{color:isDone?colors.muted:colors.text}}>{label}</Text>}
+        {expanded && <Text style={{marginTop:6,color:colors.muted}}>{notes.join('\n')}</Text>}
+      </View>
     </View>
   );
 }

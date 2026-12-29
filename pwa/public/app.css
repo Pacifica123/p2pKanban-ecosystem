@@ -484,3 +484,9 @@ main {
 #modal > .line { position: sticky; top: 0; z-index: 3; background: var(--bg); padding-block: 4px; }
 #checkForm { display: grid; width: 100%; gap: 8px; padding-block: 8px; }
 #checkForm input { width: 100%; min-width: 0; }
+
+.project-row { display: grid; grid-template-columns: 20px minmax(0,1fr); gap: 10px; border-top: 1px solid var(--line); padding: 11px 0; overflow-wrap: anywhere; }
+.project-row input { width: 18px; height: 18px; margin: 2px 0 0; opacity: .9; }
+.project-row summary { cursor: pointer; }
+.project-row small { display: block; margin-top: 6px; }
+dialog:has(.project-row) { margin: auto; width: min(740px,94vw); border-radius: 16px; }

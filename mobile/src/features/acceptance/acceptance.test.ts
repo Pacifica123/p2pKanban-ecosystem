@@ -203,3 +203,17 @@ describe('Android plan', () => {
     expect(results.find((r) => r.id === 'cleanup')!.status).toBe('PASS');
   });
 });
+
+test('timeout stops the run and preserves completed results', async () => {
+  const never = () => new Promise<void>(()=>{});
+  const later = jest.fn(never);
+  const rec = await runSteps([async()=>{},never,later].map((run,i)=>({run,id:String(i),title:'x',phase:'p'})),{}, {stepMs:5});
+  expect(rec.map(s=>s.status)).toEqual(['PASS','FAIL','SKIP']);
+  expect(later).not.toHaveBeenCalled();
+});
+test('stop interrupts a pending human step', async () => {
+  const ac = new AbortController();
+  const result = runSteps([{id:'wait',title:'x',phase:'p',manual:true,run:()=>new Promise<void>(()=>{})}],{}, {signal:ac.signal});
+  ac.abort();
+  expect((await result)[0]?.detail).toContain('Остановлено');
+});
