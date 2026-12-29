@@ -14,7 +14,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
@@ -331,6 +331,7 @@ export function FormModal({
 }: PropsWithChildren<{ navigation?: ReactNode; pageKey?: string; visible: boolean; title: string; onClose: () => void }>) {
   const colors = useAppColors();
   const { preferences } = useAppearance();
+  const { bottom } = useSafeAreaInsets();
   return (
     <Modal
       visible={visible}
@@ -356,6 +357,7 @@ export function FormModal({
             contentContainerStyle={[
               styles.modalBody,
               preferences.density === 'compact' && styles.modalBodyDense,
+              {paddingBottom: bottom + (preferences.density === 'compact' ? spacing.lg : spacing.xl)},
             ]}
           >
             {children}

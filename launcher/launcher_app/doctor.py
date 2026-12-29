@@ -140,6 +140,10 @@ def summary(report: dict) -> list[str]:
         status = row["status"] or {}
         text = status.get("state") or ("нет launcher.json" if not row["entry"] else
                                         "не для этой платформы" if row["fit"] == "no" else "на телефоне")
+        if row["id"] == "pwa" and not row["entry"]:
+            text = "отдельный запуск из корня копии · python3 -B pwa/start.py → http://localhost:8796/"
+        elif not row["entry"] and row["id"] in {"devctl","rn-apk","network"}:
+            text = "инструмент разработки"
         lines.append(f"  {row['id']:<9} {text}" + (f" — {status.get('detail')}" if status.get("detail") else ""))
     for item in report["network"]:
         mark = "✓" if item["ok"] else "✗" if item["ok"] is False else "·"

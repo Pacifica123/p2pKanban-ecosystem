@@ -300,7 +300,9 @@ def build_state(root: Path | None = None, global_state: remote.GlobalState | Non
                                    None if component["id"] in ("web", "abl") else
                                    (registry["installs"].get(component["id"]) or {}).get("sourceCommit")),
             "entry": entry_info["entry"],
-            "entryError": entry_info["error"],
+            "entryError": ("Отдельный запуск из корня копии · python3 -B pwa/start.py → http://localhost:8796/"
+                           if component["id"] == "pwa" and not entry_info["entry"] and root is not None and (root / directory / "start.py").is_file()
+                           else entry_info["error"]),
             "values": given,
         })
 

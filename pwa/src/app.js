@@ -320,7 +320,7 @@ async function sync(mode = 'sync') {
           ? 'Частичный ответ'
           : r.match
             ? 'Сверено с автором'
-            : 'Ответов реле ' + r.relays;
+            : 'Реле с EOSE ' + (r.relays ?? '—');
       reports.set(key, { ...r, label, at: Date.now() });
     } else reports.set(key, { label: 'Отправлено на реле', at: Date.now() });
   } catch (e) {
@@ -377,11 +377,15 @@ function details() {
               (r.bytes / 1000).toFixed(1) +
               ' КБ входящего текста WebSocket · новых событий канала ' +
               (r.received ?? '—') +
+              ' · реле с EOSE ' + (r.relays ?? '—') +
+              (r.auth ? ' · запросов авторизации (AUTH) ' + r.auth : '') +
+              (r.notices ? ' · уведомлений (NOTICE) ' + r.notices : '') +
+              (r.closed ? ' · закрытий подписки до EOSE (CLOSED) ' + r.closed : '') +
               ' · известных пропущено ' +
               r.skipped +
               ' · ' +
               (r.match
-                ? 'Состояние совпало с полученными контрольными суммами.'
+                ? 'Совпали название доски, колонки, поля карточек и чек-листы. Комментарии, метки и оформление не сверялись. ' + (r.oldest ? 'Самая ранняя отметка автора ' + when(r.oldest*1000) : 'Дата копии неизвестна') + '. Актуальность не гарантирована.'
                 : r.proof
                   ? 'Есть расхождение или неполный ответ авторов.'
                   : 'Сверки с автором нет.')
@@ -761,7 +765,7 @@ function ring() {
   if (r) {
     modal(
       'Кольцо устройств',
-      '<p>Реле в кольце · ' +
+      '<p>Для общего доступа создайте доску в Web. Локальные доски остаются только в этом браузере.</p><p>Реле в кольце · ' +
         r.relays +
         '</p>' +
         r.devices
@@ -785,7 +789,7 @@ function ring() {
   }
   modal(
     'Подключить устройство',
-    '<p>На своём Web-узле откройте «Кольцо устройств» и выберите «Показать QR: телефон входит в кольцо узла».</p><p>Браузер получит ключи всех досок кольца. Проверяйте код на обоих экранах.</p>' +
+    '<p>Локальные доски остаются в браузере. Подключение устройства не переносит их в кольцо и не создаёт резервную копию.</p><p>На своём Web-узле откройте «Кольцо устройств» и выберите «Показать QR: телефон входит в кольцо узла».</p><p>Браузер получит ключи всех досок кольца. Проверяйте код на обоих экранах.</p>' +
       '<label>Имя устройства<input id="device" maxlength="64" value="PWA · браузер"></label><video id="video" playsinline muted hidden></video><div class="actions">' +
       btn('scan', 'Сканировать QR', '', 'primary') +
       btn('image', 'Фото QR') +
@@ -915,7 +919,7 @@ document.addEventListener(
       case 'new':
         return modal(
           'Локальная доска',
-          '<p>Останется в этом браузере. Для общей доски создайте её в Web и обновите кольцо.</p><label>Название<input id="name" maxlength="100"></label><label>Колонки через запятую<input id="cols" value="Планы, В работе, Готово" maxlength="500"></label>' +
+          '<p>Эта доска останется в текущем профиле браузера. Очистка данных сайта удалит её. Перенести доску в кольцо пока нельзя. Для работы на нескольких устройствах создайте общую доску в Web и обновите кольцо.</p><label>Название<input id="name" maxlength="100"></label><label>Колонки через запятую<input id="cols" value="Планы, В работе, Готово" maxlength="500"></label>' +
             btn('make', 'Создать', '', 'primary'),
         );
       case 'make': {
@@ -987,18 +991,42 @@ document.addEventListener(
         const checklistId = b.closest('[data-list]')?.dataset.list || k;
         const list = s.checklistsByCardId[c.id]?.find((l) => l.id === checklistId);
         const old = item ? list?.items.find((i) => i.id === k) : list;
-        let title;
-        if (del) {
-          if (!confirm('Удалить «' + old.title + '»?')) return;
-        } else {
-          title = prompt(item ? 'Название пункта' : 'Название списка', rename ? old.title : '')?.trim();
-          if (!title) return;
-        }
-        return save(
+        const commit = title => save(
           'checklist.' + (item ? 'item.' : '') + (del ? 'delete' : rename ? 'update' : 'create'),
           { cardId: c.id, entityId: k, checklistId, input: del ? {} : { title } },
           updateChecks,
         );
+        if (del) {
+          if (confirm('Удалить «' + old.title + '»?')) return commit();
+          return;
+        }
+        $('checkForm')?.remove();
+        const form = document.createElement('form');
+        form.id = 'checkForm';
+        form.innerHTML = '<label>' + (item ? 'Название пункта' : 'Название списка') +
+          '<input required maxlength="240"></label><div class="actions"><button type="submit" class="primary">Сохранить</button>' +
+          '<button type="button">Отмена</button></div>';
+        b.closest('.actions, .row, button').after(form);
+        const input = form.querySelector('input');
+        input.value = rename ? old.title : '';
+        const cancel = () => { form.remove(); b.focus(); };
+        form.querySelector('[type=button]').onclick = cancel;
+        form.onkeydown = event => {
+          if (event.key === 'Escape') { event.preventDefault(); cancel(); }
+        };
+        form.onsubmit = safe(async event => {
+          event.preventDefault();
+          const title = input.value.trim();
+          if (!title || !form.isConnected || editing !== c) return;
+          const submit = form.querySelector('[type=submit]');
+          if (submit.disabled) return;
+          submit.disabled = true;
+          try { await commit(title); form.remove(); }
+          finally { submit.disabled = false; }
+        });
+        input.focus();
+        input.select();
+        return;
       }
     }
   }),

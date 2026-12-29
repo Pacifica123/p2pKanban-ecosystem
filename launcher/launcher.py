@@ -87,6 +87,8 @@ def print_status(value: dict) -> None:
                 print(f"      {installed['detail']}")
             if row.get("actionBlock"):
                 print(f"      {row['actionBlock']}")
+        elif row["id"] == "pwa" and row.get("install"):
+            print(f"    {row['install'][0]}")
         elif row.get("entryError"):
             print(f"    {row['entryError']}")
         if row.get("apk"):
@@ -299,7 +301,7 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument("--theme", help=argparse.SUPPRESS)
         sub.add_argument("--size", help=argparse.SUPPRESS)
     for sub in (parser, gui, status):
-        sub.add_argument("--offline", action="store_true", help="не ходить в сеть, только кеш")
+        sub.add_argument("--offline", action="store_true", default=False if sub is parser else argparse.SUPPRESS, help="не ходить в сеть, только кеш")
     status.add_argument("--json", action="store_true", help="машиночитаемый вывод")
     status.add_argument("--refresh", action="store_true", help="не брать кеш моложе 10 минут")
 
@@ -332,7 +334,7 @@ def main(argv: list[str] | None = None) -> int:
     self_status.add_argument("--json", action="store_true")
     check = commands.add_parser("doctor", help="диагностика: ничего не меняет, отчёт JSON в кеше")
     check.add_argument("--json", action="store_true")
-    check.add_argument("--offline", action="store_true")
+    check.add_argument("--offline", action="store_true", default=argparse.SUPPRESS)
 
     args = parser.parse_args(argv)
     if args.command == "get":

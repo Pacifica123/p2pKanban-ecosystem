@@ -341,12 +341,12 @@ async fn workspace_members_smoke_flow() -> anyhow::Result<()> {
         "PATCH",
         &format!("/api/v1/workspaces/{workspace_id}/members/{member_id}"),
         owner,
-        json!({"role": "admin"}),
+        json!({"role": "guest"}),
     )
     .await;
     assert_eq!(
         updated_member["data"]["role"],
-        Value::String("admin".to_string())
+        Value::String("guest".to_string())
     );
 
     let listed = request_empty(

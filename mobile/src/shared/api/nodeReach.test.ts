@@ -49,3 +49,10 @@ test('a new network forgets the silence', () => {
   expect(nodeBlock(pub)).toBeNull();
   expect(setApiNetworkType('cellular')).toBe(false);
 });
+
+test('fc and fd prefixes only mark private IPv6 literals', () => {
+  const {isPrivateNodeOrigin} = require('./nodeReach');
+  expect(isPrivateNodeOrigin('https://fc.example')).toBe(false);
+  expect(isPrivateNodeOrigin('https://fd.example')).toBe(false);
+  expect(isPrivateNodeOrigin('http://[fd00::10]')).toBe(true);
+});

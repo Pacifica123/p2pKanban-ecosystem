@@ -117,3 +117,30 @@ test('leaving the board cancels open and connecting reads without waiting for ei
   expect(sockets.map(socket=>socket.closed)).toEqual([true,true]);
   await expect(result).rejects.toThrow('Синхронизация остановлена');
 });
+
+test('CLOSED ends its subscription without EOSE and preserves a verified partial page', async () => {
+  const result = read();
+  const socket = sockets[0]!;
+  socket.onopen?.();
+  socket.receive(['CLOSED', 'unrelated', 'ignore']);
+  expect(socket.closed).toBe(false);
+  socket.receive(['EVENT', socket.subscription, event(1)]);
+  socket.receive(['CLOSED', socket.subscription, 'private reason']);
+  expect(socket.closed).toBe(true);
+  const page = await result;
+  expect(page.events).toHaveLength(1);
+  expect(page.partialCount).toBe(1);
+  expect(page.relayCount).toBe(0);
+});
+
+test('NOTICE and AUTH never prolong an idle subscription', async () => {
+  const result = read();
+  const socket = sockets[0]!;
+  socket.onopen?.();
+  jest.advanceTimersByTime(RELAY_QUIET_TIMEOUT_MS - 1);
+  socket.receive(['NOTICE', 'private notice']);
+  socket.receive(['AUTH', 'private challenge']);
+  jest.advanceTimersByTime(1);
+  expect(socket.closed).toBe(true);
+  await expect(result).rejects.toThrow('ни один relay');
+});

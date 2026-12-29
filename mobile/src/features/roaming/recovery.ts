@@ -194,5 +194,6 @@ export async function recoverFromWriters(cap: RoamingCapability, current: LocalB
     } catch { throwIfCanceled(signal); incomplete = true; }
   }
   if (!targets.length) throw fail();
-  return {targets,incomplete};
+  const stamps = Array.from(latest.values(), h => h.created_at);
+  return {targets,incomplete, oldest: stamps.length ? Math.min(...stamps) : undefined};
 }

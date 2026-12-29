@@ -17,20 +17,21 @@ export const RELAY_QUIET_TIMEOUT_MS = 8_000;
 /** Whole exchange with one relay, opening included. */
 export const RELAY_TOTAL_TIMEOUT_MS = 30_000;
 
-const counts = new Map<string, number>();
+type Meter = { bytes: number; auth: number; notices: number; closed: number };
+const counts = new Map<string, Meter>();
 export const wireTotals = {
   watch(tag: string) {
-    counts.set(tag, 0);
+    const stats = {bytes: 0, auth: 0, notices: 0, closed: 0};
+    counts.set(tag, stats);
     return () => {
-      const total = counts.get(tag) || 0;
-      counts.delete(tag);
-      return total;
+      if (counts.get(tag) === stats) counts.delete(tag);
+      return {...stats};
     };
   },
 };
 function withRelay<T>(
   url: string,
-  run: (socket: WebSocket, finish: (value: T) => void, fail: (reason: unknown) => void) => void,
+  run: (socket: WebSocket, finish: (value: T) => void, fail: (reason: unknown, outcome?: PullOutcome) => void, progress: () => void) => void,
   observe?: (outcome: PullOutcome, frames: number, opened: boolean) => void,
 ) {
   return new Promise<T>((resolve, reject) => {
@@ -63,12 +64,12 @@ function withRelay<T>(
       observe?.(outcome, frames, opened);
       reject(reason instanceof Error ? reason : new Error(`Релей ${url} недоступен.`));
     };
-    // An unopened socket points at the network (blocked or filtered), an opened one at the relay.
+    // The opening deadline cannot identify the cause.
     let quiet = setTimeout(
       () =>
         fail(
           new Error(
-            `Релей ${url} не открыл соединение за ${RELAY_OPEN_TIMEOUT_MS / 1000} с: сеть не пускает к нему.`,
+            `Релей ${url} не открыл соединение за ${RELAY_OPEN_TIMEOUT_MS / 1000} с: этап открытия WebSocket, причина не установлена.`,
           ),
           'open_timeout',
         ),
@@ -80,7 +81,7 @@ function withRelay<T>(
           new Error(
             opened
               ? `Релей ${url} отвечал, но не закончил за ${RELAY_TOTAL_TIMEOUT_MS / 1000} с (сообщений: ${frames}).`
-              : `Релей ${url} не открыл соединение за ${RELAY_TOTAL_TIMEOUT_MS / 1000} с: сеть не пускает к нему.`,
+              : `Релей ${url} не открыл соединение за ${RELAY_TOTAL_TIMEOUT_MS / 1000} с: этап открытия WebSocket, причина не установлена.`,
           ),
           'total_timeout',
         ),
@@ -101,24 +102,23 @@ function withRelay<T>(
         RELAY_QUIET_TIMEOUT_MS,
       );
     };
-    socket.onerror = () => fail(new Error(`Не удалось открыть ${url}.`), 'socket_error');
+    socket.onerror = () => fail(new Error(`${opened ? 'Ошибка обмена с' : 'Ошибка открытия'} ${url}.`), 'socket_error');
     socket.onclose = () => fail(new Error(`Релей ${url} закрыл соединение до ответа.`), 'closed');
     socket.onopen = () => {
       if (settled) return;
       opened = true;
       waitQuietly();
       try {
-        run(socket, finish, fail);
+        run(socket, finish, fail, waitQuietly);
       } catch (error) {
-        fail(error);
+        fail(new Error('Ошибка обработки сообщения реле.'));
         return;
       }
-      // Every frame from the relay, whatever it is, proves the relay is still answering.
+      // Only matching events extend the silence budget. The total deadline stays fixed.
       const handle = socket.onmessage;
       socket.onmessage = (message) => {
         if (settled) return;
         frames += 1;
-        waitQuietly();
         handle?.call(socket, message);
       };
     };
@@ -130,11 +130,17 @@ async function publishOne(url: string, event: NostrEvent) {
     socket.onmessage = (message) => {
       try {
         const frame = JSON.parse(String(message.data)) as unknown[];
+        if (!Array.isArray(frame)) return;
+        if (frame[0] === 'AUTH' || frame[0] === 'NOTICE') {
+          const kind = frame[0];
+          trace('relay', () => kind === 'AUTH' ? 'AUTH · запрос авторизации' : 'NOTICE · уведомление реле');
+          return;
+        }
         if (frame[0] !== 'OK' || frame[1] !== event.id) return;
         if (frame[2] === true) finish(url);
-        else fail(new Error(String(frame[3] || `Релей ${url} отклонил событие.`)));
+        else fail(new Error(`Релей ${url} отклонил событие (OK=false).`));
       } catch (error) {
-        fail(error);
+        fail(new Error('Ошибка обработки сообщения реле.'));
       }
     };
     socket.send(JSON.stringify(['EVENT', event]));
@@ -180,14 +186,27 @@ async function fetchPage(
   try {
     await withRelay<void>(
       url,
-      (socket, finish, fail) => {
+      (socket, finish, fail, progress) => {
         const subscriptionId = `p2pk-${Math.random().toString(36).slice(2)}`;
         socket.onmessage = (message) => {
-          const meter = filter['#d']?.[0]?.split('.')[0];
-          if (meter && counts.has(meter) && typeof message.data === 'string')
-            counts.set(meter, counts.get(meter)! + new TextEncoder().encode(message.data).length);
+          const tag = filter['#d']?.[0];
+          const meter = tag && (counts.get(tag) ?? counts.get(tag.split('.')[0]!));
+          if (meter && typeof message.data === 'string')
+            meter.bytes += new TextEncoder().encode(message.data).length;
           try {
             const frame = JSON.parse(String(message.data)) as unknown[];
+            if (!Array.isArray(frame)) return;
+            if (frame[0] === 'AUTH' || frame[0] === 'NOTICE') {
+              const kind = frame[0];
+              if (meter) meter[kind === 'AUTH' ? 'auth' : 'notices']++;
+              trace('relay', () => kind === 'AUTH' ? 'AUTH · запрос авторизации' : 'NOTICE · уведомление реле');
+              return;
+            }
+            if (frame[0] === 'CLOSED' && frame[1] === subscriptionId) {
+              if (meter) meter.closed++;
+              fail(new Error('Реле закрыло подписку до EOSE (CLOSED).'), 'subscription_closed');
+              return;
+            }
             if (frame[0] === 'EVENT' && frame[1] === subscriptionId) {
               const event = frame[2] as NostrEvent;
               if (matchesFilter(event, filter)) {
@@ -196,7 +215,7 @@ async function fetchPage(
                   (matched >= bound || typeof event.content !== 'string' || event.content.length > 32768)
                 )
                   return;
-                events.push(event);
+                progress(); events.push(event);
                 matched += 1;
               }
             }
@@ -205,7 +224,7 @@ async function fetchPage(
               finish();
             }
           } catch (error) {
-            fail(error);
+            fail(new Error('Ошибка обработки сообщения реле.'));
           }
         };
         socket.send(JSON.stringify(['REQ', subscriptionId, filter]));
@@ -213,7 +232,7 @@ async function fetchPage(
       (outcome, frames, opened) => {
         finishOutcome = outcome;
         const usable =
-          acceptPartial && ['quiet_timeout', 'total_timeout', 'closed', 'socket_error'].includes(outcome);
+          acceptPartial && ['subscription_closed','quiet_timeout', 'total_timeout', 'closed', 'socket_error'].includes(outcome);
         attempt?.mark(
           'relay',
           'end',
@@ -236,7 +255,7 @@ async function fetchPage(
       !acceptPartial ||
       !events.length ||
       !finishOutcome ||
-      !['quiet_timeout', 'total_timeout', 'closed', 'socket_error'].includes(finishOutcome)
+      !['subscription_closed','quiet_timeout', 'total_timeout', 'closed', 'socket_error'].includes(finishOutcome)
     )
       throw error;
     return { events, eose: false };
@@ -489,7 +508,7 @@ export async function publishToRelays(relays: string[], event: NostrEvent, minim
   trace(
     'relay',
     () =>
-      `отправка ${event.id.slice(0, 12)}: приняли ${acceptedRelays.length} из ${relays.length}, нужно ${minimumAcks}` +
+      `отправка ${event.id.slice(0, 12)}: OK ${acceptedRelays.length} из ${relays.length} настроенных, нужно ${minimumAcks}` +
       settled
         .flatMap((result, index) =>
           result.status === 'rejected'

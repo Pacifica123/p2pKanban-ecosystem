@@ -317,15 +317,16 @@ async function exchange(m: any) {
     const v = await view(m.id);
     const digest = v.s && proof ? recoveryDigest(v.s) : null;
     return {
-      bytes: stopMeter(),
+      ...stopMeter(),
       ms: Math.round(performance.now() - start),
       err,
       received: result?.received,
       relays: result?.relayCount,
       skipped: result ? attempt.stats.skipped : 0,
       partial: result ? attempt.stats.partial : 0,
-      match: !!(v.s && proof && !proof.incomplete && proof.targets.every((t: string) => t === digest)),
-      proof: !!proof,
+      match: !!(v.s && proof && proof.targets.length && !proof.incomplete && proof.targets.every((t: string) => t === digest)),
+      proof: !!proof?.targets.length,
+      oldest: proof?.oldest,
     };
   } finally {
     stopMeter();

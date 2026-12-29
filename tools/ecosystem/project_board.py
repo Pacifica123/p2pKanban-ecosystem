@@ -15,6 +15,7 @@ abl получают доску с узла (contracts/project-board/1/SPEC.md).
 from __future__ import annotations
 
 import argparse
+import subprocess
 import json
 import sys
 from pathlib import Path
@@ -72,6 +73,8 @@ def check(verbose: bool) -> int:
             failed = True
         else:
             print(f"{direction}: копия ревизии {got['revision']}, отстаёт на {root['revision'] - got['revision']}")
+    if 'pwa' in copies() and subprocess.run([sys.executable, '-B', str(ROOT/'pwa/verify.py')]).returncode:
+        failed = True
     return 1 if failed else 0
 
 
@@ -88,7 +91,17 @@ def vendor(direction: str) -> int:
         return 1
     target = known[direction]
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(raw)
+    if direction == 'pwa':
+        before = {p: p.read_bytes() for p in (target, target.parent/'sw.js', ROOT/'pwa/integrity.json')}
+        try:
+            target.write_bytes(raw)
+            subprocess.run([sys.executable, '-B', str(ROOT/'pwa/verify.py'), '--refresh-board'], check=True)
+        except (OSError, subprocess.CalledProcessError, KeyboardInterrupt):
+            for path, data in before.items():
+                path.write_bytes(data)
+            raise
+    else:
+        target.write_bytes(raw)
     print(f"{direction}: {target.relative_to(ROOT).as_posix()} ← ревизия {root['revision']} ({root['lastPatchId']})")
     return 0
 

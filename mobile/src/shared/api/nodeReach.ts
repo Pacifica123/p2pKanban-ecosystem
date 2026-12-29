@@ -21,7 +21,7 @@ export function isPrivateNodeOrigin(origin: string | null) {
     return false;
   }
   if (hostname === 'localhost' || hostname.endsWith('.local')) return true;
-  if (hostname === '::1' || hostname.startsWith('fc') || hostname.startsWith('fd')) return true;
+  if (hostname === '::1' || (hostname.includes(':') && /^f[cd]/.test(hostname))) return true;
   const octets = hostname.split('.').map(Number);
   if (octets.length !== 4 || octets.some((value) => !Number.isInteger(value))) return false;
   const [first = -1, second = -1] = octets;

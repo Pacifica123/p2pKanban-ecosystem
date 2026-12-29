@@ -11,7 +11,7 @@ def require(condition, message):
         raise SystemExit('PWA: ' + message)
 
 
-def check(update=False):
+def check(update=False, board_only=False):
     for p in root.glob('*.py'):
         ast.parse(p.read_text(encoding='utf-8'))
     assets = sorted(['index.html', 'app.css', 'app.js', 'engine.js', 'icon-192.png',
@@ -28,9 +28,16 @@ def check(update=False):
     hashes = {name: hashlib.sha256(body).hexdigest() for name, body in data.items()}
     stamp = hashlib.sha256(json.dumps(hashes).encode()).hexdigest()[:20]
     sw = (root / 'sw.template').read_text(encoding='utf8').replace('__HASH__', stamp).replace('__FILES__', json.dumps(assets))
+    if board_only:
+        previous = json.loads((root / 'integrity.json').read_bytes())
+        old = {name: previous['public/' + name] for name in assets}
+        old_stamp = hashlib.sha256(json.dumps(old).encode()).hexdigest()[:20]
+        old_sw = (root / 'sw.template').read_text(encoding='utf8').replace('__HASH__', old_stamp).replace('__FILES__', json.dumps(assets))
+        require((site / 'sw.js').read_bytes() == old_sw.encode(), 'previous service worker changed')
+        require(previous['public/sw.js'] == hashlib.sha256(old_sw.encode()).hexdigest(), 'previous worker hash')
     if update:
         (site / 'sw.js').write_bytes(sw.encode())
-    data['sw.js'] = (site / 'sw.js').read_bytes()
+    data['sw.js'] = sw.encode() if board_only else (site / 'sw.js').read_bytes()
     require(data['sw.js'] == sw.encode(), 'service worker cache version differs')
     hashes['sw.js'] = hashlib.sha256(data['sw.js']).hexdigest()
     paths = [*root.glob('src/**/*.*'), root / 'package-lock.json', root / 'package.json',
@@ -38,11 +45,16 @@ def check(update=False):
     sums = {'public/' + k: v for k, v in hashes.items()}
     sums.update({p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths})
     record = root / 'integrity.json'
-    if update:
+    if board_only:
+        allowed = {'public/project-board.json', 'public/sw.js'}
+        require(sums.keys() == previous.keys() and all(v == previous[k] for k,v in sums.items() if k not in allowed),
+                'unrelated changes, rebuild PWA in a disposable copy')
+        (site / 'sw.js').write_bytes(data['sw.js'])
+    if update or board_only:
         record.write_bytes((json.dumps(sums, sort_keys=True, indent=2) + '\n').encode())
     require(sums == json.loads(record.read_bytes()), 'content mismatch')
     print('PWA OK', stamp, len(sums), 'files')
     return {'/' + name: body for name, body in data.items()}
 
 
-if __name__=='__main__':check(sys.argv[1:]==['--refresh'])
+if __name__=='__main__':check(sys.argv[1:]==['--refresh'],sys.argv[1:]==['--refresh-board'])

@@ -2,7 +2,10 @@ import {getAppendPosition} from '../boards/cardDrag';
 import {SectionTabs} from '../../shared/ui/Navigation';
 import {MarkdownEditor} from '../../shared/markdown/MarkdownEditor';
 import {shareCardMarkdown,openCardInObsidian} from '../integrations/obsidian';
-import { useCallback, useEffect, useState } from 'react';
+import {useNetwork} from '../../app/NetworkProvider';
+import {getApiNodeOrigin} from '../../shared/api/client';
+import {nodeBlock} from '../../shared/api/nodeReach';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { radius, spacing, useAppColors } from '../../app/theme';
@@ -136,12 +139,14 @@ export function CardDetailsModal({
   card,
   columns,
   runtime,
+  drafts,
   readOnly = false,
   onClose,
 }: {
   card: Card | null;
   columns: BoardColumn[];
   runtime: LocalBoardRuntime;
+  drafts: Map<string,string>;
   readOnly?: boolean;
   onClose: () => void;
 }) {
@@ -162,7 +167,18 @@ export function CardDetailsModal({
   const [labels, setLabels] = useState<BoardLabel[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
   const [extrasLoading, setExtrasLoading] = useState(false);
-  const [extrasError, setExtrasError] = useState<string | null>(null);
+  const [labelsReady, setLabelsReady] = useState(false);
+  const [commentsReady, setCommentsReady] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const {isOnline, networkType} = useNetwork();
+  const origin = getApiNodeOrigin();
+  const blocked = !origin ? 'Выберите узел для меток и комментариев.'
+    : !isOnline ? 'Нет подключения к узлу. Черновик останется на этой доске до выхода из неё.'
+    : nodeBlock(origin)?.message;
+  const labelsAvailable = labelsReady && !blocked && !extrasLoading;
+  const commentsAvailable = commentsReady && !blocked && !extrasLoading;
+  const extrasError = blocked || (!extrasLoading && (!labelsReady || !commentsReady)
+    ? 'Часть данных не загружена. Проверьте связь с узлом и повторите загрузку.' : null);
   const [newLabelName, setNewLabelName] = useState('');
   const [newLabelColor, setNewLabelColor] = useState('#6255d9');
   const [editingLabel, setEditingLabel] = useState<{
@@ -170,7 +186,13 @@ export function CardDetailsModal({
     name: string;
     color: string;
   } | null>(null);
-  const [newCommentBody, setNewCommentBody] = useState('');
+  const [newCommentBody, setNewCommentBody] = useState(() => card ? drafts.get(card.id) ?? '' : '');
+  function updateDraft(body: string) {
+    if (!card) return;
+    if (body) drafts.set(card.id, body);
+    else drafts.delete(card.id);
+    setNewCommentBody(body);
+  }
   const [editingComment, setEditingComment] = useState<{ id: string; body: string } | null>(null);
   const [reminderDate, setReminderDate] = useState('');
   const [reminderTime, setReminderTime] = useState('');
@@ -181,23 +203,27 @@ export function CardDetailsModal({
   const columnName = columns.find((column) => column.id === card?.columnId)?.name
     || 'Колонка недоступна';
 
-  const loadCoordinatorExtras = useCallback(async (currentCard: Card, active: () => boolean) => {
-    setExtrasLoading(true);
-    setExtrasError(null);
-    const [labelResult, commentResult] = await Promise.allSettled([
-      getBoardLabels(currentCard.boardId),
-      getCardComments(currentCard.id),
-    ]);
-    if (!active()) return;
-    if (labelResult.status === 'fulfilled') setLabels(labelResult.value.items);
-    if (commentResult.status === 'fulfilled') setComments(commentResult.value.items);
-    if (labelResult.status === 'rejected' || commentResult.status === 'rejected') {
-      setExtrasError(
-        'Метки и комментарии доступны при связи с локальным узлом. Чек-листы продолжают работать независимо.',
-      );
+  const cardId = card?.id;
+  const boardId = card?.boardId;
+  useEffect(() => {
+    let active = true;
+    setLabelsReady(false);
+    setCommentsReady(false);
+    setLabels([]);
+    setComments([]);
+    if (!cardId || !boardId || !origin || !isOnline || nodeBlock(origin)) {
+      setExtrasLoading(false);
+      return;
     }
-    setExtrasLoading(false);
-  }, []);
+    setExtrasLoading(true);
+    void Promise.allSettled([getBoardLabels(boardId), getCardComments(cardId)]).then(([l, c]) => {
+      if (!active) return;
+      if (l.status === 'fulfilled') { setLabels(l.value.items); setLabelsReady(true); }
+      if (c.status === 'fulfilled') { setComments(c.value.items); setCommentsReady(true); }
+      setExtrasLoading(false);
+    });
+    return () => { active = false; };
+  }, [cardId, boardId, origin, isOnline, networkType, retry]);
 
   useEffect(() => {
     if (!card) return;
@@ -212,7 +238,7 @@ export function CardDetailsModal({
     setEditingComment(null);
     setLabels([]);
     setComments([]);
-    void loadCoordinatorExtras(card, () => active);
+
     void loadCardReminder(card.id).then((reminder) => {
       if (!active) return;
       const fields = reminderFields(reminder?.localDateTime);
@@ -223,10 +249,11 @@ export function CardDetailsModal({
     return () => {
       active = false;
     };
-  }, [card?.id, loadCoordinatorExtras]);
+  }, [card?.id]);
 
   async function run(key: string, action: () => Promise<void>) {
     if (busyKey) return;
+    if ((key.startsWith('comment.') && !commentsAvailable) || (key.startsWith('label.') && !labelsAvailable)) return;
     setBusyKey(key);
     setError(null);
     try {
@@ -497,7 +524,7 @@ export function CardDetailsModal({
     await run('comment.create', async () => {
       const created = await createComment(card.id, newCommentBody.trim());
       setComments((current) => [...current, created]);
-      setNewCommentBody('');
+      if (drafts.get(card.id) === newCommentBody) updateDraft('');
       await runtime.mergeCoordinatorCard({
         ...card,
         commentCount: (card.commentCount || 0) + 1,
@@ -537,7 +564,7 @@ export function CardDetailsModal({
   }
 
   return (
-    <FormModal visible={Boolean(card)} title={card?.title || 'Карточка'} onClose={onClose}
+    <FormModal visible={Boolean(card)} title={card?.title || 'Карточка'} onClose={() => { if (busyKey !== 'comment.create') onClose(); }}
       pageKey={section}
       navigation={<SectionTabs value={section} select={setSection} items={[
         ['card','Карточка'], ['lists', 'Чек-листы · ' + checklists.length],
@@ -672,8 +699,12 @@ export function CardDetailsModal({
       </> : null}
       {section === 'discussion' ? <>
       <View style={styles.section}>
-        <SectionTitle title="Метки" detail={extrasLoading ? 'загрузка' : undefined} />
-        {extrasError ? <InlineNotice text={extrasError} tone="warning" /> : null}
+        {extrasError ? <>
+          <InlineNotice text={extrasError} tone="warning" />
+          <Button label="Повторить загрузку" compact variant="ghost" disabled={extrasLoading || !!busyKey}
+            onPress={() => setRetry(n => n + 1)} />
+        </> : null}
+        <SectionTitle title="Метки" detail={extrasLoading ? 'загрузка' : labelsAvailable ? String(labels.length) : 'не загружено'} />
         {labels.map((label) => {
           const selected = Boolean(card?.labelIds?.includes(label.id));
           return editingLabel?.id === label.id ? (
@@ -696,7 +727,7 @@ export function CardDetailsModal({
           ) : (
             <View key={label.id} style={styles.labelRow}>
               <Pressable
-                disabled={readOnly}
+                disabled={readOnly || !labelsAvailable}
                 onPress={() => void toggleLabel(label.id)}
                 style={({ pressed }) => [
                   styles.labelChoice,
@@ -713,7 +744,7 @@ export function CardDetailsModal({
                   {selected ? 'выбрана' : 'не выбрана'}
                 </Text>
               </Pressable>
-              {!readOnly ? <><SmallAction
+              {!readOnly && labelsAvailable ? <><SmallAction
                 label="Изм."
                 onPress={() => setEditingLabel({
                   id: label.id,
@@ -725,7 +756,7 @@ export function CardDetailsModal({
             </View>
           );
         })}
-        {!readOnly ? <View style={styles.inlineEditor}>
+        {!readOnly && labelsAvailable ? <View style={styles.inlineEditor}>
           <Field
             label="Новая метка"
             value={newLabelName}
@@ -752,14 +783,14 @@ export function CardDetailsModal({
             label="Добавить метку"
             compact
             variant="primary"
-            disabled={!newLabelName.trim() || !newLabelColor.trim()}
+            disabled={!labelsAvailable || !newLabelName.trim() || !newLabelColor.trim()}
             onPress={() => void createLabel()}
           />
         </View> : null}
       </View>
 
       <View style={styles.section}>
-        <SectionTitle title="Комментарии" detail={`${comments.length}`} />
+        <SectionTitle title="Комментарии" detail={extrasLoading ? 'загрузка' : commentsAvailable ? String(comments.length) : 'не загружено'} />
         {comments.map((comment) => (
           editingComment?.id === comment.id ? (
             <View key={comment.id} style={styles.inlineEditor}>
@@ -783,7 +814,7 @@ export function CardDetailsModal({
               ]}
             >
               <Text style={[styles.commentBody, { color: colors.text }]}>{comment.body}</Text>
-              {!readOnly ? <View style={styles.inlineActions}>
+              {!readOnly && commentsAvailable ? <View style={styles.inlineActions}>
                 <SmallAction
                   label="Изменить"
                   onPress={() => setEditingComment({ id: comment.id, body: comment.body })}
@@ -796,7 +827,7 @@ export function CardDetailsModal({
         {!readOnly ? <><Field
           label="Новый комментарий"
           value={newCommentBody}
-          onChangeText={setNewCommentBody}
+          onChangeText={updateDraft}
           multiline
           placeholder="Напишите заметку"
         />
@@ -804,7 +835,7 @@ export function CardDetailsModal({
           label="Добавить комментарий"
           compact
           variant="primary"
-          disabled={!newCommentBody.trim()}
+          disabled={!commentsAvailable || !newCommentBody.trim() || !!busyKey}
           onPress={() => void createCardComment()}
         /></> : null}
       </View>

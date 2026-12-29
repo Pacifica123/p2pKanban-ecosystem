@@ -9,7 +9,7 @@
     {
       "id": "web",
       "dir": "web",
-      "summary": "Свой узел канбана в Docker: браузерный клиент и координатор для телефона и Linux-клиента.",
+      "summary": "Общие доски и подключение устройств. Нужен Docker на компьютере.",
       "projectBoard": "web/backend/assets/project-board.json",
       "formerRepository": "kanban (github.com/Pacifica123/p2p_planner)",
       "role": "Self-hosted web-узел: React/Vite + Rust/Axum + PostgreSQL в Docker; координатор прав и источник первичной привязки устройств.",
@@ -33,7 +33,7 @@
     {
       "id": "mobile",
       "dir": "mobile",
-      "summary": "Канбан на Android: local-first, работает без сети, синхронизируется с узлом и через Nostr relay.",
+      "summary": "Клиент для Android. Первое подключение через узел Web.",
       "projectBoard": "mobile/assets/project-board.json",
       "formerRepository": "kanban_mobile",
       "role": "Android-клиент на React Native/Expo: local-first копия и Nostr roaming после привязки к web-узлу.",
@@ -65,7 +65,7 @@
     {
       "id": "abl",
       "dir": "abl",
-      "summary": "Нативный канбан для Arch-based Linux без Docker и локального сервера: Tauri, WebKitGTK, SQLite.",
+      "summary": "Настольный клиент для Arch Linux, Manjaro и EndeavourOS.",
       "projectBoard": "abl/src-tauri/assets/project-board.json",
       "formerRepository": "aaa (p2pkanban-archlinux-native)",
       "role": "Нативный клиент для Arch-based Linux: Tauri 2 + WebKitGTK + Rust core + SQLite, без Docker и localhost-backend.",
@@ -153,7 +153,7 @@
     {
       "id": "pwa",
       "dir": "pwa",
-      "summary": "Автономный браузерный клиент с привязкой к кольцу по QR.",
+      "summary": "Личная доска в браузере без Docker. Для общей доски нужен Web.",
       "role": "Пробная PWA. Собственный ключ, локальная копия и очередь, WSS через Web Worker.",
       "projectBoard": "pwa/public/project-board.json",
       "platforms": [
@@ -169,7 +169,7 @@
         "python3.11"
       ],
       "install": [
-        "Для пробы с телефоном запустить python -B pwa/start.py --usb на ПК с adb. Для постоянной установки разместить public/ на выделенном HTTPS-адресе."
+        "На ПК из корня копии запустите python3 -B pwa/start.py и откройте http://localhost:8796/ в браузере. Для пробы с телефоном запустить python -B pwa/start.py --usb на ПК с adb. Для постоянной установки разместить public/ на выделенном HTTPS-адресе."
       ]
     },
     {

@@ -346,16 +346,43 @@ async fn appearance_validation_and_permissions_are_enforced() -> anyhow::Result<
     .await;
     assert_eq!(member_can_read["data"]["boardId"], json!(board_id));
 
-    let member_cannot_write = request(
+    let member_written = request(
         &app,
         "PUT",
         &format!("/api/v1/boards/{board_id}/appearance"),
         member,
-        Some(json!({"themePreset": "member-write-attempt"})),
+        Some(json!({"themePreset": "midnight-blue"})),
+        StatusCode::OK,
+    )
+    .await;
+    assert_eq!(member_written["data"]["themePreset"], json!("midnight-blue"));
+
+    let guest = seed_user(
+        &pool,
+        &format!("guest-{}@example.com", Uuid::now_v7()),
+        "Guest",
+    )
+    .await?;
+    let _guest_added = request(
+        &app,
+        "POST",
+        &format!("/api/v1/workspaces/{workspace_id}/members"),
+        owner,
+        Some(json!({"userId": guest, "role": "guest"})),
+        StatusCode::CREATED,
+    )
+    .await;
+
+    let guest_cannot_write = request(
+        &app,
+        "PUT",
+        &format!("/api/v1/boards/{board_id}/appearance"),
+        guest,
+        Some(json!({"themePreset": "midnight-blue"})),
         StatusCode::FORBIDDEN,
     )
     .await;
-    assert_eq!(member_cannot_write["error"]["code"], json!("forbidden"));
+    assert_eq!(guest_cannot_write["error"]["code"], json!("forbidden"));
 
     let outsider_cannot_read = request(
         &app,

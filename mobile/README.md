@@ -1,5 +1,7 @@
 # p2pKanban Android
 
+Lab 37 для ARM64 устанавливается поверх Lab 36 при совпадении подписи. У приложения Expo отдельное хранилище. Отправке комментариев нужен доступ к узлу. Набранный текст сохраняется до отправки или ухода с доски.
+
 Изменения v2.0.0 и границы автономной синхронизации: [описание релиза](docs/product/v2.0.0-release-notes.md).
 
 «Скопировать подробности» у любой ошибки, коммит сборки в APK —
@@ -35,7 +37,7 @@
 
 [Входящие изменения и проверка Android 35](docs/architecture/android-35.md).
 
-Версия Android указана в `app.json` и `package.json` (2.1.4, versionCode 36).
+Версия Android указана в `app.json` и `package.json` (2.1.5, versionCode 37).
 Версии web и Android меняются независимо. Обмен и диагностика описаны в
 [доставке через реле](docs/architecture/p1-relay-delivery-progress.md)
 и [трассировке pull](docs/architecture/pull-trace-v2.md).

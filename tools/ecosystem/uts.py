@@ -41,7 +41,7 @@ from typing import Any, Callable
 ROOT = Path(__file__).resolve().parents[2]
 PLAN = Path(__file__).resolve().with_name("uts_plan.json")
 REPORT_SCHEMA = "p2pkanban-uts-report/1"
-OUT_DIR = ".uts"
+OUT_DIR = "UserTestSpace/.uts"
 
 LEVELS = {"static": 1, "build": 2, "host": 3, "device": 3, "manual": 2}
 LEVEL_RU = {"static": "исходники", "build": "сборка", "host": "хост", "device": "устройство", "manual": "вручную"}
@@ -792,6 +792,7 @@ class Runner:
         checks = self.selected()
         counters: dict[str, int] = {}
         total = len(checks)
+        ask = getattr(self.options, "ask", None)
         for index, check in enumerate(checks, 1):
             counters[check.direction] = counters.get(check.direction, 0) + 1
             number = counters[check.direction]
@@ -807,7 +808,7 @@ class Runner:
                     self.interrupted = True
                     result = self.skipped(check, "прогон прерван (Ctrl+C)")
             self.add(result)
-            if not self.quiet:
+            if not self.quiet and not (ask and check.level == "manual" and check.id not in ask):
                 if check.level == "manual":
                     print(f"{prefix} {result.status}")
                 else:
@@ -927,6 +928,9 @@ class Runner:
         card = check.card or {}
         make = lambda status, reason, extra=None: Result(check.direction, check.id, check.title, "manual", False, status, reason,
                                                          details={**{k: card[k] for k in ("cardId", "checklistItemId", "parentCardId", "openItems") if k in card}, **(extra or {})})
+        selected = getattr(self.options, "ask", None)
+        if selected and check.id not in selected:
+            return make("SKIP", "вне выборочного опроса")
         if card.get("cardId") in self.answers:
             answer = self.answers[card["cardId"]]
             return make(answer["status"], answer["reason"], {"answeredAt": answer["at"]})
@@ -1086,6 +1090,7 @@ def write_report(runner: Runner, started: datetime, finished: datetime, run_id: 
         "finishedAt": iso(finished),
         "archive": archive_name,
         "options": {
+            "ask": sorted(set(getattr(runner.options,"ask",None) or [])),
             "only": runner.options.only, "skip": sorted(runner.options.skip), "allowNetwork": runner.options.allow_network,
             "noRuntime": runner.options.no_runtime, "interactive": runner.options.interactive, "webUrl": runner.options.web_url,
         },
@@ -1095,7 +1100,7 @@ def write_report(runner: Runner, started: datetime, finished: datetime, run_id: 
         "overall": {
             "readiness": overall, "label": readiness_label(overall),
             "allPassed": bool(measured) and all(row["verdict"] == "PASS" for row in measured),
-            "partial": bool(only) or bool(runner.options.skip) or runner.interrupted,
+            "partial": bool(only or runner.options.skip or getattr(runner.options,"ask",None) or runner.interrupted),
         },
         "directions": rows,
         "versions": runner.versions,
@@ -1112,18 +1117,37 @@ def write_report(runner: Runner, started: datetime, finished: datetime, run_id: 
     return report
 
 
+def focused_summary(report: dict) -> str:
+    ids = report["options"].get("ask", [])
+    if not ids:
+        return ""
+    questions = {key: set() for key in ids}
+    for result in report["results"]:
+        key = result["id"].rsplit(".", 1)[-1]
+        if key in questions:
+            questions[key].add(result["status"])
+    rows = [key + " " + ("/".join(sorted(values)) or "SKIP") for key, values in questions.items()]
+    return "Выборочный опрос (неполный прогон) · " + " · ".join(rows)
+
+
 def render_summary(report: dict, runner: Runner) -> str:
     tree = report["tree"]
     overall = report["overall"]
     verdicts = " · ".join(f"{row['title']} {row['verdict'] or '—'}" for row in report["directions"])
     out = [f"# UTS экосистемы {report['runId']}", ""]
-    out.append(f"**Готовность {overall['readiness']}%** ({overall['label']}) · {verdicts}")
+    focused = focused_summary(report)
+    if focused:
+        out.append(focused)
+    else:
+        out.append(f"**Готовность {overall['readiness']}%** ({overall['label']}) · {verdicts}")
     if overall["partial"]:
         reasons = []
         if report["options"]["only"]:
             reasons.append("только " + ", ".join(report["options"]["only"]))
         if report["options"]["skip"]:
             reasons.append("пропущены уровни " + ", ".join(LEVEL_RU[l] for l in report["options"]["skip"]))
+        if focused:
+            reasons.append("выборочный опрос")
         if report["interrupted"]:
             reasons.append("прерван")
         out.append(f"\nНеполный прогон ({'; '.join(reasons)}): это не приёмка, а диагностика.")
@@ -1147,17 +1171,18 @@ def render_summary(report: dict, runner: Runner) -> str:
     out.append(f"- хост: {host.get('os') or host['system']}; python {host['python']}")
     out.append(f"- инструменты: {tools}" + (f"; нет: {missing}" if missing else ""))
     out.append(f"- время: {report['startedAt']} → {report['finishedAt']}")
-    out += ["", "## Направления", "",
-            "| Направление | Вердикт | Готовность | Покрытие | " + " | ".join(LEVEL_RU[l].capitalize() for l in LEVELS) + " |",
-            "|---|---|---|---|" + "---|" * len(LEVELS)]
-    for row in report["directions"]:
-        if row["verdict"] is None:
-            out.append(f"| {row['title']} | не запускалось | — | — | " + " | ".join("—" for _ in LEVELS) + " |")
-            continue
-        cells = [f"{row['levels'][l]['passed']}/{row['levels'][l]['total']}" if l in row["levels"] else "—" for l in LEVELS]
-        out.append(f"| {row['title']} | **{row['verdict']}** | {row['readiness']}% | {row['coverage']}% | " + " | ".join(cells) + " |")
-    out += ["", "Вердикт PASS — все гейт-проверки направления прошли (PASS или WARN). Готовность — доля "
-            "доказанного с весами уровней; покрытие — доля проверок, которые вообще удалось выполнить.", ""]
+    if not focused:
+        out += ["", "## Направления", "",
+                "| Направление | Вердикт | Готовность | Покрытие | " + " | ".join(LEVEL_RU[l].capitalize() for l in LEVELS) + " |",
+                "|---|---|---|---|" + "---|" * len(LEVELS)]
+        for row in report["directions"]:
+            if row["verdict"] is None:
+                out.append(f"| {row['title']} | не запускалось | — | — | " + " | ".join("—" for _ in LEVELS) + " |")
+                continue
+            cells = [f"{row['levels'][l]['passed']}/{row['levels'][l]['total']}" if l in row["levels"] else "—" for l in LEVELS]
+            out.append(f"| {row['title']} | **{row['verdict']}** | {row['readiness']}% | {row['coverage']}% | " + " | ".join(cells) + " |")
+        out += ["", "Вердикт PASS — все гейт-проверки направления прошли (PASS или WARN). Готовность — доля "
+                "доказанного с весами уровней; покрытие — доля проверок, которые вообще удалось выполнить.", ""]
     if report["versions"]:
         out += ["## Версии", "", "| Направление | В исходниках | Где стоит | Что стоит | Состояние |", "|---|---|---|---|---|"]
         for direction, entry in report["versions"].items():
@@ -1187,6 +1212,8 @@ def render_summary(report: dict, runner: Runner) -> str:
     gate_problems = [r for r in problems if r.gate]
     other_problems = [r for r in problems if not r.gate and not r.id.startswith("uts.")]
     gate_skipped = [r for r in runner.results if r.gate and r.status == "SKIP"]
+    if focused:
+        gate_skipped = []
     if gate_problems or gate_skipped:
         out += ["## Почему FAIL", ""]
     if gate_skipped:
@@ -1211,7 +1238,7 @@ def render_summary(report: dict, runner: Runner) -> str:
         for result in other_problems:
             out.append(f"- `{result.key}` {result.status}: {result.title}" + (f": {result.reason}" if result.reason else "") + (f" (`{result.log}`)" if result.log else ""))
         out.append("")
-    cards = [r for r in runner.results if r.level == "manual"]
+    cards = [r for r in runner.results if r.level == "manual" and (not focused or r.id in report["options"]["ask"])]
     if cards:
         out += [f"## Ручная приёмка «{runner.plan.get('boardColumn')}»", "",
                 "Ручная приёмка с доски. Отвечать — с флагом `--interactive`; ответы попадают в report.json.", ""]
@@ -1306,12 +1333,16 @@ def run(root: Path, plan_path: Path, options: argparse.Namespace, *, quiet: bool
 def print_console_summary(report: dict, run_dir: Path, archive: Path, count: int) -> None:
     overall = report["overall"]
     print()
-    print(f"Готовность: {overall['readiness']}% — {overall['label']}" + (" (неполный прогон)" if overall["partial"] else ""))
-    for row in report["directions"]:
-        if row["verdict"] is None:
-            print(f"  {row['title']:<10} —     не запускалось")
-        else:
-            print(f"  {row['title']:<10} {row['verdict']:<5} готовность {row['readiness']:>3}%, покрытие {row['coverage']:>3}%")
+    focused = focused_summary(report)
+    if focused:
+        print(focused)
+    else:
+        print(f"Готовность: {overall['readiness']}% — {overall['label']}" + (" (неполный прогон)" if overall["partial"] else ""))
+        for row in report["directions"]:
+            if row["verdict"] is None:
+                print(f"  {row['title']:<10} —     не запускалось")
+            else:
+                print(f"  {row['title']:<10} {row['verdict']:<5} готовность {row['readiness']:>3}%, покрытие {row['coverage']:>3}%")
     if report["skew"]:
         print("Смешанные версии:")
         for line in report["skew"]:
@@ -1376,6 +1407,17 @@ def self_test() -> int:
         plan_path.write_text(json.dumps(plan), encoding="utf-8")
         options = argparse.Namespace(only=None, skip=set(), allow_network=False, no_runtime=False, interactive=False,
                                      web_url=None, out=None)
+        from unittest.mock import patch
+        from contextlib import redirect_stdout
+        import io
+        chosen = [c for c in selected if c.card.get("checklistItemId") == "pending"]
+        focused = argparse.Namespace(**vars(options), ask=[chosen[0].id])
+        focused.interactive = True
+        probe = Runner(root, plan, focused, root, quiet=True)
+        with patch("builtins.input", side_effect=["y", "проверка"]) as prompt, redirect_stdout(io.StringIO()):
+            statuses = [probe.ask_card(c).status for c in selected]
+        if sorted(statuses) != ["PASS", "PASS", "SKIP"] or prompt.call_count != 2 or len(probe.answers) != 1:
+            errors.append("UTS --ask требует одного ответа и одного комментария для общего вопроса")
         code, report, run_dir = run(root, plan_path, options, quiet=True)
         status = {r["id"]: r["status"] for r in report["results"]}
         expect = {"alpha.ok": "PASS", "alpha.slow-build": "FAIL", "alpha.after": "BLOCKED", "alpha.optional": "FAIL",
@@ -1426,6 +1468,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skip", default="", help="уровни через запятую: static,build,host,device,manual")
     parser.add_argument("--allow-network", action="store_true", help="разрешить npm и UTS abl докачать зависимости")
     parser.add_argument("--no-runtime", action="store_true", help="UTS abl без запуска окна (нет графической сессии)")
+    parser.add_argument("--ask", action="append", default=[], metavar="card-ID",
+                        help="вопрос из --list без префикса направления. Повторите --ask для нескольких вопросов")
     parser.add_argument("--interactive", action="store_true", help="спросить о карточках и пунктах «Ждёт хоста»")
     parser.add_argument("--web-url", help="адрес web-узла, если он не в Docker этого хоста")
     parser.add_argument("--out", help=f"куда класть прогоны (по умолчанию {OUT_DIR}/ в корне дерева)")
@@ -1439,6 +1483,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.skip - set(LEVELS):
         parser.error(f"неизвестные уровни: {', '.join(sorted(args.skip - set(LEVELS)))}")
     try:
+        if args.ask:
+            args.interactive = True
+            plan = load_plan(PLAN)
+            directions = {d["id"] for d in plan["directions"]}
+            cards = board_cards(ROOT, plan.get("boardColumn", ""), directions)
+            valid = {c.id for c in cards if not args.only or c.direction in args.only}
+            missing = set(args.ask) - valid
+            if missing or "manual" in args.skip:
+                parser.error("Проверьте --ask по --list, --only и --skip manual. Не найдены " + ", ".join(sorted(missing)))
         if args.list:
             plan = load_plan(PLAN)
             directions = {d["id"] for d in plan["directions"]}

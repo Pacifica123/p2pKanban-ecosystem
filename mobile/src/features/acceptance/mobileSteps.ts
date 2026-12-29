@@ -281,7 +281,7 @@ export function mobileSteps(): StepDefinition<MobileAcceptanceContext>[] {
           return current?.snapshot && current.syncMode === 'roaming' ? current : null;
         }, 30_000, 1000);
         if (!ready) return warn(`доска открыта, но роуминг не подготовлен: ${runtime.lastError || 'узел не выдал ключ доски'}`);
-        return pass(`роуминг готов, relay: ${ready.relayCount}`);
+        return pass(`режим роуминга, EOSE последнего чтения: ${ready.relayCount}`);
       },
     },
     {
@@ -409,22 +409,25 @@ export function mobileSteps(): StepDefinition<MobileAcceptanceContext>[] {
         const capability = await loadRoamingCapability(need(ctx.boardA, 'доски A').id);
         if (!capability) return skip('у доски нет relay-ключа');
         const result = await fetchFromRelays({ relays: capability.relays, kind: capability.eventKind, boardTag: capability.boardTag });
-        const enough = result.relayCount >= capability.minimumRelayAcks;
-        return (enough ? pass : warn)(`ответили ${result.relayCount}/${capability.relays.length} (нужно ${capability.minimumRelayAcks}); событий доски: ${result.events.length}`);
+        const total = new Set(capability.relays).size;
+        return (result.relayCount === total && !result.partialCount ? pass : warn)(
+          `чтение EOSE ${result.relayCount}/${total}, частичных ответов ${result.partialCount}, событий ${result.events.length}. OK публикации проверяется отдельно`);
       },
     },
     // ---- Мобильная сеть ----------------------------------------------------
     promptStep(PROMPTS.cellular, ['board.open']),
     {
-      id: 'net.cellular-open', phase: 'Мобильная сеть', title: 'Доска A открыта из локальной копии и получает изменения через relay',
+      id: 'net.cellular-open', phase: 'Мобильная сеть', title: 'Доска A открывается из локальной копии. Проверка чтения через relay',
       covers: ['mobile-cross-network'], needs: ['phase.cellular'],
       run: async (ctx) => {
         const runtime = need(ctx.board.current(), 'открытой доски');
         expectThat(runtime.snapshot?.cards.some((card) => card.title === ctx.mainCardTitle), 'карточки из Wi-Fi нет в локальной копии');
         await runtime.refresh();
         const after = need(ctx.board.current(), 'открытой доски');
-        return after.syncMode === 'roaming' ? pass(`relay: ${after.relayCount}${after.lastError ? `; последняя ошибка: ${after.lastError}` : ''}`)
-          : fail(`доска в режиме ${after.syncMode}: без узла она не синхронизируется`);
+        if (after.syncMode !== 'roaming') return fail(`доска в режиме ${after.syncMode}`);
+        if (after.lastError) return warn(`Локальная копия открыта. Ошибка обновления: ${after.lastError}`);
+        return (after.relayCount ? pass : warn)(
+          `Локальная копия открыта. EOSE последнего чтения: ${after.relayCount}. Появление новых правок требует сверки.`);
       },
     },
     {

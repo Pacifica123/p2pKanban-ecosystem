@@ -480,3 +480,7 @@ main {
   background: var(--bg);
   color: var(--fg);
 }
+
+#modal > .line { position: sticky; top: 0; z-index: 3; background: var(--bg); padding-block: 4px; }
+#checkForm { display: grid; width: 100%; gap: 8px; padding-block: 8px; }
+#checkForm input { width: 100%; min-width: 0; }

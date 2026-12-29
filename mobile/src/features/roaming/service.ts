@@ -513,7 +513,7 @@ async function pullRoamingBoardInternal(
         return {
           snapshot: null,
           applyState: { ...EMPTY_ROAMING_APPLY_STATE, lastRelayPullAt: pulledAt },
-          received: events.length, applied: 0, relayCount: response.relayCount, changed: fresh.length > 0,
+          received: events.length, applied: 0, relayCount: response.relayCount, partialCount: response.partialCount, changed: fresh.length > 0,
           projectionKey: projectionKey(journal),
         };
       }
@@ -525,7 +525,7 @@ async function pullRoamingBoardInternal(
       return {
         snapshot: merged.snapshot,
         applyState: { ...merged.state, lastRelayPullAt: pulledAt },
-        received: events.length, applied: merged.applied, relayCount: response.relayCount,
+        received: events.length, applied: merged.applied, relayCount: response.relayCount, partialCount: response.partialCount,
         changed: fresh.length > 0,
         projectionKey: projectionKey(journal),
       };

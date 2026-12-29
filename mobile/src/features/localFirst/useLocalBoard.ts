@@ -99,6 +99,7 @@ export interface LocalBoardRuntime {
   canEdit: boolean;
   syncMode: 'node' | 'roaming';
   relayCount: number;
+  oldestWriterAt?: number;
   recoveryStatus?: 'checking'|'unavailable'|'different'|'matched';
   lastError: string | null;
   refresh: () => Promise<void>;
@@ -251,7 +252,7 @@ export function useLocalBoard(
   const [sendError, setSendError] = useState<string | null>(null);
   const lastError = [readError, sendError].filter(Boolean).join(' · ') || null;
   const [syncMode, setSyncMode] = useState<'node' | 'roaming'>('node');
-  const [proof,setProof] = useState<{targets:string[];incomplete:boolean}|null>(null);
+  const [proof,setProof] = useState<{targets:string[];incomplete:boolean;oldest?:number}|null>(null);
   const recoveryBusy = useRef<AbortSignal|null>(null);
   const recoveryStatus = useMemo(() => {
     if (!proof) return 'checking' as const;
@@ -368,7 +369,7 @@ export function useLocalBoard(
       const result = await recoverFromWriters(cap,snapshotRef.current,signal);
       await reconcile(cap,signal);
       if (!signal.aborted) setProof(previous =>
-        previous && previous.incomplete === result.incomplete &&
+        previous && previous.oldest === result.oldest && previous.incomplete === result.incomplete &&
         previous.targets.length === result.targets.length &&
         previous.targets.every((value,index) => result.targets[index] === value)
           ? previous : result);
@@ -421,8 +422,8 @@ export function useLocalBoard(
           signal, mode, materialize: 'defer', attempt,
         });
         if (mode === 'full') lastFullPullRef.current = Date.now();
-        trace('board', () => `доска ${boardId.slice(0, 8)}: relay ${mode === 'full' ? 'полностью' : 'с последнего раза'}`
-          + ` — ответили ${relay.relayCount} из ${installed.relays.length}, событий ${relay.received}, новых ${relay.changed ? 'есть' : 'нет'}`);
+        trace('board', () => `доска ${boardId.slice(0, 8)}: relay ${mode === 'full' ? 'глубокий обход' : 'первая страница'}`
+          + ` — EOSE ${relay.relayCount} из ${new Set(installed.relays).size}, частичных ответов ${relay.partialCount ?? 0}, полнота истории не доказана, событий ${relay.received}, новых ${relay.changed ? 'есть' : 'нет'}`);
         throwIfCanceled(signal);
         // A different consumer (Activity or writer recovery) may have
         // persisted the new events before this poll saw their wire IDs.
@@ -467,7 +468,7 @@ export function useLocalBoard(
           await installRoamingCapability(provisionedCapability);
           roamingCapabilityRef.current = provisionedCapability;
           setSyncMode('roaming');
-          setRelayCount(provisionedCapability.relays.length);
+          setRelayCount(0);
         }
         const allOperations = await loadOperationQueue();
         const nextHidden = await reconcileHiddenCardsWithCoordinator(
@@ -714,7 +715,7 @@ export function useLocalBoard(
         await persistBoardAndQueue(local, queue);
         applyState(local, queue);
       });
-      setSyncMode('roaming'); setRelayCount(installed.relays.length);
+      setSyncMode('roaming'); trace('board', () => `настроено реле ${new Set(installed.relays).size}. OK учитывается для каждого события отдельно`);
     } catch (error) {
       failure = error;
     } finally {
@@ -760,7 +761,7 @@ export function useLocalBoard(
       roamingCapabilityRef.current = capability;
       if (capability) {
         setSyncMode('roaming');
-        setRelayCount(capability.relays.length);
+        setRelayCount(0);
       }
       const stored = local.snapshot ? applyLocalCardVisibility(local.snapshot, hidden) : null;
       opening?.mark('cache','end',{snapshot:Number(Boolean(stored)),cards:stored?.cards.length ?? 0,queue:local.operations.length},'ok');
@@ -899,6 +900,7 @@ export function useLocalBoard(
     failedCount,
     canEdit,
     syncMode,
+    oldestWriterAt: proof?.oldest,
     relayCount,
     recoveryStatus,
     lastError,
@@ -1159,6 +1161,7 @@ export function useLocalBoard(
     locallyHidden,
     manualRefresh,
     operations,
+    proof?.oldest,
     pendingCount,
     relayPendingCount,
     relayCount,

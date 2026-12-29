@@ -66,6 +66,7 @@ export interface RoamingPullResult {
   received: number;
   applied: number;
   relayCount: number;
+  partialCount?: number;
   /** New events reached the journal in this pull. */
   changed?: boolean;
   /** Identifies the contents for local projection, never a transport cursor. */

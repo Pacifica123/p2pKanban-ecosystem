@@ -8,7 +8,7 @@ export type PullPhase = 'attempt' | 'capability' | 'cache' | 'journal_read' | 'f
   | 'journal_wait' | 'journal_merge' | 'journal_persist' | 'replay' | 'cursor_persist' | 'pull_result'
   | 'local_wait' | 'recover' | 'snapshot_persist' | 'state_enqueue' | 'react_effect' | 'coverage' | 'coalesce' | 'admission' | 'dependency' | 'observed' | 'scan_hint_persist';
 export type PullOutcome = 'ok' | 'error' | 'canceled' | 'skipped' | 'eose' | 'open_timeout' | 'quiet_timeout'
-  | 'total_timeout' | 'socket_error' | 'closed' | 'handler_error' | 'partial' | 'superseded';
+  | 'total_timeout' | 'socket_error' | 'subscription_closed' | 'closed' | 'handler_error' | 'partial' | 'superseded';
 // Closed whitelist. Only aggregate counts, never strings or payloads.
 const countNames = ['cards','queue','known','relays','eose','failed','partial','frames','matched','discarded',
   'relay_index','opened','known_skipped','candidate_ids','verified','invalid_ids','decrypt_failed','scope_failed',
@@ -22,7 +22,7 @@ const phases: PullPhase[] = ['attempt','capability','cache','journal_read','fetc
   'journal_merge','journal_persist','replay','cursor_persist','pull_result','local_wait','recover','snapshot_persist','state_enqueue','react_effect',
   'coverage','coalesce','admission','dependency','observed','scan_hint_persist'];
 const outcomes: PullOutcome[] = ['ok','error','canceled','skipped','eose','open_timeout','quiet_timeout','total_timeout',
-  'socket_error','closed','handler_error','partial','superseded'];
+  'socket_error','subscription_closed','closed','handler_error','partial','superseded'];
 const triggers: PullTrigger[] = ['open','interval','resume','manual','other','r0'];
 export class PullTrace {
   readonly id = `${runId}-${++sequence}`;

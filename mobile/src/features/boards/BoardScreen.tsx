@@ -17,6 +17,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
+import { useAuth } from '../auth/AuthProvider';
 import { useNetwork } from '../../app/NetworkProvider';
 import { ColorOverrideProvider } from '../../app/ColorOverrideProvider';
 import type { RootStackParamList } from '../../app/navigation/types';
@@ -274,6 +275,8 @@ export function BoardScreen({ navigation, route }: Props) {
   const resolvedTheme = useResolvedTheme();
   const { width, height } = useWindowDimensions();
   const { isOnline } = useNetwork();
+  const {user: draftOwner} = useAuth();
+  const commentDrafts = useMemo(() => new Map<string,string>(), [workspaceId, boardId, accessEpoch, draftOwner?.id]);
   const focused = useIsFocused();
   // History and other covering screens pause the periodic sync of this board.
   const runtime = useLocalBoard(boardId, workspaceId, accessEpoch, canEdit, { active: focused });
@@ -626,7 +629,7 @@ export function BoardScreen({ navigation, route }: Props) {
     syncTone = 'warning';
   } else if (runtime.syncMode === 'roaming') {
     const status = runtime.recoveryStatus;
-    syncText = status === 'matched' ? 'Карточки и чек-листы совпали с полученной копией'
+    syncText = status === 'matched' ? `Название доски, колонки, поля карточек и чек-листы совпали. Комментарии, метки и оформление не сверялись. ${runtime.oldestWriterAt ? 'Самая ранняя отметка автора ' + new Date(runtime.oldestWriterAt * 1000).toLocaleString() : 'Дата копии неизвестна'}. Актуальность не гарантирована.`
       : status === 'checking' ? 'Проверяем содержимое доски'
       : status === 'different' ? 'Есть различия с полученной копией · повторим сверку'
       : 'Недостаточно данных для сверки · повторим автоматически';
@@ -989,7 +992,8 @@ export function BoardScreen({ navigation, route }: Props) {
 
       <ColorOverrideProvider colors={boardModalColors}>
         <CardDetailsModal
-          key={selectedCard?.id ?? 'closed'}
+          key={JSON.stringify([draftOwner?.id, workspaceId, boardId, accessEpoch, selectedCard?.id])}
+          drafts={commentDrafts}
           card={selectedCard}
           columns={columns}
           runtime={runtime}
