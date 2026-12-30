@@ -5,8 +5,8 @@ mode=${1:-all}
 case "$mode" in
  A) tests=(p2_a_upgrade p2_a_producers p2_a_receiver);;
  B) tests=(p2_b_tombstones p2_b_structure);;
- C) tests=(p2_c_producer_counterexample p2_c_recovery_counterexample);;
- all) tests=(p2_a_upgrade p2_a_producers p2_a_receiver p2_b_tombstones p2_b_structure p2_c_producer_counterexample p2_c_recovery_counterexample);;
+ C) tests=(p2_c_producer_atomic p2_c_registration p2_c_recovery_counterexample);;
+ all) tests=(p2_a_upgrade p2_a_producers p2_a_receiver p2_b_tombstones p2_b_structure p2_c_producer_atomic p2_c_registration p2_c_recovery_counterexample);;
  *) echo 'usage: p2_check.sh A|B|C|all' >&2; exit 2;;
 esac
 suffix=$(python -c 'import secrets; print(secrets.token_hex(5))')

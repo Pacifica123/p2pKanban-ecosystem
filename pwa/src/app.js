@@ -309,6 +309,7 @@ async function openBoard(key) {
 async function sync(mode = 'sync') {
   const key = id;
   if (!remote() || busy.has(key) || updating || !navigator.onLine) return;
+  const started = Date.now();
   busy.add(key);
   status();
   try {
@@ -326,6 +327,11 @@ async function sync(mode = 'sync') {
   } catch (e) {
     reports.set(key, { label: 'Проверить обмен', err: e.message, at: Date.now() });
   } finally {
+    const completed = reports.get(key);
+    if (completed) {
+      completed.mode = mode;
+      completed.elapsed = Date.now() - started;
+    }
     busy.delete(key);
     if (id === key) {
       networkError = reports.get(key)?.err || '';
@@ -369,6 +375,8 @@ function details() {
           ' · ' +
           when(r.at) +
           '</h3><p>' +
+          (r.mode === 'send' ? 'Отправка' : r.mode === 'light' ? 'Краткая сверка' : 'Полная сверка') +
+          ' · ' + r.elapsed + ' мс</p><p>' +
           esc(r.err) +
           (r.ms
             ? ' ' +

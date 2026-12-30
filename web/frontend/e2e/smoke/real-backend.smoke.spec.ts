@@ -15,6 +15,11 @@ test('real backend core kanban path uses API without mocks', async ({ page }) =>
   const cardName = `Real Backend Card ${suffix}`;
   const pageErrors: string[] = [];
   const apiRequests: string[] = [];
+  const registrations: number[] = [];
+  page.on('response', response => {
+    if (response.url() === apiBaseUrl + '/sync/replicas' && response.request().method() === 'POST')
+      registrations.push(response.status());
+  });
 
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('request', (request) => {
@@ -25,11 +30,11 @@ test('real backend core kanban path uses API without mocks', async ({ page }) =>
   });
 
   await page.goto('/auth');
-  await page.getByRole('button', { name: 'Зарегистрироваться' }).click();
+  await page.getByTestId('auth-mode-sign-up').click();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Пароль').fill(password);
   await page.getByLabel('Имя').fill('Real Browser Smoke');
-  await page.locator('form').getByRole('button', { name: 'Создать аккаунт' }).click();
+  await page.getByTestId('auth-submit').click();
 
   await expect(page.getByRole('heading', { name: 'Рабочие пространства' })).toBeVisible();
 
@@ -56,6 +61,8 @@ test('real backend core kanban path uses API without mocks', async ({ page }) =>
   await createdColumn.getByRole('button', { name: 'Добавить карточку' }).click();
   await expect(createdColumn.locator('.card-tile').filter({ hasText: cardName })).toBeVisible();
 
+  await expect.poll(() => registrations.length).toBeGreaterThan(0);
+  expect(registrations.filter(code => code < 200 || code >= 300)).toEqual([]);
   await expect.poll(() => pageErrors).toEqual([]);
   expect(apiRequests.some((entry) => entry.includes('/api/v1/auth/sign-up'))).toBeTruthy();
   expect(apiRequests.some((entry) => entry.includes('/api/v1/workspaces'))).toBeTruthy();

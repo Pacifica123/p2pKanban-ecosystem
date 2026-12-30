@@ -152,6 +152,13 @@ pub async fn get_board_appearance(
     let workspace_id = board_workspace_id(pool, board_id).await?;
     require_workspace_access(pool, workspace_id, actor_user_id).await?;
 
+    read_appearance(pool, board_id).await
+}
+
+async fn read_appearance<'a>(
+    pool: impl sqlx::Executor<'a, Database = sqlx::Postgres>,
+    board_id: Uuid,
+) -> AppResult<BoardAppearanceResponse> {
     let row = sqlx::query(
         r#"
         select
@@ -199,7 +206,13 @@ pub async fn upsert_board_appearance(
 ) -> AppResult<BoardAppearanceResponse> {
     let workspace_id = board_workspace_id(pool, board_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
-    let before = get_board_appearance(pool, actor_user_id, board_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from boards where id=$1 and deleted_at is null for update")
+        .bind(board_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Board not found"))?;
+    let before = read_appearance(&mut *tx, board_id).await?;
 
     let row = sqlx::query(
         r#"
@@ -266,7 +279,7 @@ pub async fn upsert_board_appearance(
     .bind(show_card_dates)
     .bind(show_checklist_progress)
     .bind(custom_properties)
-    .fetch_one(pool)
+    .fetch_one(&mut *tx)
     .await?;
 
     let appearance = map_board_appearance(&row)?;
@@ -323,7 +336,7 @@ pub async fn upsert_board_appearance(
     }
     if !field_mask.is_empty() {
         let audit_id = record_audit(
-            pool,
+            &mut *tx,
             &NewAuditLogEntry {
                 workspace_id: Some(workspace_id),
                 actor_user_id: Some(actor_user_id),
@@ -338,7 +351,7 @@ pub async fn upsert_board_appearance(
         )
         .await?;
         let _activity_id = record_activity(
-            pool,
+            &mut *tx,
             &NewActivityEntry {
                 workspace_id,
                 board_id,
@@ -357,5 +370,6 @@ pub async fn upsert_board_appearance(
         .await?;
     }
 
+    tx.commit().await?;
     Ok(appearance)
 }

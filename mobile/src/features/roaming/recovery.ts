@@ -7,7 +7,8 @@ import { defaultBoardAppearance } from '../appearance/boardTheme';
 import { ringWriters } from '../ring/writers';
 import { decodeBoardKey, deriveBoardTag, openRoamingEvent } from './codec';
 import { loadJournal, mergeJournal, projectForScreen, saveJournal, serializeReplica } from './journal';
-import { fetchRecoveryRecords } from './nostrRelay';
+import { trace, logLine } from '../../shared/errorReport/journal';
+import { fetchRecoveryRecords, type RecoveryMark, RecoveryNoReply } from './nostrRelay';
 import { loadRoamingCapability } from './storage';
 import { ROAMING_PROTOCOL_VERSION, type RoamingBoardEvent, type RoamingCapability } from './types';
 
@@ -81,10 +82,11 @@ function canonical(x: unknown): string {
   return '{' + Object.keys(fields).sort().map(k => JSON.stringify(k)+':'+canonical(fields[k])).join(',') + '}';
 }
 
-async function unpack(head: Event, cap: RoamingCapability, signal?: AbortSignal) {
+async function unpack(head: Event, cap: RoamingCapability, signal: AbortSignal|undefined, mark: RecoveryMark) {
   const {v,ids} = JSON.parse(head.content) as {v:number;ids:string[]};
   if (v !== 1 || !Array.isArray(ids) || !ids.length || ids.length > 128 ||
     new Set(ids).size !== ids.length || !ids.every(id => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id))) throw fail();
+  mark('manifest',{expected:ids.length});
   const pages = new Map<string,string>();
   for (let i=0; i<ids.length; i+=32) {
     const batch = ids.slice(i,i+32);
@@ -95,7 +97,7 @@ async function unpack(head: Event, cap: RoamingCapability, signal?: AbortSignal)
       throwIfCanceled(signal);
       const received = await fetchRecoveryRecords(cap.relays, {
         kinds:[cap.eventKind],authors:[head.pubkey],ids:missing,'#d':[cap.boardTag+'.r1.p'],limit:missing.length,
-      },signal);
+      },signal,mark);
       for (const page of received) pages.set(page.id,page.content);
       const remaining = missing.filter(id => !pages.has(id));
       if (remaining.length === missing.length) throw fail();
@@ -110,26 +112,53 @@ async function permitted(cap: RoamingCapability) {
   return new Set([...cap.writerPublicKeys, ...await ringWriters()].map(k => k.toLowerCase()));
 }
 
+let serial = 0;
+export class NoWriterHead extends Error {}
+
 export async function recoverFromWriters(cap: RoamingCapability, current: LocalBoardSnapshot|null, signal?: AbortSignal) {
+  const attempt = ++serial;
+  const start = Date.now();
+  const mark: RecoveryMark = (stage,counts) => trace('recovery',()=>JSON.stringify({attempt,stage,...counts}));
+  mark('start',{relays:cap.relays.length,columns:current?.columns.length ?? 0});
+  try {
+    const result = await collectWriters(cap,current,signal,mark);
+    logLine(result.incomplete?'warn':'info','recovery',JSON.stringify({attempt,ms:Date.now()-start,
+      outcome:result.incomplete?'partial':'read',writers:result.targets.length}));
+    return result;
+  } catch (error) {
+    const outcome = signal?.aborted?'cancelled':error instanceof RecoveryNoReply?'no_reply':
+      error instanceof NoWriterHead?'no_head':'invalid_or_unavailable';
+    logLine(signal?.aborted?'info':'warn','recovery',JSON.stringify({attempt,ms:Date.now()-start,outcome}));
+    throw error;
+  }
+}
+
+async function collectWriters(cap: RoamingCapability, current: LocalBoardSnapshot|null, signal: AbortSignal|undefined, mark:RecoveryMark) {
   if (deriveBoardTag(decodeBoardKey(cap.boardKey),cap.boardId) !== cap.boardTag ||
     cap.protocolVersion !== ROAMING_PROTOCOL_VERSION || cap.formatVersion !== 1 || !positive(cap.capabilityEpoch)) throw fail();
   const writers = await permitted(cap);
   const heads = await fetchRecoveryRecords(cap.relays, {
     kinds:[cap.eventKind], '#d':[cap.boardTag+'.r1'], limit:16,
-  },signal);
+  },signal,mark);
   const latest = new Map<string,Event>();
   for (const head of heads.sort((a,b) => b.created_at-a.created_at || b.id.localeCompare(a.id))) {
     if (writers.has(head.pubkey) && !latest.has(head.pubkey)) latest.set(head.pubkey,head);
   }
-  if (!latest.size) throw fail();
+  mark('authors',{allowed:writers.size,selected:latest.size});
+  if (!latest.size) throw new NoWriterHead('Нет доступной копии автора.');
   const targets: string[] = [];
   let incomplete = false;
+  let failure:unknown;
   for (const head of latest.values()) {
+    let stage='journal';
     throwIfCanceled(signal);
     try {
       const known = await serializeReplica(async () => (await loadJournal(cap,current)).recovery?.[head.pubkey]);
-      if (known?.head === head.id) { targets.push(known.digest); continue; }
-      const {bundle,facts,goal,digest} = await unpack(head,cap,signal);
+      if (known?.head === head.id) { mark('cached',{seq:known.seq}); targets.push(known.digest); continue; }
+      stage='manifest-pages-validate';
+      const {bundle,facts,goal,digest} = await unpack(head,cap,signal,mark);
+      mark('validated',{id:bundle.eventId.slice(0,8),seq:bundle.replicaSeq,facts:facts.length,columns:goal.columns.length});
+      stage='merge';
       await serializeReplica(async () => {
         const active = await loadRoamingCapability(cap.boardId);
         if (!active || active.capabilityEpoch !== cap.capabilityEpoch || active.boardKey !== cap.boardKey ||
@@ -160,7 +189,9 @@ export async function recoverFromWriters(cap: RoamingCapability, current: LocalB
         const columns = [...seed.columns,...goal.columns.filter(c => !seed.columns.some(old => old.id === c.id))];
         const next = mergeJournal({...journal,seed:{...seed,columns}},facts);
         next.recovery = {...journal.recovery,[head.pubkey]:{head:head.id,seq:bundle.replicaSeq,digest}};
+        stage='projection';
         const view = (await projectForScreen(next,signal)).snapshot;
+        mark(stage,{seed:seed.columns.length,merged:columns.length,visible:view?.columns.length ?? 0,cards:view?.cards.length ?? 0});
         if (!view || view.cards.some(c => c.boardId !== cap.boardId ||
           !columns.some(col => col.id === c.columnId) ||
           (c.parentCardId && !view.cards.some(p => p.id === c.parentCardId)))) throw fail();
@@ -188,12 +219,19 @@ export async function recoverFromWriters(cap: RoamingCapability, current: LocalB
         if (!live || live.capabilityEpoch !== cap.capabilityEpoch || live.boardKey !== cap.boardKey ||
           live.workspaceId !== cap.workspaceId || !(await permitted(live)).has(head.pubkey)) throw fail();
         throwIfCanceled(signal);
+        stage='commit';
         await saveJournal(cap.boardId,next);
+        mark(stage,{seq:bundle.replicaSeq});
       });
       targets.push(digest);
-    } catch { throwIfCanceled(signal); incomplete = true; }
+    } catch (error) {
+      throwIfCanceled(signal);
+      mark('failed',{phase:stage});
+      failure=error;
+      incomplete=true;
+    }
   }
-  if (!targets.length) throw fail();
+  if (!targets.length) throw failure instanceof RecoveryNoReply ? failure : fail();
   const stamps = Array.from(latest.values(), h => h.created_at);
   return {targets,incomplete, oldest: stamps.length ? Math.min(...stamps) : undefined};
 }

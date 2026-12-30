@@ -60,7 +60,7 @@ fn map_column(row: &sqlx::postgres::PgRow) -> AppResult<ColumnResponse> {
     })
 }
 
-async fn fetch_board(pool: &PgPool, board_id: Uuid) -> AppResult<BoardResponse> {
+async fn fetch_board<'e>(pool: impl sqlx::Executor<'e, Database = sqlx::Postgres>, board_id: Uuid) -> AppResult<BoardResponse> {
     let row = sqlx::query(
         r#"
         select
@@ -104,7 +104,7 @@ async fn fetch_board(pool: &PgPool, board_id: Uuid) -> AppResult<BoardResponse> 
     map_board(&row)
 }
 
-async fn fetch_column(pool: &PgPool, column_id: Uuid) -> AppResult<ColumnResponse> {
+async fn fetch_column<'e>(pool: impl sqlx::Executor<'e, Database = sqlx::Postgres>, column_id: Uuid) -> AppResult<ColumnResponse> {
     let row = sqlx::query(
         r#"
         select
@@ -238,6 +238,7 @@ pub async fn create_board(
 
     let board_id = Uuid::now_v7();
 
+    let mut tx = pool.begin().await?;
     sqlx::query(
         r#"
         insert into boards (id, workspace_id, name, description, board_type, created_by_user_id)
@@ -250,12 +251,12 @@ pub async fn create_board(
     .bind(trim_to_option(payload.description))
     .bind(payload.board_type.unwrap_or_else(|| "kanban".to_string()))
     .bind(actor_user_id)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
-    let board = fetch_board(pool, board_id).await?;
+    let board = fetch_board(&mut *tx, board_id).await?;
     let audit_id = record_audit(
-        pool,
+        &mut *tx,
         &NewAuditLogEntry {
             workspace_id: Some(workspace_id),
             actor_user_id: Some(actor_user_id),
@@ -273,7 +274,7 @@ pub async fn create_board(
     )
     .await?;
     let _activity_id = record_activity(
-        pool,
+        &mut *tx,
         &NewActivityEntry {
             workspace_id,
             board_id,
@@ -299,6 +300,7 @@ pub async fn create_board(
     )
     .await?;
 
+    tx.commit().await?;
     Ok(board)
 }
 
@@ -320,8 +322,15 @@ pub async fn update_board(
 ) -> AppResult<BoardResponse> {
     let workspace_id = board_workspace_id(pool, board_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from boards where id=$1 and deleted_at is null for update")
+        .bind(board_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Board not found"))?;
 
-    let before = fetch_board(pool, board_id).await?;
+
+    let before = fetch_board(&mut *tx, board_id).await?;
     let name = payload.name.map(|v| v.trim().to_string());
     let description_changed = payload.description.is_some();
     let description = payload.description.map(trim_to_option);
@@ -339,14 +348,14 @@ pub async fn update_board(
     .bind(name)
     .bind(description_changed)
     .bind(description.flatten())
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
     if res.rows_affected() == 0 {
         return Err(AppError::not_found("Board not found"));
     }
 
-    let board = fetch_board(pool, board_id).await?;
+    let board = fetch_board(&mut *tx, board_id).await?;
     let mut field_mask = Vec::new();
     let mut changes = serde_json::Map::new();
     if before.name != board.name {
@@ -365,7 +374,7 @@ pub async fn update_board(
     }
     if !field_mask.is_empty() {
         let audit_id = record_audit(
-            pool,
+            &mut *tx,
             &NewAuditLogEntry {
                 workspace_id: Some(workspace_id),
                 actor_user_id: Some(actor_user_id),
@@ -380,7 +389,7 @@ pub async fn update_board(
         )
         .await?;
         let _activity_id = record_activity(
-            pool,
+            &mut *tx,
             &NewActivityEntry {
                 workspace_id,
                 board_id,
@@ -399,6 +408,7 @@ pub async fn update_board(
         .await?;
     }
 
+    tx.commit().await?;
     Ok(board)
 }
 
@@ -409,22 +419,29 @@ pub async fn archive_board(
 ) -> AppResult<BoardResponse> {
     let workspace_id = board_workspace_id(pool, board_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
-    let before = fetch_board(pool, board_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from boards where id=$1 and deleted_at is null for update")
+        .bind(board_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Board not found"))?;
+
+    let before = fetch_board(&mut *tx, board_id).await?;
 
     let res = sqlx::query(
         "update boards set archived_at = coalesce(archived_at, now()), updated_at = now() where id = $1 and deleted_at is null",
     )
     .bind(board_id)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
     if res.rows_affected() == 0 {
         return Err(AppError::not_found("Board not found"));
     }
 
-    let board = fetch_board(pool, board_id).await?;
+    let board = fetch_board(&mut *tx, board_id).await?;
     let audit_id = record_audit(
-        pool,
+        &mut *tx,
         &NewAuditLogEntry {
             workspace_id: Some(workspace_id),
             actor_user_id: Some(actor_user_id),
@@ -443,7 +460,7 @@ pub async fn archive_board(
     )
     .await?;
     let _activity_id = record_activity(
-        pool,
+        &mut *tx,
         &NewActivityEntry {
             workspace_id,
             board_id,
@@ -461,6 +478,7 @@ pub async fn archive_board(
     )
     .await?;
 
+    tx.commit().await?;
     Ok(board)
 }
 
@@ -550,6 +568,7 @@ pub async fn create_column(
         None => next_position_for_column(pool, board_id).await?,
     };
 
+    let mut tx = pool.begin().await?;
     let res = sqlx::query(
         r#"
         insert into board_columns (id, board_id, name, description, position, color_token, wip_limit)
@@ -573,14 +592,14 @@ pub async fn create_column(
     .bind(position)
     .bind(trim_to_option(payload.color_token))
     .bind(payload.wip_limit)
-    .fetch_one(pool)
+    .fetch_one(&mut *tx)
     .await;
 
     match res {
         Ok(row) => {
             let column = map_column(&row)?;
             let audit_id = record_audit(
-                pool,
+                &mut *tx,
                 &NewAuditLogEntry {
                     workspace_id: Some(workspace_id),
                     actor_user_id: Some(actor_user_id),
@@ -595,7 +614,7 @@ pub async fn create_column(
             )
             .await?;
             let _activity_id = record_activity(
-                pool,
+                &mut *tx,
                 &NewActivityEntry {
                     workspace_id,
                     board_id,
@@ -612,6 +631,7 @@ pub async fn create_column(
                 },
             )
             .await?;
+            tx.commit().await?;
             Ok(column)
         }
         Err(sqlx::Error::Database(db_err)) if db_err.code().as_deref() == Some("23505") => Err(
@@ -629,8 +649,15 @@ pub async fn update_column(
 ) -> AppResult<ColumnResponse> {
     let (_board_id, workspace_id) = column_board_and_workspace_id(pool, column_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from board_columns where id=$1 and deleted_at is null for update")
+        .bind(column_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Column not found"))?;
 
-    let before = fetch_column(pool, column_id).await?;
+
+    let before = fetch_column(&mut *tx, column_id).await?;
     let name = payload.name.map(|v| v.trim().to_string());
     let description_changed = payload.description.is_some();
     let color_token_changed = payload.color_token.is_some();
@@ -668,7 +695,7 @@ pub async fn update_column(
     .bind(color_token.flatten())
     .bind(payload.wip_limit.is_some())
     .bind(payload.wip_limit.flatten())
-    .fetch_one(pool)
+    .fetch_one(&mut *tx)
     .await;
 
     match res {
@@ -718,7 +745,7 @@ pub async fn update_column(
                     "column.updated"
                 };
                 let audit_id = record_audit(
-                    pool,
+                    &mut *tx,
                     &NewAuditLogEntry {
                         workspace_id: Some(workspace_id),
                         actor_user_id: Some(actor_user_id),
@@ -733,7 +760,7 @@ pub async fn update_column(
                 )
                 .await?;
                 let _activity_id = record_activity(
-                    pool,
+                    &mut *tx,
                     &NewActivityEntry {
                         workspace_id,
                         board_id: Uuid::parse_str(&column.board_id).expect("valid board id"),
@@ -751,6 +778,7 @@ pub async fn update_column(
                 )
                 .await?;
             }
+            tx.commit().await?;
             Ok(column)
         }
         Err(sqlx::Error::RowNotFound) => Err(AppError::not_found("Column not found")),
@@ -768,12 +796,19 @@ pub async fn delete_column(
 ) -> AppResult<ColumnResponse> {
     let (board_id, workspace_id) = column_board_and_workspace_id(pool, column_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from board_columns where id=$1 and deleted_at is null for update")
+        .bind(column_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Column not found"))?;
+
 
     let card_count = sqlx::query_scalar::<_, i64>(
         "select count(*)::bigint from cards where column_id = $1 and deleted_at is null",
     )
     .bind(column_id)
-    .fetch_one(pool)
+    .fetch_one(&mut *tx)
     .await?;
 
     if card_count > 0 {
@@ -800,13 +835,13 @@ pub async fn delete_column(
         "#,
     )
     .bind(column_id)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(|| AppError::not_found("Column not found"))?;
 
     let column = map_column(&row)?;
     let audit_id = record_audit(
-        pool,
+        &mut *tx,
         &NewAuditLogEntry {
             workspace_id: Some(workspace_id),
             actor_user_id: Some(actor_user_id),
@@ -821,7 +856,7 @@ pub async fn delete_column(
     )
     .await?;
     let _activity_id = record_activity(
-        pool,
+        &mut *tx,
         &NewActivityEntry {
             workspace_id,
             board_id,
@@ -838,5 +873,6 @@ pub async fn delete_column(
         },
     )
     .await?;
+    tx.commit().await?;
     Ok(column)
 }

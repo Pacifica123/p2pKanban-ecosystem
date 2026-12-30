@@ -789,6 +789,15 @@ class Runner:
         self.by_key[result.key] = result
         return result
 
+    def record_step(self, index: int, check: Check, result: Result | None = None) -> None:
+        # Keep each line readable even if UTS is interrupted before report.json.
+        entry = {"at": iso(now_utc()), "step": index, "id": check.key,
+                 "phase": "end" if result else "start"}
+        if result:
+            entry.update(status=result.status, ms=round(result.seconds * 1000), exitCode=result.exit_code)
+        with (self.run_dir / "steps.jsonl").open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
     def execute(self) -> None:
         checks = self.selected()
         counters: dict[str, int] = {}
@@ -798,6 +807,7 @@ class Runner:
             counters[check.direction] = counters.get(check.direction, 0) + 1
             number = counters[check.direction]
             prefix = f"[{index:>2}/{total}] {check.direction:<9} {check.id:<28}"
+            self.record_step(index, check)
             if self.interrupted:
                 result = self.skipped(check, "прогон прерван")
             else:
@@ -809,6 +819,7 @@ class Runner:
                     self.interrupted = True
                     result = self.skipped(check, "прогон прерван (Ctrl+C)")
             self.add(result)
+            self.record_step(index, check, result)
             if not self.quiet and not (ask and check.level == "manual" and check.id not in ask):
                 if check.level == "manual":
                     print(f"{prefix} {result.status}")
@@ -1423,6 +1434,11 @@ def self_test() -> int:
         if sorted(statuses) != ["PASS", "PASS", "SKIP"] or prompt.call_count != 2 or len(probe.answers) != 1:
             errors.append("UTS --ask требует одного ответа и одного комментария для общего вопроса")
         code, report, run_dir = run(root, plan_path, options, quiet=True)
+        steps = [json.loads(line) for line in (run_dir / "steps.jsonl").read_text(encoding="utf-8").splitlines()]
+        expected = [(i, r["id"], phase) for i, r in enumerate(report["results"], 1) for phase in ("start", "end")]
+        if [(e["step"], e["id"], e["phase"]) for e in steps] != expected or any(
+                set(e) - {"at","step","id","phase","status","ms","exitCode"} for e in steps):
+            errors.append("UTS: неполный или избыточный журнал этапов")
         status = {r["id"]: r["status"] for r in report["results"]}
         expect = {"alpha.ok": "PASS", "alpha.slow-build": "FAIL", "alpha.after": "BLOCKED", "alpha.optional": "FAIL",
                   "beta.ok": "PASS", "beta.tool": "BLOCKED", "beta.timeout": "FAIL", "beta.card-da5f6cee": "SKIP"}

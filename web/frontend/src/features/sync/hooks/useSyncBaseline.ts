@@ -1,3 +1,4 @@
+import { logLine } from '@/shared/errorReport/journal';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getSyncStatus, pullChanges, registerReplica, type Replica, type SyncStatusResponse } from '@/features/sync/api/sync';
 import {
@@ -73,6 +74,8 @@ export function useSyncBaseline(workspaceId?: string | null): SyncBaselineRuntim
         return;
       }
 
+      const started = Date.now();
+      let phase = 'registration';
       setState('registering');
       setLastError(null);
       try {
@@ -84,13 +87,17 @@ export function useSyncBaseline(workspaceId?: string | null): SyncBaselineRuntim
           protocolVersion: 'sync-baseline-v1',
         });
         if (cancelled) return;
+        logLine('info', 'sync', phase, 'ok', Date.now() - started, 'ms');
+        phase = 'status';
         saveRegisteredReplica(response.replica);
         setReplica(response.replica);
         const nextStatus = await getSyncStatus(response.replica.id);
         if (cancelled) return;
         setStatus(nextStatus);
         setState('ready');
+        logLine('info', 'sync', phase, 'ok', Date.now() - started, 'ms');
       } catch (error) {
+        logLine('warn', 'sync', phase, cancelled ? 'stale_failure' : 'failed', Date.now() - started, 'ms');
         if (cancelled) return;
         setLastError(errorMessage(error));
         setState('error');

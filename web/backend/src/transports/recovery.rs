@@ -13,6 +13,7 @@ async fn publish(
     id: Uuid,
     sent: &mut Sent,
 ) -> anyhow::Result<()> {
+    let started = Instant::now();
     // All reads share one MVCC snapshot. Only the original local producer
     // can package its events. Never promote remote data to local authority.
     let mut tx = pool.begin().await?;
@@ -89,8 +90,18 @@ async fn publish(
         payload,
         occurred_at: chrono_fallback_timestamp(),
     };
-    transport.publish_recovery(&envelope, &key).await?;
+    let sending = Instant::now();
+    if let Err(error) = transport.publish_recovery(&envelope, &key).await {
+        tracing::warn!(seq, ms = started.elapsed().as_millis() as u64,
+            "board-recovery/1 publish failed");
+        return Err(error);
+    }
     tracing::info!(
+        seq,
+        ref_id = &envelope.event_id[..8],
+        ms = started.elapsed().as_millis() as u64,
+        send_ms = sending.elapsed().as_millis() as u64,
+        columns = envelope.payload["goal"]["columns"].as_array().map_or(0, Vec::len),
         facts = envelope.payload["facts"].as_array().map_or(0, Vec::len),
         "board-recovery/1 published"
     );
@@ -108,8 +119,8 @@ pub(super) async fn run(pool: PgPool, transport: NostrTransport) {
             Ok(ids) => {
                 sent.retain(|id, _| ids.contains(id));
                 for id in ids {
-                    if let Err(error) = publish(&pool, &transport, id, &mut sent).await {
-                        tracing::warn!(%error, "recovery publication pending");
+                    if publish(&pool, &transport, id, &mut sent).await.is_err() {
+                        tracing::warn!("recovery publication pending");
                     }
                 }
             }

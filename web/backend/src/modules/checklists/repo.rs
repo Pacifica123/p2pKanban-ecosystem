@@ -47,8 +47,8 @@ fn map_item(row: &sqlx::postgres::PgRow) -> AppResult<ChecklistItemResponse> {
     })
 }
 
-async fn fetch_items_for_checklist(
-    pool: &PgPool,
+async fn fetch_items_for_checklist<'e>(
+    pool: impl sqlx::Executor<'e, Database = sqlx::Postgres>,
     checklist_id: Uuid,
 ) -> AppResult<Vec<ChecklistItemResponse>> {
     let rows = sqlx::query(
@@ -74,7 +74,7 @@ async fn fetch_items_for_checklist(
     rows.iter().map(map_item).collect()
 }
 
-async fn fetch_checklist(pool: &PgPool, checklist_id: Uuid) -> AppResult<ChecklistResponse> {
+async fn fetch_checklist(pool: &mut sqlx::PgConnection, checklist_id: Uuid) -> AppResult<ChecklistResponse> {
     let row = sqlx::query(
         r#"
         select
@@ -89,14 +89,14 @@ async fn fetch_checklist(pool: &PgPool, checklist_id: Uuid) -> AppResult<Checkli
         "#,
     )
     .bind(checklist_id)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *pool)
     .await?
     .ok_or_else(|| AppError::not_found("Checklist not found"))?;
     let items = fetch_items_for_checklist(pool, checklist_id).await?;
     map_checklist(&row, items)
 }
 
-async fn fetch_item(pool: &PgPool, item_id: Uuid) -> AppResult<ChecklistItemResponse> {
+async fn fetch_item<'e>(pool: impl sqlx::Executor<'e, Database = sqlx::Postgres>, item_id: Uuid) -> AppResult<ChecklistItemResponse> {
     let row = sqlx::query(
         r#"
         select
@@ -243,6 +243,7 @@ pub async fn create_checklist(
         None => next_checklist_position(pool, card_id).await?,
     };
 
+    let mut tx = pool.begin().await?;
     sqlx::query(
         r#"
         insert into checklists (id, card_id, title, position)
@@ -253,12 +254,12 @@ pub async fn create_checklist(
     .bind(card_id)
     .bind(payload.title.trim())
     .bind(position)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
-    let checklist = fetch_checklist(pool, checklist_id).await?;
+    let checklist = fetch_checklist(&mut *tx, checklist_id).await?;
     record_checklist_activity(
-        pool,
+        &mut *tx,
         workspace_id,
         board_id,
         card_id,
@@ -269,6 +270,7 @@ pub async fn create_checklist(
         json!({"checklistId": checklist_id, "checklistTitle": checklist.title.clone()}),
     )
     .await?;
+    tx.commit().await?;
     Ok(checklist)
 }
 
@@ -280,7 +282,14 @@ pub async fn update_checklist(
 ) -> AppResult<ChecklistResponse> {
     let (card_id, board_id, workspace_id) = checklist_context(pool, checklist_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
-    let before = fetch_checklist(pool, checklist_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from checklists where id=$1 and deleted_at is null for update")
+        .bind(checklist_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Checklist not found"))?;
+
+    let before = fetch_checklist(&mut *tx, checklist_id).await?;
 
     sqlx::query(
         r#"
@@ -292,10 +301,10 @@ pub async fn update_checklist(
     .bind(checklist_id)
     .bind(payload.title.map(|value| value.trim().to_string()))
     .bind(payload.position)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
-    let checklist = fetch_checklist(pool, checklist_id).await?;
+    let checklist = fetch_checklist(&mut *tx, checklist_id).await?;
     let mut field_mask = Vec::new();
     let mut changes = serde_json::Map::new();
     if before.title != checklist.title {
@@ -314,7 +323,7 @@ pub async fn update_checklist(
     }
     if !field_mask.is_empty() {
         record_checklist_activity(
-            pool,
+            &mut *tx,
             workspace_id,
             board_id,
             card_id,
@@ -326,6 +335,7 @@ pub async fn update_checklist(
         )
         .await?;
     }
+    tx.commit().await?;
     Ok(checklist)
 }
 
@@ -336,18 +346,25 @@ pub async fn delete_checklist(
 ) -> AppResult<ChecklistResponse> {
     let (card_id, board_id, workspace_id) = checklist_context(pool, checklist_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
-    let checklist = fetch_checklist(pool, checklist_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from checklists where id=$1 and deleted_at is null for update")
+        .bind(checklist_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Checklist not found"))?;
+
+    let checklist = fetch_checklist(&mut *tx, checklist_id).await?;
 
     sqlx::query("update checklist_items set deleted_at = now() where checklist_id = $1 and deleted_at is null")
         .bind(checklist_id)
-        .execute(pool)
+        .execute(&mut *tx)
         .await?;
     sqlx::query("update checklists set deleted_at = now() where id = $1 and deleted_at is null")
         .bind(checklist_id)
-        .execute(pool)
+        .execute(&mut *tx)
         .await?;
     record_checklist_activity(
-        pool,
+        &mut *tx,
         workspace_id,
         board_id,
         card_id,
@@ -358,6 +375,7 @@ pub async fn delete_checklist(
         json!({"checklistId": checklist_id, "checklistTitle": checklist.title.clone()}),
     )
     .await?;
+    tx.commit().await?;
     Ok(checklist)
 }
 
@@ -375,6 +393,7 @@ pub async fn create_item(
         None => next_item_position(pool, checklist_id).await?,
     };
 
+    let mut tx = pool.begin().await?;
     sqlx::query(
         r#"
         insert into checklist_items (id, checklist_id, title, position)
@@ -385,12 +404,12 @@ pub async fn create_item(
     .bind(checklist_id)
     .bind(payload.title.trim())
     .bind(position)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
-    let item = fetch_item(pool, item_id).await?;
+    let item = fetch_item(&mut *tx, item_id).await?;
     record_checklist_item_activity(
-        pool,
+        &mut *tx,
         workspace_id,
         board_id,
         card_id,
@@ -401,6 +420,7 @@ pub async fn create_item(
         json!({"checklistId": checklist_id, "itemId": item_id, "itemTitle": item.title.clone()}),
     )
     .await?;
+    tx.commit().await?;
     Ok(item)
 }
 
@@ -412,7 +432,14 @@ pub async fn update_item(
 ) -> AppResult<ChecklistItemResponse> {
     let (_checklist_id, card_id, board_id, workspace_id) = item_context(pool, item_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
-    let before = fetch_item(pool, item_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from checklist_items where id=$1 and deleted_at is null for update")
+        .bind(item_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Item not found"))?;
+
+    let before = fetch_item(&mut *tx, item_id).await?;
 
     sqlx::query(
         r#"
@@ -434,10 +461,10 @@ pub async fn update_item(
     .bind(payload.title.map(|value| value.trim().to_string()))
     .bind(payload.position)
     .bind(payload.is_done)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
-    let item = fetch_item(pool, item_id).await?;
+    let item = fetch_item(&mut *tx, item_id).await?;
     let mut field_mask = Vec::new();
     let mut changes = serde_json::Map::new();
     if before.title != item.title {
@@ -472,7 +499,7 @@ pub async fn update_item(
             "checklist_item.updated"
         };
         record_checklist_item_activity(
-            pool,
+            &mut *tx,
             workspace_id,
             board_id,
             card_id,
@@ -484,6 +511,7 @@ pub async fn update_item(
         )
         .await?;
     }
+    tx.commit().await?;
     Ok(item)
 }
 
@@ -494,17 +522,24 @@ pub async fn delete_item(
 ) -> AppResult<ChecklistItemResponse> {
     let (checklist_id, card_id, board_id, workspace_id) = item_context(pool, item_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
-    let item = fetch_item(pool, item_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from checklist_items where id=$1 and deleted_at is null for update")
+        .bind(item_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Item not found"))?;
+
+    let item = fetch_item(&mut *tx, item_id).await?;
 
     sqlx::query(
         "update checklist_items set deleted_at = now() where id = $1 and deleted_at is null",
     )
     .bind(item_id)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
     record_checklist_item_activity(
-        pool,
+        &mut *tx,
         workspace_id,
         board_id,
         card_id,
@@ -515,11 +550,12 @@ pub async fn delete_item(
         json!({"checklistId": checklist_id, "itemId": item_id, "itemTitle": item.title.clone()}),
     )
     .await?;
+    tx.commit().await?;
     Ok(item)
 }
 
 async fn record_checklist_activity(
-    pool: &PgPool,
+    pool: &mut sqlx::PgConnection,
     workspace_id: Uuid,
     board_id: Uuid,
     card_id: Uuid,
@@ -530,7 +566,7 @@ async fn record_checklist_activity(
     payload_jsonb: Value,
 ) -> AppResult<()> {
     let audit_id = record_audit(
-        pool,
+        &mut *pool,
         &NewAuditLogEntry {
             workspace_id: Some(workspace_id),
             actor_user_id: Some(actor_user_id),
@@ -567,7 +603,7 @@ async fn record_checklist_activity(
 }
 
 async fn record_checklist_item_activity(
-    pool: &PgPool,
+    pool: &mut sqlx::PgConnection,
     workspace_id: Uuid,
     board_id: Uuid,
     card_id: Uuid,
@@ -578,7 +614,7 @@ async fn record_checklist_item_activity(
     payload_jsonb: Value,
 ) -> AppResult<()> {
     let audit_id = record_audit(
-        pool,
+        &mut *pool,
         &NewAuditLogEntry {
             workspace_id: Some(workspace_id),
             actor_user_id: Some(actor_user_id),

@@ -34,7 +34,10 @@ fn map_label(row: &sqlx::postgres::PgRow) -> AppResult<LabelResponse> {
     })
 }
 
-async fn fetch_label(pool: &PgPool, label_id: Uuid) -> AppResult<LabelResponse> {
+async fn fetch_label<'a>(
+    pool: impl sqlx::Executor<'a, Database = sqlx::Postgres>,
+    label_id: Uuid,
+) -> AppResult<LabelResponse> {
     let row = sqlx::query(
         r#"
         select
@@ -116,6 +119,7 @@ pub async fn create_label(
 ) -> AppResult<LabelResponse> {
     let workspace_id = board_workspace_id(pool, board_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
+    let mut tx = pool.begin().await?;
 
     let label_id = Uuid::now_v7();
     let label_name = payload.name.trim().to_string();
@@ -132,12 +136,12 @@ pub async fn create_label(
     .bind(&label_name)
     .bind(&label_color)
     .bind(trim_to_option(payload.description))
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
-    let label = fetch_label(pool, label_id).await?;
+    let label = fetch_label(&mut *tx, label_id).await?;
     let audit_id = record_audit(
-        pool,
+        &mut *tx,
         &NewAuditLogEntry {
             workspace_id: Some(workspace_id),
             actor_user_id: Some(actor_user_id),
@@ -152,7 +156,7 @@ pub async fn create_label(
     )
     .await?;
     let _activity_id = record_activity(
-        pool,
+        &mut *tx,
         &NewActivityEntry {
             workspace_id,
             board_id,
@@ -170,6 +174,7 @@ pub async fn create_label(
     )
     .await?;
 
+    tx.commit().await?;
     Ok(label)
 }
 
@@ -181,8 +186,14 @@ pub async fn update_label(
 ) -> AppResult<LabelResponse> {
     let (board_id, workspace_id) = label_board_and_workspace_id(pool, label_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from board_labels where id=$1 and deleted_at is null for update")
+        .bind(label_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Label not found"))?;
 
-    let before = fetch_label(pool, label_id).await?;
+    let before = fetch_label(&mut *tx, label_id).await?;
     let description_changed = payload.description.is_some();
     let description = payload.description.map(trim_to_option);
 
@@ -201,10 +212,10 @@ pub async fn update_label(
     .bind(payload.color.map(|value| value.trim().to_string()))
     .bind(description_changed)
     .bind(description.flatten())
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
-    let label = fetch_label(pool, label_id).await?;
+    let label = fetch_label(&mut *tx, label_id).await?;
     let mut field_mask = Vec::new();
     if before.name != label.name {
         field_mask.push("name".to_string());
@@ -217,7 +228,7 @@ pub async fn update_label(
     }
     if !field_mask.is_empty() {
         let audit_id = record_audit(
-            pool,
+            &mut *tx,
             &NewAuditLogEntry {
                 workspace_id: Some(workspace_id),
                 actor_user_id: Some(actor_user_id),
@@ -237,7 +248,7 @@ pub async fn update_label(
         )
         .await?;
         let _activity_id = record_activity(
-            pool,
+            &mut *tx,
             &NewActivityEntry {
                 workspace_id,
                 board_id,
@@ -256,6 +267,7 @@ pub async fn update_label(
         .await?;
     }
 
+    tx.commit().await?;
     Ok(label)
 }
 
@@ -266,9 +278,14 @@ pub async fn delete_label(
 ) -> AppResult<LabelResponse> {
     let (board_id, workspace_id) = label_board_and_workspace_id(pool, label_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
-    let label = fetch_label(pool, label_id).await?;
-
     let mut tx = pool.begin().await?;
+    sqlx::query("select id from board_labels where id=$1 and deleted_at is null for update")
+        .bind(label_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Label not found"))?;
+    let label = fetch_label(&mut *tx, label_id).await?;
+
     sqlx::query(
         "update card_labels set deleted_at = now() where label_id = $1 and deleted_at is null",
     )
@@ -312,8 +329,8 @@ pub async fn delete_label(
         },
     )
     .await?;
-    tx.commit().await?;
 
+    tx.commit().await?;
     Ok(label)
 }
 

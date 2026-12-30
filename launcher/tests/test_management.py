@@ -19,7 +19,16 @@ runtime_check = m.runtime_check
 
 class ManagementTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        # Runtime fixtures must be outside any checkout. Keep production
+        # source-tree guards active, even when CI sets TMPDIR inside .git.
+        parent = Path(tempfile.gettempdir()).resolve()
+        if any((p / ".git").exists() for p in (parent, *parent.parents)):
+            candidates = [Path("/tmp"), Path("/var/tmp"), Path.home()]
+            parent = next((p for p in candidates if p.is_dir() and os.access(p, os.W_OK)
+                           and not any((d / ".git").exists() for d in (p, *p.parents))), None)
+            if parent is None:
+                self.skipTest("No temporary runtime directory outside a checkout")
+        self.tmp = tempfile.TemporaryDirectory(dir=parent)
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name)
         env = patch.dict(os.environ, {'XDG_DATA_HOME': str(self.base / 'data'), 'LOCALAPPDATA': str(self.base / 'data'),

@@ -3,7 +3,8 @@ import {useAuth} from '../auth/AuthProvider';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { recoverFromWriters, recoveryDigest } from '../roaming/recovery';
+import { RecoveryNoReply } from '../roaming/nostrRelay';
+import { recoverFromWriters, recoveryDigest, NoWriterHead } from '../roaming/recovery';
 import { loadJournal, projectForScreen, projectionKey, serializeReplica } from '../roaming/journal';
 import { useNetwork } from '../../app/NetworkProvider';
 import { ApiError, isNetworkError } from '../../shared/api/client';
@@ -100,6 +101,7 @@ export interface LocalBoardRuntime {
   syncMode: 'node' | 'roaming';
   relayCount: number;
   oldestWriterAt?: number;
+  recoveryNote?: string;
   recoveryStatus?: 'checking'|'unavailable'|'different'|'matched';
   lastError: string | null;
   refresh: () => Promise<void>;
@@ -253,6 +255,7 @@ export function useLocalBoard(
   const lastError = [readError, sendError].filter(Boolean).join(' · ') || null;
   const [syncMode, setSyncMode] = useState<'node' | 'roaming'>('node');
   const [proof,setProof] = useState<{targets:string[];incomplete:boolean;oldest?:number}|null>(null);
+  const [recoveryNote,setRecoveryNote] = useState('');
   const recoveryBusy = useRef<AbortSignal|null>(null);
   const recoveryStatus = useMemo(() => {
     if (!proof) return 'checking' as const;
@@ -361,19 +364,40 @@ export function useLocalBoard(
   // or Activity. Only the local projection is serialized with user edits.
   const checkWriters = useCallback(async () => {
     const signal = lifecycleRef.current.signal;
-    if (!isOnlineRef.current || signal.aborted || recoveryBusy.current === signal) return;
+    if (!isOnlineRef.current || signal.aborted || recoveryBusy.current === signal) {
+      trace('recovery',()=>signal.aborted?'skip:cancelled':!isOnlineRef.current?'skip:offline':'skip:busy');
+      return;
+    }
     recoveryBusy.current = signal;
+    const began=Date.now();
+    const finish=(reason:string)=>{
+      if (signal.aborted) return;
+      const view=snapshotRef.current;
+      setRecoveryNote(new Date().toLocaleTimeString() + ' · ' + reason);
+      logLine('info','recovery-ui',JSON.stringify({reason,ms:Date.now()-began,columns:view?.columns.length,cards:view?.cards.length}));
+    };
     try {
       const cap = await loadRoamingCapability(boardId);
-      if (!cap || cap.workspaceId !== workspaceId || signal.aborted) return;
+      if (!cap || cap.workspaceId !== workspaceId || signal.aborted) {
+        trace('recovery',()=>signal.aborted?'skip:cancelled':!cap?'skip:no-capability':'skip:workspace');
+        if (!signal.aborted) setRecoveryNote('нет доступа к сверке');
+        return;
+      }
+      setRecoveryNote('идёт проверка');
       const result = await recoverFromWriters(cap,snapshotRef.current,signal);
       await reconcile(cap,signal);
+      const view=snapshotRef.current;
+      const digest=view && recoveryDigest(view);
+      finish(result.incomplete || !digest ? 'неполные данные' :
+        result.targets.every(t=>t===digest) ? 'проверенные поля совпали' : 'есть различия');
       if (!signal.aborted) setProof(previous =>
         previous && previous.oldest === result.oldest && previous.incomplete === result.incomplete &&
         previous.targets.length === result.targets.length &&
         previous.targets.every((value,index) => result.targets[index] === value)
           ? previous : result);
-    } catch {
+    } catch (error) {
+      finish(error instanceof RecoveryNoReply ? 'нет ответа реле' :
+        error instanceof NoWriterHead ? 'нет копии автора' : 'сверка не завершена');
       if (!signal.aborted) setProof(previous => previous?.incomplete && !previous.targets.length
         ? previous : {targets:[],incomplete:true});
     } finally {
@@ -747,6 +771,7 @@ export function useLocalBoard(
     setSendError(null);
     setReadError(null);
     setProof(null);
+    setRecoveryNote('');
     setHydrated(false);
     snapshotRef.current = null;
     setSnapshot(null);
@@ -811,6 +836,7 @@ export function useLocalBoard(
     if (!isOnline || !hydrated || !screenActive) return;
     let foreground = AppState.currentState === 'active';
     if (foreground) void checkWriters();
+    else trace('recovery',()=>'skip:background');
     const synchronize = (full: boolean, trigger: PullTrigger) => {
       if (!foreground || lifecycleRef.current.signal.aborted) return;
       const now = Date.now();
@@ -902,6 +928,7 @@ export function useLocalBoard(
     syncMode,
     oldestWriterAt: proof?.oldest,
     relayCount,
+    recoveryNote,
     recoveryStatus,
     lastError,
     refresh: manualRefresh,
@@ -1165,6 +1192,7 @@ export function useLocalBoard(
     pendingCount,
     relayPendingCount,
     relayCount,
+    recoveryNote,
     recoveryStatus,
     refresh,
     refreshing,

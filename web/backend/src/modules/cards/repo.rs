@@ -54,7 +54,7 @@ fn map_card(row: &sqlx::postgres::PgRow) -> AppResult<CardResponse> {
     })
 }
 
-pub async fn fetch_card(pool: &PgPool, card_id: Uuid) -> AppResult<CardResponse> {
+pub async fn fetch_card<'e>(pool: impl sqlx::Executor<'e, Database = sqlx::Postgres>, card_id: Uuid) -> AppResult<CardResponse> {
     let row = sqlx::query(
         r#"
         select
@@ -266,6 +266,7 @@ pub async fn create_card(
         Some(position) => position,
         None => next_position_for_card(pool, board_id, payload.column_id).await?,
     };
+    let mut tx = pool.begin().await?;
     sqlx::query(
         r#"
         insert into cards (
@@ -289,12 +290,12 @@ pub async fn create_card(
     .bind(payload.start_at)
     .bind(payload.due_at)
     .bind(actor_user_id)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
-    let card = fetch_card(pool, card_id).await?;
+    let card = fetch_card(&mut *tx, card_id).await?;
     let audit_id = record_audit(
-        pool,
+        &mut *tx,
         &NewAuditLogEntry {
             workspace_id: Some(workspace_id),
             actor_user_id: Some(actor_user_id),
@@ -313,7 +314,7 @@ pub async fn create_card(
     )
     .await?;
     let _activity_id = record_activity(
-        pool,
+        &mut *tx,
         &NewActivityEntry {
             workspace_id,
             board_id,
@@ -339,6 +340,7 @@ pub async fn create_card(
     )
     .await?;
 
+    tx.commit().await?;
     Ok(card)
 }
 
@@ -427,8 +429,15 @@ pub async fn update_card(
 ) -> AppResult<CardResponse> {
     let (_board_id, workspace_id) = card_board_and_workspace_id(pool, card_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from cards where id=$1 and deleted_at is null for update")
+        .bind(card_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Card not found"))?;
 
-    let before = fetch_card(pool, card_id).await?;
+
+    let before = fetch_card(&mut *tx, card_id).await?;
     let title = payload.title.map(|v| v.trim().to_string());
     let description_changed = payload.description.is_some();
     let description = payload.description.map(|v| v.filter(|s| !s.is_empty()));
@@ -471,12 +480,12 @@ pub async fn update_card(
     .bind(due_at.flatten())
     .bind(matches!(payload.is_archived, Some(true)))
     .bind(matches!(payload.is_archived, Some(false)))
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(|| AppError::not_found("Card not found"))?;
 
     let _id: Uuid = row.try_get("id")?;
-    let card = fetch_card(pool, card_id).await?;
+    let card = fetch_card(&mut *tx, card_id).await?;
     let mut field_mask = Vec::new();
     let mut changes = serde_json::Map::new();
     if before.title != card.title {
@@ -499,6 +508,17 @@ pub async fn update_card(
             "columnId".to_string(),
             json!({"before": before.column_id, "after": card.column_id.clone()}),
         );
+    }
+    if before.position != card.position || before.column_id != card.column_id {
+        field_mask.push("position".to_string());
+        changes.insert("position".to_string(), json!({"before":before.position,"after":card.position}));
+        if before.column_id == card.column_id {
+            field_mask.push("columnId".to_string());
+        }
+    }
+    if before.parent_card_id != card.parent_card_id {
+        field_mask.push("parentCardId".to_string());
+        changes.insert("parentCardId".to_string(), json!({"before":before.parent_card_id,"after":card.parent_card_id}));
     }
     if before.priority != card.priority {
         field_mask.push("priority".to_string());
@@ -541,7 +561,7 @@ pub async fn update_card(
             "card.updated"
         };
         let audit_id = record_audit(
-            pool,
+            &mut *tx,
             &NewAuditLogEntry {
                 workspace_id: Some(workspace_id),
                 actor_user_id: Some(actor_user_id),
@@ -569,7 +589,7 @@ pub async fn update_card(
             })
         };
         let _activity_id = record_activity(
-            pool,
+            &mut *tx,
             &NewActivityEntry {
                 workspace_id,
                 board_id: Uuid::parse_str(&card.board_id).expect("valid board id"),
@@ -587,6 +607,7 @@ pub async fn update_card(
         )
         .await?;
     }
+    tx.commit().await?;
     Ok(card)
 }
 
@@ -597,9 +618,15 @@ pub async fn delete_card(
 ) -> AppResult<CardResponse> {
     let (_board_id, workspace_id) = card_board_and_workspace_id(pool, card_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
-    let card = fetch_card(pool, card_id).await?;
-
     let mut tx = pool.begin().await?;
+    sqlx::query("select id from cards where id=$1 and deleted_at is null for update")
+        .bind(card_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Card not found"))?;
+
+    let card = fetch_card(&mut *tx, card_id).await?;
+
     sqlx::query("update cards set deleted_at = now(), updated_at = now() where id = $1 and deleted_at is null")
         .bind(card_id)
         .execute(&mut *tx)
@@ -676,8 +703,8 @@ pub async fn delete_card(
         },
     )
     .await?;
-    tx.commit().await?;
 
+    tx.commit().await?;
     Ok(card)
 }
 
@@ -689,13 +716,19 @@ pub async fn move_card(
 ) -> AppResult<CardResponse> {
     let (board_id, workspace_id) = card_board_and_workspace_id(pool, card_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
-
-    let before = fetch_card(pool, card_id).await?;
     let position = match payload.position {
         Some(position) => position,
         None => next_position_for_card(pool, board_id, payload.target_column_id).await?,
     };
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from cards where id=$1 and deleted_at is null for update")
+        .bind(card_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Card not found"))?;
 
+
+    let before = fetch_card(&mut *tx, card_id).await?;
     let row = sqlx::query(
         r#"
         update cards
@@ -707,12 +740,12 @@ pub async fn move_card(
     .bind(card_id)
     .bind(payload.target_column_id)
     .bind(position)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(|| AppError::not_found("Card not found"))?;
 
     let _id: Uuid = row.try_get("id")?;
-    let card = fetch_card(pool, card_id).await?;
+    let card = fetch_card(&mut *tx, card_id).await?;
     let mut field_mask = Vec::new();
     let mut changes = serde_json::Map::new();
     if before.title != card.title {
@@ -735,6 +768,17 @@ pub async fn move_card(
             "columnId".to_string(),
             json!({"before": before.column_id, "after": card.column_id.clone()}),
         );
+    }
+    if before.position != card.position || before.column_id != card.column_id {
+        field_mask.push("position".to_string());
+        changes.insert("position".to_string(), json!({"before":before.position,"after":card.position}));
+        if before.column_id == card.column_id {
+            field_mask.push("columnId".to_string());
+        }
+    }
+    if before.parent_card_id != card.parent_card_id {
+        field_mask.push("parentCardId".to_string());
+        changes.insert("parentCardId".to_string(), json!({"before":before.parent_card_id,"after":card.parent_card_id}));
     }
     if before.priority != card.priority {
         field_mask.push("priority".to_string());
@@ -777,7 +821,7 @@ pub async fn move_card(
             "card.updated"
         };
         let audit_id = record_audit(
-            pool,
+            &mut *tx,
             &NewAuditLogEntry {
                 workspace_id: Some(workspace_id),
                 actor_user_id: Some(actor_user_id),
@@ -805,7 +849,7 @@ pub async fn move_card(
             })
         };
         let _activity_id = record_activity(
-            pool,
+            &mut *tx,
             &NewActivityEntry {
                 workspace_id,
                 board_id: Uuid::parse_str(&card.board_id).expect("valid board id"),
@@ -823,6 +867,7 @@ pub async fn move_card(
         )
         .await?;
     }
+    tx.commit().await?;
     Ok(card)
 }
 
@@ -954,15 +999,22 @@ pub async fn archive_card(
 ) -> AppResult<CardResponse> {
     let (_board_id, workspace_id) = card_board_and_workspace_id(pool, card_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from cards where id=$1 and deleted_at is null for update")
+        .bind(card_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Card not found"))?;
+
 
     sqlx::query("update cards set archived_at = now(), updated_at = now() where id = $1 and deleted_at is null")
         .bind(card_id)
-        .execute(pool)
+        .execute(&mut *tx)
         .await?;
 
-    let card = fetch_card(pool, card_id).await?;
+    let card = fetch_card(&mut *tx, card_id).await?;
     let audit_id = record_audit(
-        pool,
+        &mut *tx,
         &NewAuditLogEntry {
             workspace_id: Some(workspace_id),
             actor_user_id: Some(actor_user_id),
@@ -977,7 +1029,7 @@ pub async fn archive_card(
     )
     .await?;
     let _activity_id = record_activity(
-        pool,
+        &mut *tx,
         &NewActivityEntry {
             workspace_id,
             board_id: Uuid::parse_str(&card.board_id).expect("valid board id"),
@@ -994,6 +1046,7 @@ pub async fn archive_card(
         },
     )
     .await?;
+    tx.commit().await?;
     Ok(card)
 }
 
@@ -1004,15 +1057,22 @@ pub async fn unarchive_card(
 ) -> AppResult<CardResponse> {
     let (_board_id, workspace_id) = card_board_and_workspace_id(pool, card_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from cards where id=$1 and deleted_at is null for update")
+        .bind(card_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Card not found"))?;
+
 
     sqlx::query("update cards set archived_at = null, updated_at = now() where id = $1 and deleted_at is null")
         .bind(card_id)
-        .execute(pool)
+        .execute(&mut *tx)
         .await?;
 
-    let card = fetch_card(pool, card_id).await?;
+    let card = fetch_card(&mut *tx, card_id).await?;
     let audit_id = record_audit(
-        pool,
+        &mut *tx,
         &NewAuditLogEntry {
             workspace_id: Some(workspace_id),
             actor_user_id: Some(actor_user_id),
@@ -1027,7 +1087,7 @@ pub async fn unarchive_card(
     )
     .await?;
     let _activity_id = record_activity(
-        pool,
+        &mut *tx,
         &NewActivityEntry {
             workspace_id,
             board_id: Uuid::parse_str(&card.board_id).expect("valid board id"),
@@ -1044,5 +1104,6 @@ pub async fn unarchive_card(
         },
     )
     .await?;
+    tx.commit().await?;
     Ok(card)
 }

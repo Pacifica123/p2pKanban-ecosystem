@@ -32,11 +32,18 @@ async fn recovery_send() -> anyhow::Result<()> {
     sqlx::query("insert into roaming_board_authorizations(id,workspace_id,board_id,user_id,author_public_key,role,capability_epoch) values(gen_random_uuid(),$1,$2,$3,$4,'owner',2)")
         .bind(f.workspace).bind(f.board).bind(f.user).bind(mobile).execute(&pool).await?;
     let dest = Uuid::now_v7();
-    sqlx::query("insert into board_columns(id,board_id,name,position) values($1,$2,'done',2000)")
+    let late = std::env::var_os("LAB_LATE_COLUMN").is_some();
+    let add_column = || {
+        sqlx::query(
+            "insert into board_columns(id,board_id,name,position) values($1,$2,'done',2000)",
+        )
         .bind(dest)
         .bind(f.board)
         .execute(&pool)
-        .await?;
+    };
+    if !late {
+        add_column().await?;
+    }
     let card = Uuid::now_v7();
     let gone = Uuid::now_v7();
     let activity = |cid: Uuid,
@@ -62,6 +69,9 @@ async fn recovery_send() -> anyhow::Result<()> {
         activity(id, "card.created", "card", id, vec!["title"]).await?;
     }
     let seed = freeze_baseline(&pool, f.board).await?.unwrap().0;
+    if late {
+        add_column().await?;
+    }
     for n in 1..=501 {
         sqlx::query("update cards set title=$1 where id=$2")
             .bind(format!("edit-{n}"))
@@ -130,6 +140,26 @@ async fn recovery_send() -> anyhow::Result<()> {
         .execute(&pool)
         .await?;
         activity(id, "card.created", "card", id, vec!["title"]).await?;
+    }
+    if late {
+        let other: Uuid =
+            sqlx::query_scalar("select id from cards where board_id=$1 and title='new-0'")
+                .bind(f.board)
+                .fetch_one(&pool)
+                .await?;
+        sqlx::query("update cards set column_id=$1,position=77 where id=$2")
+            .bind(dest)
+            .bind(other)
+            .execute(&pool)
+            .await?;
+        activity(
+            other,
+            "card.moved",
+            "card",
+            other,
+            vec!["columnId", "position"],
+        )
+        .await?;
     }
     let final_snapshot = freeze_baseline(&pool, f.board).await?.unwrap().0;
     let mut sent = Sent::new();

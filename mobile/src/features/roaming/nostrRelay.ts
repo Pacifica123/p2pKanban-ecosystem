@@ -130,7 +130,8 @@ function matchesFilter(event: NostrEvent, filter: Filter) {
  */
 /** Capture already received frames on timeout; EOSE is a query terminator, not an admission rule. */
 async function fetchPage(url: string, filter: Filter, attempt?: PullTrace, relayIndex = 0,
-  acceptPartial = false, bound?: number, signal?: AbortSignal | null): Promise<{events: NostrEvent[]; eose: boolean}> {
+  acceptPartial = false, bound?: number, signal?: AbortSignal | null,
+  observed?: (outcome: PullOutcome, frames:number, opened:boolean, matched:number)=>void): Promise<{events: NostrEvent[]; eose: boolean}> {
   let matched = 0;
   let finishOutcome: PullOutcome | undefined;
   const events: NostrEvent[] = [];
@@ -167,6 +168,7 @@ async function fetchPage(url: string, filter: Filter, attempt?: PullTrace, relay
       socket.send(JSON.stringify(['REQ', subscriptionId, filter]));
     }, (outcome, frames, opened) => {
       finishOutcome = outcome;
+      observed?.(outcome,frames,opened,matched);
       const usable = acceptPartial && ['subscription_closed','quiet_timeout','total_timeout','closed','socket_error'].includes(outcome);
       attempt?.mark('relay','end', {
         relay_index:relayIndex, frames, matched, opened:Number(opened),
@@ -445,8 +447,43 @@ export async function publishEach(relays: string[], event: NostrEvent) {
 
 // Recovery queries are exact, individually signed reads. A disconnect after
 // the last required page is safe. EOSE alone never satisfies a manifest.
-export async function fetchRecoveryRecords(relays: string[], filter: Filter, signal?: AbortSignal) {
-  const results = await Promise.allSettled([...new Set(relays)].map((url, i) =>
-    fetchPage(url, filter, undefined, i, true, filter.limit || 16, signal).then(page => page.events)));
-  return (await verifyCollected(results, {signal})).events;
+export type RecoveryMark = (stage:string, counts: Record<string,number|string>)=>void;
+export class RecoveryNoReply extends Error {}
+
+export async function fetchRecoveryRecords(relays: string[], filter: Filter, signal?: AbortSignal, mark?: RecoveryMark) {
+  throwIfCanceled(signal);
+  const remaining = new Set(filter.ids);
+  const exact = remaining.size > 0;
+  const phase = exact ? 'pages' : 'heads';
+  const group = new AbortController();
+  const cancel = () => group.abort();
+  signal?.addEventListener('abort',cancel);
+  const started = Date.now();
+  const found = new Map<string,NostrEvent>();
+  let answered = 0;
+  try {
+    await Promise.all([...new Set(relays)].map(async (url,i) => {
+      let page;
+      try {
+        page = await fetchPage(url,filter,undefined,i,true,filter.limit || 16,group.signal,
+          (outcome,frames,opened,matched)=>mark?.(phase,{relay:i,outcome,frames,opened:Number(opened),matched,ms:Date.now()-started}));
+      } catch { return; }
+      answered++;
+      const {events} = await verifyCollected([{status:'fulfilled',value:page.events}],{signal});
+      for (const event of events) {
+        found.set(event.id,event);
+        remaining.delete(event.id);
+      }
+      // Only a signed manifest fixes the entire requested set. Other relays
+      // can always supply a newer head, even after the first EOSE.
+      if (exact && !remaining.size) group.abort();
+    }));
+    throwIfCanceled(signal);
+    mark?.(phase+'-result',{answered,verified:found.size,missing:remaining.size,ms:Date.now()-started});
+    if (!answered) throw new RecoveryNoReply('Нет пригодного ответа реле для сверки.');
+    return [...found.values()];
+  } finally {
+    signal?.removeEventListener('abort',cancel);
+    group.abort();
+  }
 }

@@ -701,6 +701,9 @@ export function BoardScreen({ navigation, route }: Props) {
               loading={runtime.refreshing} onPress={() => void runtime.refresh()}/>
           )}
         </View>
+        {runtime.syncMode === 'roaming' && runtime.recoveryNote ? (
+          <Text style={{fontSize:12,color:boardPalette.text}}>Входящая сверка · {runtime.recoveryNote}</Text>
+        ) : null}
       </View>
       {formError && !createCardColumnId && !columnModal ? <Pressable onPress={() => setFormError(null)}>
         <InlineNotice text={formError} tone="danger"/>

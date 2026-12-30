@@ -45,6 +45,7 @@ lab('cached Android runtime over loopback, original stream absent, writer stoppe
     writerPublicKeys:[getPublicKey(new Uint8Array(32).fill(2))],
     relays:['ws://127.0.0.1:17391','ws://127.0.0.1:17392'],eventKind:1979,minimumRelayAcks:2,provisionedAt:seed.occurredAt};
   const cap=mockCap;
+  expect(seed.payload.snapshot.columns.some((col:{id:string})=>col.id===dest)).toBe(!process.env.LAB_LATE_COLUMN);
   const initial=mergeJournal(await loadJournal(cap,seed.payload.snapshot),[seed]);
   const legacy=projectJournal(mergeJournal(initial,[end])).snapshot!;
   expect(legacy.cards.find(c=>c.id===card)?.title).toBe('old');
@@ -77,8 +78,13 @@ lab('cached Android runtime over loopback, original stream absent, writer stoppe
   expect(after.pending).toEqual([local.eventId]);
   expect(after.events.find(e=>e.eventId===local.eventId)).toEqual(local);
   expect(result.targets).toEqual([recoveryDigest(end.payload.snapshot)]);
+  expect(view.columns.filter(c=>c.id===dest)).toHaveLength(1);
   expect(view.cards.find(c=>c.id===card)).toMatchObject({title:'edit-501',description:'local-android',columnId:dest,position:55});
   expect(view.cards.some(c=>c.id===gone)).toBe(false);
+  if (process.env.LAB_LATE_COLUMN) {
+    expect(view.cards.filter(c=>c.columnId===dest)).toHaveLength(2);
+    expect(view.cards.find(c=>c.title==='new-0')).toMatchObject({columnId:dest,position:77});
+  }
   expect(view.cards.length).toBe(25);
   expect(view.checklistsByCardId[card]?.[0]?.items[0]?.isDone).toBe(true);
   await recoverFromWriters(cap,null);
@@ -126,9 +132,26 @@ lab('compare returned PostgreSQL projection against Android',async ()=>{
   await saveJournal(cap.boardId,legacyOnly);
   let state!:LocalBoardRuntime;
   function Probe(){state=useLocalBoard(cap.boardId,cap.workspaceId,2);return null;}
+  const {AppState}=require('react-native');
+  const previous=AppState.currentState;
+  const late=!!process.env.LAB_LATE_COLUMN;
+  AppState.currentState=late?'background':'active';
+  const listen=AppState.addEventListener;
+  let change:((state:string)=>void)|undefined;
+  AppState.addEventListener=(_:string,callback:(state:string)=>void)=>{
+    change=callback;
+    return {remove:()=>{if(change===callback) change=undefined;}};
+  };
   let screen:any;
   try {
     await act(async()=>{screen=create(React.createElement(Probe));});
+    if(late) {
+      for(let i=0;i<100 && !change;i++) await act(async()=>{await new Promise(r=>setTimeout(r,10));});
+      expect(change).toBeDefined();
+      expect(state.recoveryNote).toBeFalsy();
+      AppState.currentState='active';
+      await act(async()=>{change!('active');});
+    }
     for(let i=0;i<100 && (state.recoveryStatus!=='matched' || state.refreshing);i++)
       await act(async()=>{await new Promise(r=>setTimeout(r,25));});
     expect(state.lastError).toBeNull();
@@ -136,7 +159,7 @@ lab('compare returned PostgreSQL projection against Android',async ()=>{
     expect(recoveryDigest(state.snapshot!)).toBe(web);
     expect(recoveryDigest((await loadBoardSnapshot(cap.boardId))!)).toBe(web);
     console.log('Reopened React hook and persisted UI projection matched independently');
-  } finally {await act(async()=>screen?.unmount());}
+  } finally {AppState.addEventListener=listen;AppState.currentState=previous;await act(async()=>screen?.unmount());}
   await persistBoardAndQueue(seed.payload.snapshot,[]);
   await saveJournal(cap.boardId,legacyOnly);
   const summary=await primeWorkspaceBoards(cap.workspaceId,[seed.payload.snapshot.board],false);

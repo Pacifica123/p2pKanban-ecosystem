@@ -13,9 +13,9 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 44,
-        "comments": 253,
-        "checklists": 74,
+        "cards": 45,
+        "comments": 261,
+        "checklists": 76,
         "attachments": 0
       },
       "includesActivityHistory": false,
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-30T04:20:00Z",
+    "generatedAt": "2026-12-30T08:40:00Z",
     "selfHosted": true,
-    "boardRevision": 105,
-    "lastPatchId": "2026-12-30-ecosystem-network-n3",
+    "boardRevision": 106,
+    "lastPatchId": "2026-12-30-ecosystem-v4-integrity",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -557,6 +557,16 @@
         "description": "Воспроизводимый опыт с одной карточкой. Запуск из network через node lab/n3/run.mjs. Ограничения и фактические расхождения в N3.md.",
         "priority": "medium",
         "position": 154032,
+        "archivedAt": null
+      },
+      {
+        "id": "d0d84db9-13f3-5154-b00f-da8545953a1e",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f908-7b4c-984d-17f3db36c31c",
+        "title": "r106 · диагностика обмена и запись Web",
+        "description": "Сверка Android видна независимо от отправки. Проверка записи Web при отказе активности и одновременной регистрации. Результаты и границы в docs/ecosystem/v4/r106.md.",
+        "priority": "medium",
+        "position": 155056,
         "archivedAt": null
       }
     ],
@@ -1151,6 +1161,10 @@
       {
         "cardId": "962d265f-36b5-5b43-814c-d15acec160d8",
         "labelId": "01a10d38-f90f-7280-90b7-fa74f8229189"
+      },
+      {
+        "cardId": "d0d84db9-13f3-5154-b00f-da8545953a1e",
+        "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
       }
     ],
     "checklists": [
@@ -1597,6 +1611,18 @@
         "id": "2d896b54-9455-5c67-9f8b-d3938fa267b1",
         "title": "Расхождения на устройствах",
         "position": 84752
+      },
+      {
+        "cardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+        "id": "254d0723-bb5d-57f3-a878-f55cd8b7a017",
+        "title": "Web · регистрация",
+        "position": 85776
+      },
+      {
+        "cardId": "d0d84db9-13f3-5154-b00f-da8545953a1e",
+        "id": "30436f23-22e1-50e9-b541-1f2c53820aab",
+        "title": "Проверки r106",
+        "position": 86800
       }
     ],
     "checklistItems": [
@@ -1667,7 +1693,7 @@
         "id": "01a10d38-f920-711a-aecd-95ff2da5b38c",
         "checklistId": "01a10d38-f91b-70e3-a8bf-103dd2c29091",
         "title": "sparse-checkout одного направления разворачивается без остальных",
-        "isDone": false,
+        "isDone": true,
         "position": 5120
       },
       {
@@ -1884,7 +1910,7 @@
         "id": "01a10f95-38b0-7259-9592-5716e838b509",
         "checklistId": "01a10f95-38ac-70a0-a292-e26a2ae30b27",
         "title": "PostgreSQL backup/restore drill со сверкой counts",
-        "isDone": false,
+        "isDone": true,
         "position": 4096
       },
       {
@@ -3236,7 +3262,7 @@
         "checklistId": "f90c2f60-27f3-5f41-9fd6-29c92679d873",
         "title": "[web] [121] Фон шапки колонки в Web\nПример .column-card__header { background: none !important } виден в редакторе и на доске. При незакрытом правиле остаётся последний корректный вид.",
         "position": 8192,
-        "isDone": false
+        "isDone": true
       },
       {
         "id": "01a10d38-f928-75c4-9188-bba303981dd8",
@@ -3285,7 +3311,7 @@
         "checklistId": "77808702-2e59-5714-b937-bdd28a406536",
         "title": "Записывать правку и событие Web одной транзакцией\nWeb P2-C. Фиксировать изменение, версию, неизменяемое событие, очередь и обязательную активность согласованно. Проверить сбой между записями.",
         "position": 2048,
-        "isDone": false
+        "isDone": true
       },
       {
         "id": "009ef431-52a6-5d06-82e6-8b75c70d5d00",
@@ -3677,7 +3703,7 @@
         "checklistId": "a90b18e2-6879-5a3b-b893-6c000f9357ba",
         "title": "[web] [113] Целостность записей Web\nНа отдельной БД проверить конфликт replicaSeq, повтор ID, чужую карточку и восстановление удаления. Проверить состояние после перезапуска.",
         "position": 4096,
-        "isDone": false
+        "isDone": true
       },
       {
         "id": "4a7c9f40-9b31-47dc-9249-320353c753be",
@@ -3887,7 +3913,7 @@
         "checklistId": "4093c1b1-7c27-5bb6-a088-634aa545d430",
         "title": "[web] [089] Очистка колонки в Web\nНа тестовой колонке с архивной карточкой проверить отмену, затем подтверждение. Соседняя колонка сохраняется.",
         "position": 1024,
-        "isDone": false
+        "isDone": true
       },
       {
         "id": "74a33025-789c-556c-a31f-c2c063b9df27",
@@ -3901,7 +3927,7 @@
         "checklistId": "4093c1b1-7c27-5bb6-a088-634aa545d430",
         "title": "[web] [120] Оформление одной доски\nПрименить CSS, перезагрузить и удалить стиль. На второй доске вид не меняется.",
         "position": 3072,
-        "isDone": false
+        "isDone": true
       },
       {
         "id": "4eb3d867-79ca-5f6d-ae91-ebe2f4482693",
@@ -3929,14 +3955,14 @@
         "checklistId": "4093c1b1-7c27-5bb6-a088-634aa545d430",
         "title": "[pwa] [126] Обновление PWA с сохранением профиля\nНа прежнем адресе обновить Service Worker. Без сети видны та же доска и сохранённая правка.",
         "position": 7168,
-        "isDone": false
+        "isDone": true
       },
       {
         "id": "a6b03c0e-1709-5de0-986d-474365760356",
         "checklistId": "4093c1b1-7c27-5bb6-a088-634aa545d430",
         "title": "[network] [127] Изоляция Worker в L6\nВ отдельном профиле запустить эталон и кандидата. Проверить разные Worker и применение двух переносов.",
         "position": 8192,
-        "isDone": false
+        "isDone": true
       },
       {
         "id": "c9188de5-d339-5bda-8023-4e20f2bca045",
@@ -3971,7 +3997,7 @@
         "checklistId": "fccb460a-07cc-5095-82b9-c80aef168c86",
         "title": "[launcher] [079] Выборочная загрузка и doctor\nПроверить загрузку только выбранных направлений, обновление лаунчера и отчёт о недостающих зависимостях.",
         "position": 4096,
-        "isDone": false
+        "isDone": true
       },
       {
         "id": "01a162c1-3427-7700-8d52-ad7994de02b4",
@@ -3992,7 +4018,7 @@
         "checklistId": "fccb460a-07cc-5095-82b9-c80aef168c86",
         "title": "[launcher] [123] Каталог лаунчера\nБез checkout открыть каталог с PWA и Network. Выборочная загрузка не добавляет другие направления.",
         "position": 7168,
-        "isDone": false
+        "isDone": true
       },
       {
         "id": "01a10d38-f931-7932-ab01-88e49268c31c",
@@ -4063,6 +4089,41 @@
         "isDone": false,
         "checklistId": "2d896b54-9455-5c67-9f8b-d3938fa267b1",
         "position": 1024
+      },
+      {
+        "id": "78b3d191-7a67-571d-8295-e1b4f9862a6c",
+        "title": "Повторная регистрация реплики возвращает один ID\nПараллельные запросы и повтор, с устройством и без. Отзыв сохраняется.",
+        "isDone": true,
+        "checklistId": "254d0723-bb5d-57f3-a878-f55cd8b7a017",
+        "position": 1024
+      },
+      {
+        "id": "2912aef2-b645-55dd-a182-fda36e32b043",
+        "title": "Различить пустой ответ, отсутствие ответа и неполное восстановление",
+        "isDone": true,
+        "checklistId": "30436f23-22e1-50e9-b541-1f2c53820aab",
+        "position": 1024
+      },
+      {
+        "id": "ff4f4b4e-5ce1-5c37-b96a-473047c6b806",
+        "title": "Показать время и результат входящей сверки отдельно от отправки",
+        "isDone": true,
+        "checklistId": "30436f23-22e1-50e9-b541-1f2c53820aab",
+        "position": 2048
+      },
+      {
+        "id": "a4d38d8f-d5ca-5738-85f8-72f78bb2be58",
+        "title": "Проверить отказ внутри транзакции Web",
+        "isDone": true,
+        "checklistId": "30436f23-22e1-50e9-b541-1f2c53820aab",
+        "position": 3072
+      },
+      {
+        "id": "11cbea78-943c-55f4-93db-bd74cf605b53",
+        "title": "Сохранить ход UTS по направлениям",
+        "isDone": true,
+        "checklistId": "30436f23-22e1-50e9-b541-1f2c53820aab",
+        "position": 4096
       }
     ],
     "comments": [
@@ -5583,6 +5644,54 @@
         "cardId": "01a147cd-4f80-78cc-ba44-b8670d522120",
         "createdAt": "2026-12-30T04:20:00Z",
         "body": "patch 2026-12-30-ecosystem-network-n3. Встроенные карточки открываются по центру. В списках есть заблокированные флажки, разделители и подробности. Android проверяется без выпуска APK."
+      },
+      {
+        "id": "76054639-fd14-5405-b69e-afb4b4fa47a8",
+        "cardId": "01a10d38-f91a-70d8-845b-dd996e797354",
+        "createdAt": "2026-12-30T08:40:00Z",
+        "body": "patch 2026-12-30-ecosystem-v4-integrity. Стенд Dot, r105. Принято на стенде — sparse-checkout одного направления разворачивается без остальных. Границы по UUID в docs/ecosystem/v4/evidence-r105.md."
+      },
+      {
+        "id": "65d03489-e0fb-5026-9c89-7ed801c5fa6a",
+        "cardId": "01a10f95-389f-7344-8ca2-0c1bb072f17c",
+        "createdAt": "2026-12-30T08:40:00Z",
+        "body": "patch 2026-12-30-ecosystem-v4-integrity. Стенд Dot, r105. Остались открытые условия. Границы по UUID в docs/ecosystem/v4/evidence-r105.md."
+      },
+      {
+        "id": "6bd19e4a-b81a-51b6-b7c5-10ca37a2a364",
+        "cardId": "01a10f95-38ab-7df0-9644-de033caef683",
+        "createdAt": "2026-12-30T08:40:00Z",
+        "body": "patch 2026-12-30-ecosystem-v4-integrity. Стенд Dot, r105. Принято на стенде — PostgreSQL backup/restore drill со сверкой counts. Остались открытые условия. Границы по UUID в docs/ecosystem/v4/evidence-r105.md."
+      },
+      {
+        "id": "46e1b6f0-b39b-5237-aad7-4baeef453f4b",
+        "cardId": "01a147a1-3c73-732f-b520-148243e5f550",
+        "createdAt": "2026-12-30T08:40:00Z",
+        "body": "patch 2026-12-30-ecosystem-v4-integrity. Стенд Dot, r105. Остались открытые условия. Причина тайм-аута ring.sync неизвестна. Сохранение отчёта после выхода с экрана требует проверки. Границы по UUID в docs/ecosystem/v4/evidence-r105.md."
+      },
+      {
+        "id": "da8f4fbd-b784-5854-bed4-37fb62040ab3",
+        "cardId": "1dc65745-1fee-53fe-9580-ce031f5850c4",
+        "createdAt": "2026-12-30T08:40:00Z",
+        "body": "patch 2026-12-30-ecosystem-v4-integrity. Стенд Dot, r105. Принято на стенде — [web] [121] Фон шапки колонки в Web. Остались открытые условия. Границы по UUID в docs/ecosystem/v4/evidence-r105.md."
+      },
+      {
+        "id": "cbac86de-31a8-59a0-a80d-be9210427749",
+        "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+        "createdAt": "2026-12-30T08:40:00Z",
+        "body": "patch 2026-12-30-ecosystem-v4-integrity. Стенд Dot, r105. Принято на стенде — [web] [113] Целостность записей Web. Остались открытые условия. Новая колонка и два переноса проверяются отдельно от старого merge. Нужна сверка с сохранённой копией телефона. Границы по UUID в docs/ecosystem/v4/evidence-r105.md."
+      },
+      {
+        "id": "29f6f661-6ce4-59c8-ad1d-8cc67085e907",
+        "cardId": "4307c08c-2c67-575b-ae13-407dedfcac3c",
+        "createdAt": "2026-12-30T08:40:00Z",
+        "body": "patch 2026-12-30-ecosystem-v4-integrity. Стенд Dot, r105. Принято на стенде — [web] [089] Очистка колонки в Web, [web] [120] Оформление одной доски, [pwa] [126] Обновление PWA с сохранением профиля, [network] [127] Изоляция Worker в L6, [launcher] [079] Выборочная загрузка и doctor, [launcher] [123] Каталог лаунчера. Остались открытые условия. Границы по UUID в docs/ecosystem/v4/evidence-r105.md."
+      },
+      {
+        "id": "5dec9219-ce80-5fef-a82e-364a7164241e",
+        "cardId": "d0d84db9-13f3-5154-b00f-da8545953a1e",
+        "createdAt": "2026-12-30T08:40:00Z",
+        "body": "patch 2026-12-30-ecosystem-v4-integrity. Изменения кода и проверка на стенде. Установка Lab и проверка старой доски на телефоне остаются отдельными действиями."
       }
     ],
     "boardAppearanceSettings": [],

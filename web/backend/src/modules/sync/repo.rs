@@ -231,32 +231,37 @@ pub async fn register_replica(
     payload: RegisterReplicaRequest,
     kind: String,
 ) -> AppResult<RegisterReplicaResponse> {
+    let device = (auth.device_id != Uuid::nil()).then_some(auth.device_id);
+    let mut tx = pool.begin().await?;
+    // The partial unique index excludes NULL devices. Serialize both cases
+    // by their natural identity before looking up an existing registration.
+    // Hash collisions may delay unrelated keys but cannot merge identities.
+    sqlx::query("select pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("registration:{:?}:{}:{}", device, auth.user_id, payload.replica_key))
+        .execute(&mut *tx)
+        .await?;
     let existing = sqlx::query(
         r#"
-        select id
+        select id, revoked_at is not null as revoked
         from replicas
-        where user_id = $1
-          and client_instance_key = $2
-          and (($3::uuid is null and device_id is null) or device_id = $3)
-          and revoked_at is null
-        order by created_at desc
-        limit 1
+        where user_id = $1 and client_instance_key = $2
+          and device_id is not distinct from $3::uuid
+        order by revoked_at is null desc, created_at desc, id desc
+        limit 1 for update
         "#,
     )
     .bind(auth.user_id)
     .bind(&payload.replica_key)
-    .bind(if auth.device_id == Uuid::nil() {
-        None
-    } else {
-        Some(auth.device_id)
-    })
-    .fetch_optional(pool)
+    .bind(device)
+    .fetch_optional(&mut *tx)
     .await?;
-
-    let replica_id = existing
-        .map(|row| row.try_get::<Uuid, _>("id"))
-        .transpose()?
-        .unwrap_or_else(Uuid::now_v7);
+    let replica_id = match existing {
+        Some(row) if row.try_get::<bool, _>("revoked")? => {
+            return Err(AppError::conflict("Replica registration was revoked"));
+        }
+        Some(row) => row.try_get::<Uuid, _>("id")?,
+        None => Uuid::now_v7(),
+    };
 
     let row = sqlx::query(
         r#"
@@ -278,8 +283,7 @@ pub async fn register_replica(
           platform = excluded.platform,
           protocol_version = excluded.protocol_version,
           app_version = excluded.app_version,
-          last_seen_at = now(),
-          revoked_at = null
+          last_seen_at = now()
         returning
           id,
           user_id,
@@ -298,19 +302,24 @@ pub async fn register_replica(
     )
     .bind(replica_id)
     .bind(auth.user_id)
-    .bind(if auth.device_id == Uuid::nil() { None } else { Some(auth.device_id) })
+    .bind(device)
     .bind(kind)
     .bind(payload.replica_key)
     .bind(payload.display_name)
     .bind(payload.platform)
     .bind(payload.protocol_version)
     .bind(payload.app_version)
-    .fetch_one(pool)
-    .await?;
-
-    Ok(RegisterReplicaResponse {
-        replica: map_replica(&row)?,
-    })
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|error| match &error {
+        sqlx::Error::Database(db) if db.constraint() == Some("uq_replicas_device_client_key") =>
+            AppError::conflict("Replica identity unavailable"),
+        _ => error.into(),
+    })?;
+    let replica = map_replica(&row)?;
+    tx.commit().await?;
+    tracing::debug!(device_bound = device.is_some(), "replica registration committed");
+    Ok(RegisterReplicaResponse { replica })
 }
 
 async fn duplicate_result(

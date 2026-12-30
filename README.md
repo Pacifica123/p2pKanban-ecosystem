@@ -89,3 +89,5 @@ python3 -B tools/ecosystem/uts.py
 готовность и показывает, если на хосте или телефоне стоит не та версия.
 Логи — в `.uts/` папкой и таким же zip. Подробности —
 [docs/ecosystem/uts.md](docs/ecosystem/uts.md).
+
+[r106 · диагностика обмена, целостность Web и состояние доски](docs/ecosystem/v4/r106.md)

@@ -33,7 +33,10 @@ fn map_comment(row: &sqlx::postgres::PgRow) -> AppResult<CommentResponse> {
     })
 }
 
-async fn fetch_comment(pool: &PgPool, comment_id: Uuid) -> AppResult<CommentResponse> {
+async fn fetch_comment<'a>(
+    pool: impl sqlx::Executor<'a, Database = sqlx::Postgres>,
+    comment_id: Uuid,
+) -> AppResult<CommentResponse> {
     let row = sqlx::query(
         r#"
         select
@@ -146,6 +149,7 @@ pub async fn create_comment(
 ) -> AppResult<CommentResponse> {
     let (board_id, workspace_id) = card_board_and_workspace_id(pool, card_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
+    let mut tx = pool.begin().await?;
     let comment_id = Uuid::now_v7();
 
     sqlx::query(
@@ -158,12 +162,12 @@ pub async fn create_comment(
     .bind(card_id)
     .bind(actor_user_id)
     .bind(payload.body.trim())
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
-    let comment = fetch_comment(pool, comment_id).await?;
+    let comment = fetch_comment(&mut *tx, comment_id).await?;
     record_comment_activity(
-        pool,
+        &mut *tx,
         workspace_id,
         board_id,
         card_id,
@@ -174,6 +178,7 @@ pub async fn create_comment(
         json!({"commentId": comment_id, "body": comment.body.clone()}),
     )
     .await?;
+    tx.commit().await?;
     Ok(comment)
 }
 
@@ -185,20 +190,26 @@ pub async fn update_comment(
 ) -> AppResult<CommentResponse> {
     let (card_id, board_id, workspace_id) = comment_context(pool, comment_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
-    let before = fetch_comment(pool, comment_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from comments where id=$1 and deleted_at is null for update")
+        .bind(comment_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Comment not found"))?;
+    let before = fetch_comment(&mut *tx, comment_id).await?;
 
     sqlx::query(
         "update comments set body = coalesce($2, body) where id = $1 and deleted_at is null",
     )
     .bind(comment_id)
     .bind(payload.body.map(|value| value.trim().to_string()))
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
-    let comment = fetch_comment(pool, comment_id).await?;
+    let comment = fetch_comment(&mut *tx, comment_id).await?;
     if before.body != comment.body {
         record_comment_activity(
-            pool,
+            &mut *tx,
             workspace_id,
             board_id,
             card_id,
@@ -210,6 +221,7 @@ pub async fn update_comment(
         )
         .await?;
     }
+    tx.commit().await?;
     Ok(comment)
 }
 
@@ -220,15 +232,21 @@ pub async fn delete_comment(
 ) -> AppResult<CommentResponse> {
     let (card_id, board_id, workspace_id) = comment_context(pool, comment_id).await?;
     require_workspace_write(pool, workspace_id, actor_user_id).await?;
-    let comment = fetch_comment(pool, comment_id).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("select id from comments where id=$1 and deleted_at is null for update")
+        .bind(comment_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("Comment not found"))?;
+    let comment = fetch_comment(&mut *tx, comment_id).await?;
 
     sqlx::query("update comments set deleted_at = now() where id = $1 and deleted_at is null")
         .bind(comment_id)
-        .execute(pool)
+        .execute(&mut *tx)
         .await?;
 
     record_comment_activity(
-        pool,
+        &mut *tx,
         workspace_id,
         board_id,
         card_id,
@@ -239,11 +257,12 @@ pub async fn delete_comment(
         json!({"commentId": comment_id}),
     )
     .await?;
+    tx.commit().await?;
     Ok(comment)
 }
 
 async fn record_comment_activity(
-    pool: &PgPool,
+    pool: &mut sqlx::PgConnection,
     workspace_id: Uuid,
     board_id: Uuid,
     card_id: Uuid,
@@ -254,7 +273,7 @@ async fn record_comment_activity(
     payload_jsonb: Value,
 ) -> AppResult<()> {
     let audit_id = record_audit(
-        pool,
+        &mut *pool,
         &NewAuditLogEntry {
             workspace_id: Some(workspace_id),
             actor_user_id: Some(actor_user_id),
@@ -269,7 +288,7 @@ async fn record_comment_activity(
     )
     .await?;
     record_activity(
-        pool,
+        &mut *pool,
         &NewActivityEntry {
             workspace_id,
             board_id,
