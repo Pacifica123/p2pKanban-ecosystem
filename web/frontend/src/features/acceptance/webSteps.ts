@@ -353,7 +353,7 @@ export function webSteps(): StepDefinition<WebAcceptanceContext>[] {
       },
     },
     {
-      id: 'ring.sync', phase: 'Кольцо и обновление', title: '«Синхронизировать сейчас» собирает кворум relay', covers: ['ring-r2'],
+      id: 'ring.sync', phase: 'Кольцо и обновление', title: '«Обновить кольцо» собирает кворум relay', covers: ['ring-r2'],
       needs: ['ring.view'],
       run: async (ctx) => {
         if (!ctx.ring?.ring) return skip('кольца нет');

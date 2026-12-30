@@ -10,7 +10,7 @@ import {
   persistBoardAndQueue,
   serializeLocalState,
 } from '../localFirst/repository';
-import { fetchBoardSnapshot } from '../localFirst/snapshot';
+import { prepareSnapshot } from '../localFirst/prepareSnapshot';
 import {
   recoverLocalReplica,
   installRoamingCapability,
@@ -37,14 +37,16 @@ export async function primeBoard(workspaceId: string, board: Board, preferLan = 
     if (local?.checklistsHydratedAt) return 'ready' as const;
     if (preferLan && isPrivateNodeOrigin(getApiNodeOrigin())) {
       try {
-        const snapshot = await fetchBoardSnapshot(board.id, workspaceId);
-        await serializeLocalState(async () => persistServerSnapshot(snapshot, await loadOperationQueue()));
+        await prepareSnapshot(storedCapability, local);
         return 'prepared' as const;
       } catch { /* LAN node unavailable: use autonomous relay replica */ }
     }
     const recovered = await pullRoamingBoard(storedCapability, local);
     if (!recovered.snapshot) throw new Error('Relay ещё не содержит базового снимка доски.');
-    await serializeLocalState(async () => persistServerSnapshot(recovered.snapshot!, await loadOperationQueue()));
+    await serializeLocalState(async () => {
+      if (JSON.stringify(await loadBoardSnapshot(board.id)) !== JSON.stringify(local)) return;
+      await persistServerSnapshot(recovered.snapshot!, await loadOperationQueue());
+    });
     return 'prepared' as const;
   }
   const authorPublicKey = await getRoamingAuthorPublicKey();
@@ -53,9 +55,8 @@ export async function primeBoard(workspaceId: string, board: Board, preferLan = 
   await installRoamingCapability(capability);
   if (local?.checklistsHydratedAt) return 'ready' as const;
 
-  const snapshot = await fetchBoardSnapshot(board.id, workspaceId);
-  const merged = await serializeLocalState(async () => persistServerSnapshot(snapshot, await loadOperationQueue()));
-  if (capability.canWrite) await publishBoardSnapshot(capability, merged).catch(() => undefined);
+  const merged = await prepareSnapshot(capability, local);
+  if (merged && capability.canWrite) await publishBoardSnapshot(capability, merged).catch(() => undefined);
   return 'prepared' as const;
 }
 

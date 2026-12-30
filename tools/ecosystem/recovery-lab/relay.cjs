@@ -7,6 +7,9 @@ for (const port of [17391,17392]) {
    const [action,value,f]=JSON.parse(raw);
    const send=a=>ws.send(JSON.stringify(a));
    if(action==='EVENT'){
+      if(port===17392 && fs.existsSync(process.env.LAB_CASE+'.reject')) {
+        send(['OK',value.id,false,'blocked: private rejection text']); return;
+      }
       events.set(value.id,value);send(['OK',value.id,true,'']);console.log(port,'store',value.content.length);
    }
    if(action==='REQ'){

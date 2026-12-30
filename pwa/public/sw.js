@@ -1,4 +1,4 @@
-const CACHE='p2pk-'+encodeURIComponent(self.registration.scope)+'-',VERSION=CACHE+'556917a3abf0f6dfd446';
+const CACHE='p2pk-'+encodeURIComponent(self.registration.scope)+'-',VERSION=CACHE+'a540204d4a64953508d9';
 const files=["NOTICE.txt", "app.css", "app.js", "app.webmanifest", "engine.js", "icon-192.png", "icon-512.png", "index.html", "project-board.json"];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(VERSION);

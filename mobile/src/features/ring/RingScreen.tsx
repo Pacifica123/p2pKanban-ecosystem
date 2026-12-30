@@ -19,7 +19,7 @@ export function RingScreen({ navigation }: Props) {
   const [view, setView] = useState<RingView | null>(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState<'create' | 'sync' | 'name' | null>(null);
-  const [notice, setNotice] = useState<{ text: string; tone: 'danger' | 'success'; error?: unknown } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: 'danger' | 'success' | 'warning'; error?: unknown } | null>(null);
 
   const reload = useCallback(async () => {
     setView(await loadRing());
@@ -32,9 +32,11 @@ export function RingScreen({ navigation }: Props) {
     setBusy(kind);
     setNotice(null);
     try {
-      await action();
+      const result = await action();
       await reload();
-      setNotice({ text: done, tone: 'success' });
+      const missing = kind === 'sync' && !(result as RingView).stored?.lastSync?.quorum;
+      setNotice(missing ? { text:'Обмен завершён без кворума. Часть изменений могла дойти.',tone:'warning' }
+        : { text: done, tone:'success' });
     } catch (error) {
       setNotice({ text: message(error), tone: 'danger', error });
     } finally {
@@ -125,13 +127,14 @@ export function RingScreen({ navigation }: Props) {
             </Text>
             {report ? (
               <Text style={[styles.caption, { color: report.errors.length || !report.quorum ? colors.danger : colors.muted }]}>
-                Последний обмен {when(report.at)}: кворум {report.quorum ? 'собран' : 'не собран'}, получено {report.fetched},
+                Последний завершённый обмен {when(report.at)}: кворум {report.quorum ? 'собран' : 'не собран'}, получено {report.fetched},
                 новых записей {report.newEntries}, связок {report.keyringCopies}, поставлено досок {report.installedBoards}
                 {report.errors.length ? `. Ошибки: ${report.errors.slice(0, 4).join('; ')}` : ''}
               </Text>
             ) : null}
-            <Button label="Обменяться сейчас" loading={busy === 'sync'} disabled={busy !== null}
-              onPress={() => void run('sync', syncRing, 'Обмен с relay кольца завершён.')} />
+            <Text style={[styles.caption,{color:colors.muted}]}>Обмен устройствами и ключами. Содержимое открытой доски проверяется через «Сверить доску».</Text>
+            <Button label={busy === 'sync' ? 'Идёт обмен…' : 'Обновить кольцо'} loading={busy === 'sync'} disabled={busy !== null}
+              onPress={() => void run('sync', syncRing, 'Обмен кольца завершён, кворум собран.')} />
           </Panel>
         </>
       )}

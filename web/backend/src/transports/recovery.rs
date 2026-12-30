@@ -5,7 +5,20 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::time::Instant;
 
-type Sent = HashMap<Uuid, ([u8; 32], Instant)>;
+struct Published {
+    digest: [u8; 32],
+    at: Instant,
+    seq: i64,
+    head: String,
+    ref_id: String,
+}
+
+type Sent = HashMap<Uuid, Published>;
+
+// UUIDv7 prefixes encode time. Hash the entire identifier instead.
+fn alias(value: &str) -> String {
+    format!("{:x}", Sha256::digest(value.as_bytes()))[..16].to_owned()
+}
 
 async fn publish(
     pool: &PgPool,
@@ -14,6 +27,8 @@ async fn publish(
     sent: &mut Sent,
 ) -> anyhow::Result<()> {
     let started = Instant::now();
+    let board = alias(&id.to_string());
+    let author = alias(&transport.author_public_key());
     // All reads share one MVCC snapshot. Only the original local producer
     // can package its events. Never promote remote data to local authority.
     let mut tx = pool.begin().await?;
@@ -50,6 +65,7 @@ async fn publish(
                and m.deactivated_at is null and m.deleted_at is null))))
     "#)).bind(id).bind(transport.author_public_key()).fetch_optional(&mut *tx).await?;
     let Some(row) = row else {
+        tracing::debug!(%board, %author, reason="ineligible", "board-recovery/1 skipped");
         return Ok(());
     };
     let epoch: i64 = row.try_get("access_epoch")?;
@@ -63,10 +79,14 @@ async fn publish(
         .chain_update(serde_json::to_vec(&payload)?)
         .finalize()
         .into();
-    if sent
-        .get(&id)
-        .is_some_and(|(old, at)| *old == digest && at.elapsed() < Duration::from_secs(6 * 3600))
+    let columns = payload["goal"]["columns"].as_array().map_or(0, Vec::len);
+    let cards = payload["goal"]["cards"].as_array().map_or(0, Vec::len);
+    let facts = payload["facts"].as_array().map_or(0, Vec::len);
+    if let Some(old) = sent.get(&id).filter(|old|
+        old.digest == digest && old.at.elapsed() < Duration::from_secs(6 * 3600))
     {
+        tracing::debug!(%board, %author, epoch, seq=old.seq, head=%old.head,
+            ref_id=%old.ref_id, columns, cards, reason="unchanged", "board-recovery/1 skipped");
         return Ok(());
     }
     let seq: i64 = sqlx::query_scalar("select allocate_roaming_replica_seq($1)")
@@ -91,21 +111,34 @@ async fn publish(
         occurred_at: chrono_fallback_timestamp(),
     };
     let sending = Instant::now();
-    if let Err(error) = transport.publish_recovery(&envelope, &key).await {
-        tracing::warn!(seq, ms = started.elapsed().as_millis() as u64,
-            "board-recovery/1 publish failed");
-        return Err(error);
-    }
+    let ref_id = alias(&envelope.event_id);
+    let report = match transport.publish_recovery_report(&envelope, &key).await {
+        Ok(report) => report,
+        Err(error) => {
+            let detail = error.downcast_ref::<p2p_kanban_nostr_transport::RecoveryFailure>();
+            let accepted = detail.and_then(|d| d.accepted);
+            let reason = match (detail, accepted) {
+                (None, _) => "encode_or_budget",
+                (_, Some(_)) => "quorum",
+                _ => "send",
+            };
+            tracing::warn!(%board, %author, epoch, seq, %ref_id, columns, cards, facts, reason,
+                relays=?detail.map(|d| &d.issues), phase=detail.map_or("prepare", |d| d.phase),
+                pages=detail.map(|d| d.pages), accepted, required=detail.map(|d| d.required),
+                head=?detail.and_then(|d| d.head.as_deref()).map(alias),
+                ms=started.elapsed().as_millis() as u64, "board-recovery/1 publish failed");
+            return Err(error);
+        }
+    };
+    let head = alias(&report.nostr_event_id);
     tracing::info!(
-        seq,
-        ref_id = &envelope.event_id[..8],
+        %board, %author, epoch, seq, %ref_id, %head, columns, cards, facts,
+        relays=?report.issues, pages=report.pages, accepted=report.accepted, required=report.required,
         ms = started.elapsed().as_millis() as u64,
         send_ms = sending.elapsed().as_millis() as u64,
-        columns = envelope.payload["goal"]["columns"].as_array().map_or(0, Vec::len),
-        facts = envelope.payload["facts"].as_array().map_or(0, Vec::len),
         "board-recovery/1 published"
     );
-    sent.insert(id, (digest, Instant::now()));
+    sent.insert(id, Published {digest, at: Instant::now(), seq, head, ref_id});
     Ok(())
 }
 
@@ -120,7 +153,7 @@ pub(super) async fn run(pool: PgPool, transport: NostrTransport) {
                 sent.retain(|id, _| ids.contains(id));
                 for id in ids {
                     if publish(&pool, &transport, id, &mut sent).await.is_err() {
-                        tracing::warn!("recovery publication pending");
+                        tracing::warn!(board=%alias(&id.to_string()), "recovery publication pending");
                     }
                 }
             }

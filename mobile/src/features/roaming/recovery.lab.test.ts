@@ -1,3 +1,6 @@
+import {journalEntries,setJournalDebugMode} from '../../shared/errorReport/journal';
+const marks=(source:string) => journalEntries().filter(e=>e.source===source && e.line.includes('{'))
+  .map(e=>JSON.parse(e.line.slice(e.line.indexOf('{'))));
 import React from 'react';
 import {primeWorkspaceBoards} from './primeBoards';
 import {useLocalBoard, type LocalBoardRuntime} from '../localFirst/useLocalBoard';
@@ -37,7 +40,7 @@ const lab = path ? test : test.skip;
 lab('cached Android runtime over loopback, original stream absent, writer stopped',async () => {
   (globalThis as any).WebSocket = require('ws');
   await AsyncStorage.clear();
-  const {seed,end,author,card,gone,dest,key}=JSON.parse(fs.readFileSync(path,'utf8'));
+  const {meta,seed,end,author,card,gone,dest,key}=JSON.parse(fs.readFileSync(path,'utf8'));
   const {boardId,workspaceId}=seed;
   await saveRingWriters([author]); resetRingWritersForTests();
   mockCap={formatVersion:1,protocolVersion:ROAMING_PROTOCOL_VERSION,boardId,workspaceId,boardKey:key,
@@ -70,10 +73,13 @@ lab('cached Android runtime over loopback, original stream absent, writer stoppe
   await saveRingWriters([author]); resetRingWritersForTests();
   await expect(recoverFromWriters({...cap,capabilityEpoch:3},old)).rejects.toThrow();
   expect(await loadJournal(cap,null)).toEqual(before);
+  setJournalDebugMode(true);
   const begin=Date.now();
   const result=await recoverFromWriters(cap,old);
   const view=(await recoverLocalReplica(cap,null))!;
   const after=await loadJournal(cap,null);
+  const target={...meta,columns:end.payload.snapshot.columns.length,cards:end.payload.snapshot.cards.length};
+  expect(marks('recovery').find(e=>e.stage==='validated')).toMatchObject(target);
   console.log('Recovery elapsed ms',Date.now()-begin,'journal events',after.events.length);
   expect(after.pending).toEqual([local.eventId]);
   expect(after.events.find(e=>e.eventId===local.eventId)).toEqual(local);
@@ -89,6 +95,17 @@ lab('cached Android runtime over loopback, original stream absent, writer stoppe
   expect(view.checklistsByCardId[card]?.[0]?.items[0]?.isDone).toBe(true);
   await recoverFromWriters(cap,null);
   expect(await loadJournal(cap,null)).toEqual(after);
+  expect(marks('recovery').find(e=>e.stage==='cached')).toMatchObject(target);
+  const legacyCache=JSON.parse(JSON.stringify(after));
+  delete legacyCache.recovery[author].goal;
+  await saveJournal(boardId,legacyCache);
+  await recoverFromWriters(cap,null);
+  for(let i=0;i<200 && !marks('recovery').some(e=>e.stage==='cached-verified');i++)
+    await new Promise(r=>setTimeout(r,25));
+  expect(marks('recovery').find(e=>e.stage==='cached-verified')).toMatchObject(target);
+  expect(await loadJournal(cap,null)).toEqual(legacyCache);
+  console.log('Web publication matched validated, cached and legacy cached-verified');
+  await saveJournal(boardId,after);
   const fact=after.events.find(e => e.operation==='card.put' && e.entityId===card && e.payload.card && (e.payload.card as {title:string}).title==='edit-501')!;
   const collision=mergeJournal(before,[{...fact, payload:{...fact.payload,card:{...(fact.payload.card as object),title:'conflicting'}}}]);
   await saveJournal(boardId,collision);
@@ -137,20 +154,21 @@ lab('compare returned PostgreSQL projection against Android',async ()=>{
   const late=!!process.env.LAB_LATE_COLUMN;
   AppState.currentState=late?'background':'active';
   const listen=AppState.addEventListener;
-  let change:((state:string)=>void)|undefined;
+  setJournalDebugMode(true);
+  const listeners=new Set<(state:string)=>void>();
   AppState.addEventListener=(_:string,callback:(state:string)=>void)=>{
-    change=callback;
-    return {remove:()=>{if(change===callback) change=undefined;}};
+    listeners.add(callback);
+    return {remove:()=>listeners.delete(callback)};
   };
   let screen:any;
   try {
     await act(async()=>{screen=create(React.createElement(Probe));});
     if(late) {
-      for(let i=0;i<100 && !change;i++) await act(async()=>{await new Promise(r=>setTimeout(r,10));});
-      expect(change).toBeDefined();
+      for(let i=0;i<100 && !listeners.size;i++) await act(async()=>{await new Promise(r=>setTimeout(r,10));});
+      expect(listeners.size).toBeGreaterThan(0);
       expect(state.recoveryNote).toBeFalsy();
       AppState.currentState='active';
-      await act(async()=>{change!('active');});
+      await act(async()=>{listeners.forEach(fn=>fn('active'));});
     }
     for(let i=0;i<100 && (state.recoveryStatus!=='matched' || state.refreshing);i++)
       await act(async()=>{await new Promise(r=>setTimeout(r,25));});
@@ -158,6 +176,10 @@ lab('compare returned PostgreSQL projection against Android',async ()=>{
     expect(state.recoveryStatus).toBe('matched');
     expect(recoveryDigest(state.snapshot!)).toBe(web);
     expect(recoveryDigest((await loadBoardSnapshot(cap.boardId))!)).toBe(web);
+    const disk=marks('recovery-disk').find(e=>e.sameScope);
+    expect(disk).toBeDefined();
+    expect(marks('recovery-screen').find(e=>e.attempt===disk.attempt)).toMatchObject({
+      board:disk.board,columns:disk.columns,cards:disk.cards});
     console.log('Reopened React hook and persisted UI projection matched independently');
   } finally {AppState.addEventListener=listen;AppState.currentState=previous;await act(async()=>screen?.unmount());}
   await persistBoardAndQueue(seed.payload.snapshot,[]);

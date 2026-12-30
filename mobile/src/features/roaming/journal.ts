@@ -13,7 +13,10 @@ export interface ReplicaJournal {
   events: RoamingBoardEvent[];
   pending: string[];
   clock: number;
-  recovery?: Record<string, {head: string; seq: number; digest: string}>;
+  recovery?: Record<string, {head: string; seq: number; digest: string;
+    // Absent on Lab <=38. Counts describe the signed goal, never the UI cache.
+    goal?: {ref_id:string; columns:number; cards:number; facts:number};
+  }>;
   wire?: Record<string, import("nostr-tools/pure").Event>;
   /** Nostr ids already verified, decrypted and merged: never verified again. */
   wireIds?: string[];

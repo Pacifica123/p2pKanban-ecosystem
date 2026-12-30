@@ -21,6 +21,10 @@ import {
 } from './report';
 import { runSteps } from './runner';
 
+// The runner settles an interrupted step even after navigation unmounts
+// this screen. Retain one redacted report in RAM, scoped to this account/node.
+let lastRun: {scope:string; controller:AbortController; report?:AcceptanceReport} | undefined;
+
 type Props = NativeStackScreenProps<RootStackParamList, 'Acceptance'>;
 type Target = { boardId: string; workspaceId: string };
 
@@ -47,9 +51,11 @@ export function AcceptanceScreen({ navigation }: Props) {
   const connection = useConnection();
   const uiTheme = useUiTheme();
   const steps = useRef(mobileSteps()).current;
-  const [results, setResults] = useState<StepResult[]>([]);
+  const scope = JSON.stringify([connection.nodeOrigin, auth.user?.id]);
+  const saved = lastRun?.scope === scope ? lastRun.report : undefined;
+  const [results, setResults] = useState<StepResult[]>(saved?.steps ?? []);
   const [running, setRunning] = useState(false);
-  const [report, setReport] = useState<AcceptanceReport | null>(null);
+  const [report, setReport] = useState<AcceptanceReport | null>(saved ?? null);
   const [currentStep, setCurrentStep] = useState("");
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [readySince, setReadySince] = useState<number | null>(null);
@@ -101,6 +107,7 @@ export function AcceptanceScreen({ navigation }: Props) {
     if (running) return;
     const controller = new AbortController();
     abortRef.current = controller;
+    lastRun = {scope, controller};
     setRunning(true);
     setResults([]);
     setReport(null);
@@ -157,10 +164,12 @@ export function AcceptanceScreen({ navigation }: Props) {
     setCurrentStep("");
     answer(false);
     setTarget(null);
-    setReport(buildAcceptanceReport({
+    const completed = buildAcceptanceReport({
       runId: ctx.runId, startedAt, finishedAt: new Date().toISOString(), software: mobileSoftware(),
       platform: platformLabel(), node: ctx.node, steps: done, remaining: MOBILE_REMAINING,
-    }));
+    });
+    if (lastRun?.controller === controller) lastRun.report = completed;
+    setReport(completed);
     setRunning(false);
   }
 
@@ -210,6 +219,10 @@ export function AcceptanceScreen({ navigation }: Props) {
         </Text>
         <Button label={running ? 'Проверяем…' : 'Запустить проверку'} variant="primary" loading={running}
           disabled={running} onPress={() => void start()} />
+        {report ? <Text style={{color:colors.muted}}>
+          {lastRun?.controller.signal.aborted ? 'Ожидание остановлено. Отчёт неполный.' : 'Последний завершённый прогон.'}
+          {' '}Отчёт доступен до следующего запуска проверки или перезапуска приложения.
+        </Text> : null}
         {running && currentStep ? <Text style={{color:colors.text}}>{currentStep}</Text> : null}
         {running ? <Button label="Остановить" variant="ghost" onPress={() => { abortRef.current?.abort(); answer(false); }} /> : null}
       </Panel>

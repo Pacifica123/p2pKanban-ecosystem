@@ -4,6 +4,7 @@ import {finalizeEvent} from 'nostr-tools/pure';
 import {PullTrace} from '../../shared/debug/pullTrace';
 import {
   fetchFromRelays,
+  fetchRecoveryRecords,
   RELAY_OPEN_TIMEOUT_MS,
   RELAY_QUIET_TIMEOUT_MS,
   RELAY_TOTAL_TIMEOUT_MS,
@@ -143,4 +144,38 @@ test('NOTICE and AUTH never prolong an idle subscription', async () => {
   jest.advanceTimersByTime(1);
   expect(socket.closed).toBe(true);
   await expect(result).rejects.toThrow('ни один relay');
+});
+
+test('CLOSED keeps only a category and the relay index', async () => {
+  const mark=jest.fn();
+  const result=fetchRecoveryRecords(['wss://slow'],{kinds:[1979]},undefined,mark);
+  const socket=sockets[0]!;
+  socket.onopen?.();
+  socket.receive(['CLOSED',socket.subscription,'restricted: private relay text']);
+  await expect(result).rejects.toThrow();
+  expect(mark).toHaveBeenCalledWith('heads',expect.objectContaining({
+    relay:0,opened:1,outcome:'subscription_closed',reason:'restricted'}));
+  expect(JSON.stringify(mark.mock.calls)).not.toContain('private');
+});
+
+test('one EOSE does not prevent discovering the second writer head', async () => {
+  const result=fetchRecoveryRecords(['wss://a','wss://b'],{kinds:[1979]});
+  const first=sockets[0]!, second=sockets[1]!;
+  first.onopen?.(); second.onopen?.();
+  first.receive(['EOSE',first.subscription]);
+  await Promise.resolve();
+  expect(second.closed).toBe(false);
+  const newer=event(2);
+  second.receive(['EVENT',second.subscription,newer]);
+  second.receive(['EOSE',second.subscription]);
+  expect((await result).map(e=>e.id)).toEqual([newer.id]);
+});
+
+test('explicit cancellation stays distinct from a complete set of pages', async () => {
+  const mark=jest.fn();
+  const controller=new AbortController();
+  const result=fetchRecoveryRecords(['wss://a'],{ids:[event(1).id]},controller.signal,mark);
+  controller.abort();
+  await expect(result).rejects.toThrow();
+  expect(mark).toHaveBeenCalledWith('pages',expect.objectContaining({outcome:'canceled'}));
 });

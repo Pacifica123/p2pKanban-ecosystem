@@ -13,8 +13,8 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 45,
-        "comments": 261,
+        "cards": 46,
+        "comments": 263,
         "checklists": 76,
         "attachments": 0
       },
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-30T08:40:00Z",
+    "generatedAt": "2026-12-30T13:05:00Z",
     "selfHosted": true,
-    "boardRevision": 106,
-    "lastPatchId": "2026-12-30-ecosystem-v4-integrity",
+    "boardRevision": 107,
+    "lastPatchId": "2026-12-30-ecosystem-v4-recovery",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -567,6 +567,16 @@
         "description": "Сверка Android видна независимо от отправки. Проверка записи Web при отказе активности и одновременной регистрации. Результаты и границы в docs/ecosystem/v4/r106.md.",
         "priority": "medium",
         "position": 155056,
+        "archivedAt": null
+      },
+      {
+        "id": "d4642ffd-4027-5892-a823-bc1a405af41e",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "r107 · открытие RA5 и сверка Web с Android",
+        "description": "На Lab поверх текущего профиля проверить открытие во время подготовки. Сопоставить публикацию Web с выбранным заголовком, записью и экраном Android. Проверка «Устаревшее» остаётся отдельным открытым пунктом. См. docs/ecosystem/v4/r107.md.",
+        "priority": "medium",
+        "position": 34816,
         "archivedAt": null
       }
     ],
@@ -1164,6 +1174,10 @@
       },
       {
         "cardId": "d0d84db9-13f3-5154-b00f-da8545953a1e",
+        "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      },
+      {
+        "cardId": "d4642ffd-4027-5892-a823-bc1a405af41e",
         "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
       }
     ],
@@ -5692,6 +5706,18 @@
         "cardId": "d0d84db9-13f3-5154-b00f-da8545953a1e",
         "createdAt": "2026-12-30T08:40:00Z",
         "body": "patch 2026-12-30-ecosystem-v4-integrity. Изменения кода и проверка на стенде. Установка Lab и проверка старой доски на телефоне остаются отдельными действиями."
+      },
+      {
+        "id": "d90ffff1-7a46-51fe-94d5-d36f129630c6",
+        "cardId": "d4642ffd-4027-5892-a823-bc1a405af41e",
+        "createdAt": "2026-12-30T13:05:00Z",
+        "body": "patch 2026-12-30-ecosystem-v4-recovery. Подготовка доски и диагностика версии. Установка Lab и проверка на рабочей реплике ещё предстоят."
+      },
+      {
+        "id": "ddef4492-18e4-5b22-a1d4-b007171ab301",
+        "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
+        "createdAt": "2026-12-30T13:05:00Z",
+        "body": "patch 2026-12-30-ecosystem-v4-recovery. 252c7360-a5a4-5760-b08f-141c2ba17f01 · Добавлена трассировка от публикации Web до проекции Android. Статус не менялся. Сохранить очередь и кэш при проверке."
       }
     ],
     "boardAppearanceSettings": [],

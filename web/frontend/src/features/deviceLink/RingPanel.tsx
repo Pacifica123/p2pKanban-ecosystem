@@ -51,17 +51,22 @@ export function skewText(skew: Skew): string {
 export function RingPanel() {
   const cache = useQueryClient();
   const query = useQuery({ queryKey: ['device-ring'], queryFn: () => apiRequest<RingView>('/ring') });
+  const [syncing, setSyncing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [nodeName, setNodeName] = useState('Домашний узел');
   const [drafts, setDrafts] = useState<Record<string, { name: string; kind: DeviceKind }>>({});
   async function run(path: string, body?: unknown) {
+    const sync = path === '/ring/sync';
+    const wait = new AbortController();
+    const timer = sync ? setTimeout(() => wait.abort(), 60_000) : undefined;
+    setSyncing(sync);
     setBusy(true); setError('');
     try {
-      const view = await apiRequest<RingView>(path, { method: 'POST', ...(body ? { body: JSON.stringify(body) } : {}) });
+      const view = await apiRequest<RingView>(path, { method: 'POST', ...(sync ? {signal: wait.signal} : {}), ...(body ? { body: JSON.stringify(body) } : {}) });
       cache.setQueryData(['device-ring'], view);
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    finally { setBusy(false); }
+    } catch (e) { setError(wait.signal.aborted ? 'Ожидание остановлено через 60 с. Узел может продолжать обмен.' : e instanceof Error ? e.message : String(e)); }
+    finally { clearTimeout(timer); setSyncing(false); setBusy(false); }
   }
   const view = query.data;
   const title = 'Кольцо устройств';
@@ -108,7 +113,8 @@ export function RingPanel() {
   const elsewhere = (view.keyring?.items ?? []).filter((item) => !item.onThisNode && !item.deleted);
   const sync = view.lastSync;
   return <Panel title={title} description={`Аккаунт ${short(ring.accountId)} · устройств: ${ring.members.length}`}
-    actions={<Button disabled={busy} onClick={() => void run('/ring/sync')}>Синхронизировать сейчас</Button>}>
+    actions={<Button disabled={busy} onClick={() => void run('/ring/sync')}>{syncing ? 'Идёт обмен…' : 'Обновить кольцо'}</Button>}>
+    <p role="status">{syncing ? 'Идёт обмен устройствами и ключами.' : 'Обмен касается устройств и ключей. Содержимое досок синхронизируется отдельно.'}</p>
     {ring.readerOutdated.length > 0 && <p role="alert">В журнале есть записи от более новой версии ({ring.readerOutdated.join(', ')}): обновите этот узел.</p>}
     <ul className="ring-members">
       {ring.members.map((member) => {
@@ -140,7 +146,7 @@ export function RingPanel() {
     <p>{ring.relays.urls.join(', ')} · нужно подтверждений: {ring.relays.minAcks}</p>
     {sync
       ? <div data-testid="ring-last-sync">
-        <p>Последний обмен: {when(sync.at)} · {sync.quorum ? 'кворум relay собран' : 'кворум relay не собран'} · получено записей: {sync.fetched},
+        <p>Последний завершённый обмен: {when(sync.at)} · {sync.quorum ? 'кворум relay собран' : 'кворум relay не собран'} · получено записей: {sync.fetched},
           новых записей журнала: {sync.newEntries}, связок: {sync.keyringCopies}, отметок: {sync.presences}.</p>
         {sync.published.map((p) => <p key={p.recordType} className="muted">{p.recordType}: приняли {p.accepted.length ? p.accepted.join(', ') : 'никто'}{p.failed.length ? `; отказ: ${p.failed.join(', ')}` : ''}</p>)}
         {sync.errors.length > 0 && <><p role="alert">Ошибки обмена: {sync.errors.join('; ')}</p>

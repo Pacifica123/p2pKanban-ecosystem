@@ -90,6 +90,13 @@ function withRelay<T>(
   });
 }
 
+// Relay prose may contain reflected user data. Keep only a known NIP-01 category.
+export function relayReason(value:unknown) {
+  return typeof value === 'string'
+    ? /^(duplicate|pow|blocked|rate-limited|invalid|error|auth-required|restricted):/i.exec(value)?.[1]?.toLowerCase() ?? 'other'
+    : 'unknown';
+}
+
 async function publishOne(url: string, event: NostrEvent) {
   return withRelay<string>(url, (socket, finish, fail) => {
     socket.onmessage = (message) => {
@@ -103,7 +110,7 @@ async function publishOne(url: string, event: NostrEvent) {
         }
         if (frame[0] !== 'OK' || frame[1] !== event.id) return;
         if (frame[2] === true) finish(url);
-        else fail(new Error(`Релей ${url} отклонил событие (OK=false).`));
+        else fail(new Error(`Релей ${url} отклонил событие (OK=false, ${relayReason(frame[3])}).`));
       } catch (error) {
         fail(new Error('Ошибка обработки сообщения реле.'));
       }
@@ -131,8 +138,9 @@ function matchesFilter(event: NostrEvent, filter: Filter) {
 /** Capture already received frames on timeout; EOSE is a query terminator, not an admission rule. */
 async function fetchPage(url: string, filter: Filter, attempt?: PullTrace, relayIndex = 0,
   acceptPartial = false, bound?: number, signal?: AbortSignal | null,
-  observed?: (outcome: PullOutcome, frames:number, opened:boolean, matched:number)=>void): Promise<{events: NostrEvent[]; eose: boolean}> {
+  observed?: (outcome: PullOutcome, frames:number, opened:boolean, matched:number, reason?:string)=>void): Promise<{events: NostrEvent[]; eose: boolean}> {
   let matched = 0;
+  let reason:string|undefined;
   let finishOutcome: PullOutcome | undefined;
   const events: NostrEvent[] = [];
   attempt?.mark('relay','begin',{relay_index:relayIndex});
@@ -149,6 +157,7 @@ async function fetchPage(url: string, filter: Filter, attempt?: PullTrace, relay
             return;
           }
           if (frame[0] === 'CLOSED' && frame[1] === subscriptionId) {
+            reason=relayReason(frame[2]);
             fail(new Error('Реле закрыло подписку до EOSE (CLOSED).'), 'subscription_closed');
             return;
           }
@@ -168,7 +177,7 @@ async function fetchPage(url: string, filter: Filter, attempt?: PullTrace, relay
       socket.send(JSON.stringify(['REQ', subscriptionId, filter]));
     }, (outcome, frames, opened) => {
       finishOutcome = outcome;
-      observed?.(outcome,frames,opened,matched);
+      observed?.(outcome,frames,opened,matched,reason);
       const usable = acceptPartial && ['subscription_closed','quiet_timeout','total_timeout','closed','socket_error'].includes(outcome);
       attempt?.mark('relay','end', {
         relay_index:relayIndex, frames, matched, opened:Number(opened),
@@ -466,7 +475,9 @@ export async function fetchRecoveryRecords(relays: string[], filter: Filter, sig
       let page;
       try {
         page = await fetchPage(url,filter,undefined,i,true,filter.limit || 16,group.signal,
-          (outcome,frames,opened,matched)=>mark?.(phase,{relay:i,outcome,frames,opened:Number(opened),matched,ms:Date.now()-started}));
+          (outcome,frames,opened,matched,reason)=>mark?.(phase,{relay:i,
+            outcome:outcome==='canceled' && exact && !remaining.size && !signal?.aborted ? 'pages_complete' : outcome,
+            ...(reason ? {reason} : {}),frames,opened:Number(opened),matched,ms:Date.now()-started}));
       } catch { return; }
       answered++;
       const {events} = await verifyCollected([{status:'fulfilled',value:page.events}],{signal});

@@ -628,7 +628,7 @@ export function BoardScreen({ navigation, route }: Props) {
       : 'Нет связи · изменения сохраняются на устройстве';
     syncTone = 'warning';
   } else if (runtime.syncMode === 'roaming') {
-    const status = runtime.recoveryStatus;
+    const status = runtime.recoveryNote === 'идёт проверка' ? 'checking' : runtime.recoveryStatus;
     syncText = status === 'matched' ? `Название доски, колонки, поля карточек и чек-листы совпали. Комментарии, метки и оформление не сверялись. ${runtime.oldestWriterAt ? 'Самая ранняя отметка автора ' + new Date(runtime.oldestWriterAt * 1000).toLocaleString() : 'Дата копии неизвестна'}. Актуальность не гарантирована.`
       : status === 'checking' ? 'Проверяем содержимое доски'
       : status === 'different' ? 'Есть различия с полученной копией · повторим сверку'
@@ -636,11 +636,12 @@ export function BoardScreen({ navigation, route }: Props) {
     syncTone = status === 'matched' || status === 'checking' ? 'neutral' : 'warning';
   }
 
-  if (!runtime.hydrated && !snapshot) {
+  if ((!runtime.hydrated || runtime.opening) && !snapshot) {
     return (
       <Screen>
         <ScreenHeader title={boardName} onBack={leaveBoard} />
-        <StateView title="Открываем доску" busy />
+        <StateView title="Открываем доску" busy
+          description={runtime.hydrated ? 'Получаем первую копию. Можно вернуться к списку досок.' : undefined} />
       </Screen>
     );
   }
@@ -696,7 +697,7 @@ export function BoardScreen({ navigation, route }: Props) {
           {runtime.failedCount && canEdit ? (
             <Button label="Повторить" compact onPress={() => void runtime.retryFailed()} />
           ) : (
-            <Button label="↻" compact variant="ghost" accessibilityLabel="Обновить доску"
+            <Button label="↻" compact variant="ghost" accessibilityLabel={runtime.syncMode === 'roaming' ? 'Сверить доску' : 'Обновить доску'}
               foregroundColor={boardPalette.text} disabled={!isOnline || runtime.refreshing}
               loading={runtime.refreshing} onPress={() => void runtime.refresh()}/>
           )}
@@ -717,6 +718,10 @@ export function BoardScreen({ navigation, route }: Props) {
         {runtime.lastError ? <InlineNotice text={runtime.lastError} tone={isOnline ? 'danger' : 'warning'}/> : null}
         {runtime.syncMode === 'roaming' && runtime.pendingCount > 0 ?
           <Text style={{color:colors.muted}}>Подтверждения реле относятся к отправке. Другие устройства уже могут видеть правку.</Text> : null}
+        {runtime.syncMode === 'roaming' ? <>
+          <Button label="Сверить доску" disabled={!isOnline} onPress={() => {setMenu(false); void runtime.refresh();}}/>
+          <Text style={{color:colors.muted}}>Проверим копии авторов и историю, повторим отправку ожидающих правок. Публикацию с ПК это не запускает.</Text>
+        </> : null}
         <Button label="История" onPress={() => {
           setMenu(false);
           navigation.navigate('Activity', {boardId, boardName:snapshot.board.name});

@@ -140,6 +140,49 @@ pub struct NostrDeliveryReceipt {
     pub board_tag: String,
 }
 
+// Never export relay text, addresses or reflected payloads in recovery diagnostics.
+type RelayIssues = Vec<(usize, &'static str)>;
+fn issue(message: &str) -> &'static str {
+    match message.split(':').next().unwrap_or("") {
+        "timeout" => "timeout",
+        "relay not connected" | "relay is initialized but not ready" => "not_connected",
+        "blocked" => "blocked",
+        "auth-required" => "auth-required",
+        "restricted" => "restricted",
+        "rate-limited" => "rate-limited",
+        "pow" => "pow",
+        "invalid" => "invalid",
+        "duplicate" => "duplicate",
+        "error" => "error",
+        _ => "other",
+    }
+}
+
+pub struct RecoveryReceipt {
+    pub issues: RelayIssues,
+    pub nostr_event_id: String,
+    pub pages: usize,
+    pub accepted: usize,
+    pub required: usize,
+}
+
+#[derive(Debug)]
+pub struct RecoveryFailure {
+    pub issues: RelayIssues,
+    pub phase: &'static str,
+    pub pages: usize,
+    pub accepted: Option<usize>,
+    pub required: usize,
+    pub head: Option<String>,
+}
+
+impl std::fmt::Display for RecoveryFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "recovery {} failed after {} pages", self.phase, self.pages)
+    }
+}
+impl std::error::Error for RecoveryFailure {}
+
 #[derive(Debug, Clone)]
 pub struct NostrCodec {
     master_key: Vec<u8>,
@@ -505,12 +548,17 @@ impl NostrTransport {
             .await
     }
 
-    /// Reuse the board kind and ACK policy, but never mix recovery pages
-    /// into a legacy reader's exact #d subscription.
+    /// Reuse the board kind and ACK policy. Return only non-secret publication
+    /// metadata. Keep the original API for callers that do not need diagnostics.
     pub async fn publish_recovery(&self, event: &RoamingBoardEvent, key: &str) -> Result<()> {
+        self.publish_recovery_report(event, key).await.map(|_| ())
+    }
+
+    pub async fn publish_recovery_report(
+        &self, event: &RoamingBoardEvent, key: &str,
+    ) -> Result<RecoveryReceipt> {
         let material = NostrCodec::roaming_capability_from_board_key(&event.board_id, key)?;
         let sealed = NostrCodec::seal_roaming_with_board_key(event, key)?;
-        // CiphertextRecord consists of ASCII JSON and base64url strings.
         const PAGE: usize = 32768;
         if !sealed.is_ascii() || sealed.len() > PAGE * 128 {
             bail!("recovery set exceeds page budget");
@@ -518,21 +566,44 @@ impl NostrTransport {
         let tag = format!("{}.r1", material.board_tag);
         let mut ids = Vec::new();
         for part in sealed.as_bytes().chunks(PAGE) {
-            let receipt = self.publish_roaming_content(
-                format!("{tag}.p"), std::str::from_utf8(part)?.to_owned(),
-            ).await?;
+            let receipt = self.recovery_part(format!("{tag}.p"), std::str::from_utf8(part)?.to_owned(),
+                "page", ids.len()).await?;
             ids.push(receipt.nostr_event_id);
         }
-        // The signed head commits to exact ordered Nostr IDs. No partial head.
-        self.publish_roaming_content(tag, serde_json::json!({"v":1,"ids":ids}).to_string()).await?;
-        Ok(())
+        self.recovery_part(tag, serde_json::json!({"v":1,"ids":ids}).to_string(),
+            "head", ids.len()).await
+    }
+
+    async fn recovery_part(
+        &self, tag: String, content: String, phase: &'static str, pages: usize,
+    ) -> Result<RecoveryReceipt> {
+        let required = self.config.min_relay_acks;
+        let (receipt, issues) = self.send_roaming_content(tag, content).await
+            .with_context(|| RecoveryFailure { issues: vec![], phase, pages, required, accepted: None, head: None })?;
+        let accepted = receipt.accepted_relays.len();
+        if accepted < required {
+            return Err(anyhow!(RecoveryFailure {
+                issues, phase, pages, required, accepted: Some(accepted),
+                head: (phase == "head").then_some(receipt.nostr_event_id),
+            }));
+        }
+        Ok(RecoveryReceipt { issues, nostr_event_id: receipt.nostr_event_id, pages, accepted, required })
     }
 
     async fn publish_roaming_content(
-        &self,
-        board_tag: String,
-        content: String,
+        &self, board_tag: String, content: String,
     ) -> Result<NostrDeliveryReceipt> {
+        let (receipt, _) = self.send_roaming_content(board_tag, content).await?;
+        if receipt.accepted_relays.len() < self.config.min_relay_acks {
+            bail!("roaming event reached only {}/{} required relays",
+                receipt.accepted_relays.len(), self.config.min_relay_acks);
+        }
+        Ok(receipt)
+    }
+
+    async fn send_roaming_content(
+        &self, board_tag: String, content: String,
+    ) -> Result<(NostrDeliveryReceipt, RelayIssues)> {
         let identifier = Tag::identifier(board_tag.clone());
         let marker = Tag::hashtag("p2pkanban-roaming");
         let builder = EventBuilder::new(
@@ -549,20 +620,17 @@ impl NostrTransport {
             .send_event_builder(builder)
             .await
             .context("Nostr relays did not accept the roaming event")?;
-        if output.success.len() < self.config.min_relay_acks {
-            bail!(
-                "roaming event reached only {}/{} required relays",
-                output.success.len(),
-                self.config.min_relay_acks
-            );
-        }
-        Ok(NostrDeliveryReceipt {
+        let issues = self.config.relays.iter().enumerate().filter_map(|(index, url)| {
+            let url = RelayUrl::parse(url).ok()?;
+            output.failed.get(&url).map(|message| (index, issue(message)))
+        }).collect();
+        Ok((NostrDeliveryReceipt {
             nostr_event_id: output.val.to_string(),
             configured_relays: self.config.relays.len(),
             accepted_relays: output.success.iter().map(ToString::to_string).collect(),
             failed_relays: output.failed.keys().map(ToString::to_string).collect(),
             board_tag,
-        })
+        }, issues))
     }
 
     pub async fn recover_roaming(&self, board_id: &str) -> Result<Vec<RecoveredRoamingEvent>> {

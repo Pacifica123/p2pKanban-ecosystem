@@ -163,13 +163,26 @@ async fn recovery_send() -> anyhow::Result<()> {
     }
     let final_snapshot = freeze_baseline(&pool, f.board).await?.unwrap().0;
     let mut sent = Sent::new();
+    let reject = format!("{}.reject", std::env::var("LAB_CASE")?);
+    std::fs::write(&reject, b"")?;
+    let error = publish(&pool, &t, f.board, &mut sent).await.unwrap_err();
+    std::fs::remove_file(reject)?;
+    let failure = error.downcast_ref::<p2p_kanban_nostr_transport::RecoveryFailure>().unwrap();
+    assert_eq!((failure.phase, failure.accepted, failure.required), ("page", Some(1), 2));
+    assert_eq!(failure.issues, vec![(1, "blocked")]);
+    assert!(sent.is_empty());
+    println!("One of two ACKs: rejected page did not advance sent");
+
     publish(&pool, &t, f.board, &mut sent).await?;
     assert_eq!(sent.len(), 1);
+    let receipt = &sent[&f.board];
+    let meta = json!({"head":receipt.head,"ref_id":receipt.ref_id,"seq":receipt.seq,
+        "author":alias(&t.author_public_key()),"board":alias(&f.board.to_string()),"epoch":2});
     publish(&pool, &t, f.board, &mut sent).await?;
     std::fs::write(
         std::env::var("LAB_CASE")?,
         serde_json::to_vec(
-            &json!({"seed":seed,"end":final_snapshot,"author":t.author_public_key(),"card":card,"gone":gone,"dest":dest,"key":KEY}),
+            &json!({"meta":meta,"seed":seed,"end":final_snapshot,"author":t.author_public_key(),"card":card,"gone":gone,"dest":dest,"key":KEY}),
         )?,
     )?;
     println!("Web issued recovery without publishing ordinary deltas");

@@ -69,6 +69,19 @@ describe('RingPanel (R2)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('fetch: timeout');
   });
 
+  it('keeps the previous quorum visible while a new ring exchange is pending', async () => {
+    let finish!: (value: RingView) => void;
+    api.apiRequest.mockResolvedValueOnce(after)
+      .mockImplementationOnce(() => new Promise<RingView>(resolve => { finish = resolve; }));
+    renderPanel();
+    fireEvent.click(await screen.findByRole('button', { name: 'Обновить кольцо' }));
+    expect(screen.getByRole('button', { name: 'Идёт обмен…' })).toBeDisabled();
+    expect(screen.getByTestId('ring-last-sync')).toHaveTextContent('кворум relay не собран');
+    finish({ ...after, lastSync: { ...after.lastSync!, quorum: true, errors: [] } });
+    await waitFor(() => expect(screen.getByTestId('ring-last-sync')).toHaveTextContent('кворум relay собран'));
+    expect(screen.getByRole('button', { name: 'Обновить кольцо' })).toBeEnabled();
+  });
+
   it('explains skew in plain words', () => {
     expect(skewText({ publicKey: phone, missingProtocols: ['p2p-kanban-keyring/1'], staleRing: true }))
       .toBe('не знает p2p-kanban-keyring/1 — нужна новая версия; видит старый журнал кольца');

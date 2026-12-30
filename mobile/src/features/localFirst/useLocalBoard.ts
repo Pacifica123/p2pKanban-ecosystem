@@ -4,12 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { RecoveryNoReply } from '../roaming/nostrRelay';
-import { recoverFromWriters, recoveryDigest, NoWriterHead } from '../roaming/recovery';
+import { recoverFromWriters, recoveryAlias, recoveryDigest, NoWriterHead } from '../roaming/recovery';
 import { loadJournal, projectForScreen, projectionKey, serializeReplica } from '../roaming/journal';
 import { useNetwork } from '../../app/NetworkProvider';
-import { ApiError, isNetworkError } from '../../shared/api/client';
+import { isPrivateNodeOrigin } from '../../shared/api/nodeReach';
+import { prepareSnapshot } from './prepareSnapshot';
+import { ApiError, getApiNodeOrigin, isNetworkError } from '../../shared/api/client';
 import { startPullTrace, type PullTrace, type PullTrigger } from '../../shared/debug/pullTrace';
-import { logLine, trace } from '../../shared/errorReport/journal';
+import { logLine, trace, isJournalDebugMode } from '../../shared/errorReport/journal';
 import { SyncCanceledError, isSyncCanceled, throwIfCanceled, yieldToUi } from '../../shared/lib/uiBudget';
 import {
   applyLocalCardVisibility,
@@ -78,6 +80,7 @@ import {
 } from './model';
 import {
   loadLocalBoardState,
+  loadBoardSnapshot,
   loadOperationQueue,
   persistBoardAndQueue,
   persistServerSnapshot,
@@ -92,6 +95,7 @@ import {
 export interface LocalBoardRuntime {
   snapshot: LocalBoardSnapshot | null;
   hydrated: boolean;
+  opening: boolean;
   refreshing: boolean;
   flushing: boolean;
   pendingCount: number;
@@ -247,6 +251,10 @@ export function useLocalBoard(
   const {user} = useAuth();
   const [snapshot, setSnapshot] = useState<LocalBoardSnapshot | null>(null);
   const [operations, setOperations] = useState<LocalOperation[]>([]);
+  const [preparing,setPreparing] = useState(false);
+  const [opening,setOpening] = useState(true);
+  const networkRef = useRef(networkType);
+  networkRef.current = networkType;
   const [hydrated, setHydrated] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [flushing, setFlushing] = useState(false);
@@ -256,6 +264,12 @@ export function useLocalBoard(
   const [syncMode, setSyncMode] = useState<'node' | 'roaming'>('node');
   const [proof,setProof] = useState<{targets:string[];incomplete:boolean;oldest?:number}|null>(null);
   const [recoveryNote,setRecoveryNote] = useState('');
+  const [observedAttempt,setObservedAttempt] = useState<number>();
+  useEffect(()=>{
+    if (observedAttempt == null || snapshot?.board.id !== boardId) return;
+    trace('recovery-screen',()=>JSON.stringify({attempt:observedAttempt,board:recoveryAlias(boardId),
+      columns:snapshot.columns.length,cards:snapshot.cards.length}));
+  },[observedAttempt,boardId,snapshot]);
   const recoveryBusy = useRef<AbortSignal|null>(null);
   const recoveryStatus = useMemo(() => {
     if (!proof) return 'checking' as const;
@@ -322,7 +336,7 @@ export function useLocalBoard(
   // newer Web change if that create is already present in the journal.
   const reconcile = useCallback(async (cap:RoamingCapability, signal:AbortSignal, attempt?:PullTrace) => {
     attempt?.mark('local_wait','begin');
-    await runSerialized(async () => {
+    return runSerialized(async () => {
       attempt?.mark('local_wait','end',{},'ok');
       throwIfCanceled(signal);
       const journal = await serializeReplica(() => loadJournal(cap,snapshotRef.current));
@@ -331,13 +345,13 @@ export function useLocalBoard(
       const key = projectionKey(journal);
       if (projected.current?.key === key && projected.current.snapshot === snapshotRef.current) {
         attempt?.mark('recover','point',{},'skipped');
-        return;
+        return 'unchanged';
       }
       const queue = await loadOperationQueue();
       attempt?.mark('recover','begin');
       const {snapshot: restored, state} = await projectForScreen(journal,signal);
       attempt?.mark('recover','end',{snapshot:Number(Boolean(restored)),cards:restored?.cards.length ?? 0},'ok');
-      if (!restored) return;
+      if (!restored) return 'empty';
       const represented = new Set(journal.events.flatMap(e => [e.eventId,e.payload._replacesLocalOperation]));
       const legacy = queue.filter(op => op.boardId === boardId && !represented.has(op.id)
         && op.accessEpoch === cap.capabilityEpoch && !state.tombstones[operationCardId(op)]);
@@ -348,7 +362,7 @@ export function useLocalBoard(
         projected.current = {key,snapshot:snapshotRef.current};
         setLocallyHidden(hidden);
         attempt?.mark('snapshot_persist','point',{},'skipped');
-        return;
+        return 'equal';
       }
       attempt?.mark('snapshot_persist','begin',{cards:visible.cards.length});
       await persistBoardAndQueue(visible,queue);
@@ -357,6 +371,7 @@ export function useLocalBoard(
       setLocallyHidden(hidden);
       applyState(visible,queue,attempt);
       projected.current = {key,snapshot:visible};
+      return 'written';
     });
   }, [applyState,boardId,runSerialized]);
 
@@ -370,11 +385,16 @@ export function useLocalBoard(
     }
     recoveryBusy.current = signal;
     const began=Date.now();
+    let attempt:number|undefined;
+    let persist = 'not_started';
     const finish=(reason:string)=>{
       if (signal.aborted) return;
       const view=snapshotRef.current;
+      setObservedAttempt(attempt);
       setRecoveryNote(new Date().toLocaleTimeString() + ' · ' + reason);
-      logLine('info','recovery-ui',JSON.stringify({reason,ms:Date.now()-began,columns:view?.columns.length,cards:view?.cards.length}));
+      logLine('info','recovery-ui',JSON.stringify({attempt,board:recoveryAlias(boardId),reason,persist,
+        queue:operationsRef.current.filter(op=>op.boardId===boardId).length,
+        ms:Date.now()-began,columns:view?.columns.length,cards:view?.cards.length}));
     };
     try {
       const cap = await loadRoamingCapability(boardId);
@@ -384,11 +404,25 @@ export function useLocalBoard(
         return;
       }
       setRecoveryNote('идёт проверка');
-      const result = await recoverFromWriters(cap,snapshotRef.current,signal);
-      await reconcile(cap,signal);
+      setObservedAttempt(undefined);
+      const result = await recoverFromWriters(cap,snapshotRef.current,signal,id=>{attempt=id;});
+      persist = 'reconcile_failed';
+      persist = await reconcile(cap,signal);
+      if (isJournalDebugMode() && !signal.aborted) {
+        try {
+          await runSerialized(async()=>{
+            const disk=await loadBoardSnapshot(boardId);
+            if (signal.aborted) return;
+            const current=snapshotRef.current;
+            trace('recovery-disk',()=>JSON.stringify({attempt,board:recoveryAlias(boardId),
+              columns:disk?.columns.length,cards:disk?.cards.length,
+              sameScope:disk && current ? recoveryDigest(disk)===recoveryDigest(current) : null}));
+          });
+        } catch { trace('recovery-disk',()=>JSON.stringify({attempt,board:recoveryAlias(boardId),error:'read_failed'})); }
+      }
       const view=snapshotRef.current;
       const digest=view && recoveryDigest(view);
-      finish(result.incomplete || !digest ? 'неполные данные' :
+      finish(result.incomplete || !digest ? view ? 'доступна частичная копия' : 'неполные данные' :
         result.targets.every(t=>t===digest) ? 'проверенные поля совпали' : 'есть различия');
       if (!signal.aborted) setProof(previous =>
         previous && previous.oldest === result.oldest && previous.incomplete === result.incomplete &&
@@ -403,7 +437,34 @@ export function useLocalBoard(
     } finally {
       if (recoveryBusy.current === signal) recoveryBusy.current = null;
     }
-  }, [boardId,reconcile,workspaceId]);
+  }, [boardId,reconcile,runSerialized,workspaceId]);
+
+  // Cold LAN read runs beside the relay scan. Re-read under the same lock as
+  // taps and projections, including when a list preparation won the race.
+  const prepareEmpty = useCallback(async (cap:RoamingCapability, signal:AbortSignal) => {
+    if (signal.aborted || snapshotRef.current || !isOnlineRef.current ||
+        !['wifi','ethernet'].includes(networkRef.current) || !isPrivateNodeOrigin(getApiNodeOrigin()) ||
+        cap.workspaceId !== workspaceId || cap.boardId !== boardId) return;
+    setPreparing(true);
+    try {
+      if (!await loadBoardSnapshot(boardId) && !signal.aborted) await prepareSnapshot(cap,null);
+      await runSerialized(async () => {
+        if (signal.aborted || snapshotRef.current) return;
+        const [saved, hidden, active] = await Promise.all([
+          loadLocalBoardState(boardId), loadLocallyHiddenCards(boardId), loadRoamingCapability(boardId),
+        ]);
+        if (signal.aborted || !saved.snapshot || saved.snapshot.workspaceId !== workspaceId ||
+            active?.capabilityEpoch !== cap.capabilityEpoch || active.boardKey !== cap.boardKey) return;
+        setLocallyHidden(hidden);
+        applyState(applyLocalCardVisibility(saved.snapshot,hidden),saved.operations);
+        trace('board',()=> 'Подготовленная копия открыта без повторного входа');
+      });
+    } catch {
+      if (!signal.aborted) trace('board',()=> 'Подготовка по LAN не завершена, продолжаем чтение реле');
+    } finally {
+      if (!signal.aborted) setPreparing(false);
+    }
+  }, [applyState,boardId,runSerialized,workspaceId]);
 
   const noteResult = useCallback((direction:'read'|'send', error:unknown, signal:AbortSignal) => {
     if (signal.aborted || isSyncCanceled(error)) return;
@@ -771,7 +832,12 @@ export function useLocalBoard(
     setSendError(null);
     setReadError(null);
     setProof(null);
+    setSyncMode('node');
+    roamingCapabilityRef.current = null;
+    setObservedAttempt(undefined);
     setRecoveryNote('');
+    setOpening(true);
+    setPreparing(false);
     setHydrated(false);
     snapshotRef.current = null;
     setSnapshot(null);
@@ -797,6 +863,7 @@ export function useLocalBoard(
         + ` в очереди ${local.operations.filter(op => op.boardId === boardId).length}`);
 
       if (capability) {
+        if (!stored) void prepareEmpty(capability,lifecycle.signal);
         // A crash between journal commit and snapshot write is repaired after the board is visible.
         await yieldToUi();
         await reconcile(capability,lifecycle.signal,opening);
@@ -816,7 +883,7 @@ export function useLocalBoard(
       setHydrated(true);
     }).finally(() => {
       if (lifecycle.signal.aborted) opening?.finish(new SyncCanceledError());
-      else opening?.finish(openFailure);
+      else { setOpening(false); opening?.finish(openFailure); }
     });
     return () => {
       lifecycle.abort();
@@ -824,7 +891,7 @@ export function useLocalBoard(
       if (pending) pending.attempt.mark('react_effect','point',{},'canceled');
       renderTraceRef.current = null;
     };
-  }, [applyState, boardId, reconcile]);
+  }, [applyState, boardId, workspaceId, reconcile, prepareEmpty]);
 
   // New local work is sent once; a failed attempt waits for the timer and backoff.
   const pending = pendingKey(operations);
@@ -908,8 +975,10 @@ export function useLocalBoard(
     readRetry.current.at = 0;
     sendRetry.current.at = 0;
     if (roamingCapabilityRef.current && (pending || journalPending.current)) void flush();
-    await Promise.all([checkWriters(), refresh({ full: true, trigger: 'manual' })]);
-  }, [checkWriters,flush,pending,refresh]);
+    const cap = roamingCapabilityRef.current;
+    await Promise.all([cap && prepareEmpty(cap,lifecycleRef.current.signal),
+      checkWriters(), refresh({ full: true, trigger: 'manual' })]);
+  }, [checkWriters,flush,pending,refresh,prepareEmpty]);
 
   const pendingCount = operations.filter((operation) => operation.status === 'pending').length;
   const relayPendingCount = operations
@@ -919,6 +988,7 @@ export function useLocalBoard(
   return useMemo(() => ({
     snapshot,
     hydrated,
+    opening: !snapshot && (opening || preparing || refreshing || recoveryNote === 'идёт проверка'),
     refreshing,
     flushing,
     pendingCount,
@@ -1183,6 +1253,8 @@ export function useLocalBoard(
     failedCount,
     flushing,
     hydrated,
+    opening,
+    preparing,
     isOnline,
     lastError,
     locallyHidden,
