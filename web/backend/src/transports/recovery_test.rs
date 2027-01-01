@@ -16,6 +16,44 @@ async fn lab() -> anyhow::Result<(PgPool, NostrTransport)> {
     Ok((pool, transport))
 }
 
+// Exercise the real Axum router in process. Only this disposable test uses dev-header auth.
+async fn http(
+    pool: &PgPool,
+    user: Option<Uuid>,
+    path: String,
+    body: Option<Value>,
+) -> anyhow::Result<(u16, Value)> {
+    use axum::{
+        body::{to_bytes, Body},
+        http::Request,
+    };
+    use tower::ServiceExt;
+    let mut settings: Settings = config::Config::builder()
+        .add_source(config::File::with_name("config/default"))
+        .build()?
+        .try_deserialize()?;
+    settings.auth.enable_dev_header_auth = true;
+    settings.transports.nostr.enabled = true;
+    settings.transports.nostr.event_kind = 1978;
+    let router = crate::modules::sync::router()
+        .with_state(crate::state::AppState::new(settings, pool.clone()));
+    let mut builder = Request::builder()
+        .uri(path)
+        .header("content-type", "application/json");
+    if let Some(user) = user {
+        builder = builder.header("x-user-id", user.to_string());
+    }
+    let request = if let Some(v) = body {
+        builder.method("POST").body(Body::from(v.to_string()))?
+    } else {
+        builder.body(Body::empty())?
+    };
+    let response = router.oneshot(request).await?;
+    let status = response.status().as_u16();
+    let data: Value = serde_json::from_slice(&to_bytes(response.into_body(), 8000000).await?)?;
+    Ok((status, data["data"].clone()))
+}
+
 #[tokio::test]
 #[ignore = "only isolated recovery lab"]
 async fn recovery_send() -> anyhow::Result<()> {
@@ -166,15 +204,79 @@ async fn recovery_send() -> anyhow::Result<()> {
     let reject = format!("{}.reject", std::env::var("LAB_CASE")?);
     std::fs::write(&reject, b"")?;
     let error = publish(&pool, &t, f.board, &mut sent).await.unwrap_err();
-    std::fs::remove_file(reject)?;
-    let failure = error.downcast_ref::<p2p_kanban_nostr_transport::RecoveryFailure>().unwrap();
-    assert_eq!((failure.phase, failure.accepted, failure.required), ("page", Some(1), 2));
+    let failure = error
+        .downcast_ref::<p2p_kanban_nostr_transport::RecoveryFailure>()
+        .unwrap();
+    assert_eq!(
+        (failure.phase, failure.accepted, failure.required),
+        ("page", Some(1), 2)
+    );
     assert_eq!(failure.issues, vec![(1, "blocked")]);
     assert!(sent.is_empty());
     println!("One of two ACKs: rejected page did not advance sent");
+    let inspect = || async {
+        sqlx::query_as::<_, (Value, i32, i64)>(
+            "select frames,copies,seq from roaming_wire where board_id=$1 and slot='recovery'",
+        )
+        .bind(f.board)
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    };
+    let (frames, copies, seq) = inspect().await;
+    assert_eq!(copies, 0);
+    let policy = format!("/sync/recovery/{}", f.board);
+    let direct = format!("/sync/direct/{}", f.board);
+    assert_eq!(http(&pool, None, direct.clone(), None).await?.0, 401);
+    assert_eq!(
+        http(&pool, Some(f.user), direct.clone(), None).await?,
+        (200, frames.clone())
+    );
+    assert_eq!(
+        http(
+            &pool,
+            Some(f.user),
+            policy.clone(),
+            Some(json!({"early":true,"discovery":false}))
+        )
+        .await?
+        .0,
+        200
+    );
+    assert_eq!(
+        http(&pool, Some(f.user), direct.clone(), None).await?,
+        (200, Value::Null)
+    );
+    let error = publish(&pool, &t, f.board, &mut Sent::new())
+        .await
+        .unwrap_err();
+    let failure = error
+        .downcast_ref::<p2p_kanban_nostr_transport::RecoveryFailure>()
+        .unwrap();
+    assert_eq!((failure.phase, failure.accepted), ("head", Some(1)));
+    assert_eq!(inspect().await, (frames.clone(), 1, seq));
+    let (status, response) = http(&pool, Some(f.user), policy, None).await?;
+    assert_eq!(status, 200);
+    assert_eq!(response["copies"], 1);
+    assert_eq!(response["required"], 2);
+    assert_eq!(response["pending"], true);
+    let (status, frames) = http(&pool, Some(f.user), direct, None).await?;
+    assert_eq!(status, 200);
+    println!(
+        "Axum: anonymous rejected, superseded GET empty, owner policy and 1/2 pending visible"
+    );
+    assert!(sent.is_empty());
+    std::fs::remove_file(reject)?;
+    println!("Early availability 1/2, stable frames and seq after fresh publisher cache");
 
     publish(&pool, &t, f.board, &mut sent).await?;
     assert_eq!(sent.len(), 1);
+    assert_eq!(inspect().await, (frames.clone(), 2, seq));
+    let pages = frames.as_array().unwrap();
+    // Lab splits multi-id replies across both relays. A partial set must fail.
+    assert!(t.read_back("ws://127.0.0.1:17392", pages).await.is_err());
+    t.read_back("ws://127.0.0.1:17392", &pages[..1]).await?;
+    println!("Reserve read-back verified returned IDs and rejected incomplete set");
     let receipt = &sent[&f.board];
     let meta = json!({"head":receipt.head,"ref_id":receipt.ref_id,"seq":receipt.seq,
         "author":alias(&t.author_public_key()),"board":alias(&f.board.to_string()),"epoch":2});
@@ -182,7 +284,7 @@ async fn recovery_send() -> anyhow::Result<()> {
     std::fs::write(
         std::env::var("LAB_CASE")?,
         serde_json::to_vec(
-            &json!({"meta":meta,"seed":seed,"end":final_snapshot,"author":t.author_public_key(),"card":card,"gone":gone,"dest":dest,"key":KEY}),
+            &json!({"direct":frames,"user":f.user,"meta":meta,"seed":seed,"end":final_snapshot,"author":t.author_public_key(),"card":card,"gone":gone,"dest":dest,"key":KEY}),
         )?,
     )?;
     println!("Web issued recovery without publishing ordinary deltas");
@@ -196,6 +298,38 @@ async fn recovery_return() -> anyhow::Result<()> {
     let case: Value = serde_json::from_slice(&std::fs::read(std::env::var("LAB_CASE")?)?)?;
     let board = case["seed"]["boardId"].as_str().unwrap();
     let workspace = Uuid::parse_str(case["seed"]["workspaceId"].as_str().unwrap())?;
+    let frame: Value = serde_json::from_slice(&std::fs::read(format!(
+        "{}.signed",
+        std::env::var("LAB_CASE")?
+    ))?)?;
+    let user = Uuid::parse_str(case["user"].as_str().unwrap())?;
+    let id = Uuid::parse_str(board)?;
+    let mut forged = frame.clone();
+    forged["content"] = json!("tampered");
+    assert!(wire::direct(&pool, workspace, id, user, 1978, forged)
+        .await
+        .is_err());
+    assert!(
+        wire::direct(&pool, workspace, id, Uuid::now_v7(), 1978, frame.clone())
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        http(
+            &pool,
+            Some(user),
+            format!("/sync/direct/{board}"),
+            Some(frame)
+        )
+        .await?,
+        (200, json!(true))
+    );
+    let desc: String = sqlx::query_scalar("select description from cards where id=$1")
+        .bind(Uuid::parse_str(case["card"].as_str().unwrap())?)
+        .fetch_one(&pool)
+        .await?;
+    assert_eq!(desc, "local-android");
+    println!("Direct Android write accepted, tampering and wrong user rejected");
     let received = t.recover_roaming_with_board_key(board, KEY).await?;
     assert_eq!(received.len(), 1);
     for ev in received {

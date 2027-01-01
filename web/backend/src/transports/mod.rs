@@ -1,6 +1,6 @@
 pub(crate) mod repo;
 #[cfg(feature = "nostr-shadow")]
-mod roaming;
+pub(crate) mod roaming;
 mod worker;
 
 use std::sync::Arc;

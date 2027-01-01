@@ -58,7 +58,7 @@ pub(super) async fn publish(pool: &PgPool, transport: &NostrTransport, limit: i6
             let id:Uuid=row.try_get("activity_id")?;
             let event:RoamingBoardEvent=serde_json::from_value(row.try_get("event_json")?)?;
             let key:String=row.try_get("board_key_base64")?;
-            match transport.publish_roaming_with_board_key(&event,&key).await {
+            match super::roaming::wire::ordinary(pool,transport,&event,&key).await {
                 Ok(_) => {sqlx::query("update roaming_activity_outbox set delivered=true where activity_id=$1 and capability_epoch=$2").bind(id).bind(event.capability_epoch).execute(pool).await?;},
                 Err(_) => {sqlx::query("update roaming_activity_outbox set next_attempt_at=now()+interval '10 seconds' where activity_id=$1 and capability_epoch=$2").bind(id).bind(event.capability_epoch).execute(pool).await?;}
             }

@@ -7,6 +7,9 @@
  * Meetings: the phone always scans. An `invite` QR makes the phone the joiner,
  * a `join` QR makes it the sponsor that adds the shown device.
  */
+import {apiRequest,getApiNodeOrigin} from '../../shared/api/client';
+import {isPrivateNodeOrigin,onLocalNetwork} from '../../shared/api/nodeReach';
+import {extendRoutes} from './routes';
 import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
 import { generateSecretKey, getPublicKey, type Event } from 'nostr-tools/pure';
@@ -21,7 +24,7 @@ import {
 import { decodeBoardKey, deriveBoardTag } from '../roaming/codec';
 import { fetchTagged, publishEach } from '../roaming/nostrRelay';
 import { installRoamingCapability } from '../roaming/service';
-import { getOrCreateRoamingDeviceSecret, listRoamingCapabilities, loadRoamingCatalogChannel } from '../roaming/storage';
+import { updateRoutes, getOrCreateRoamingDeviceSecret, listRoamingCapabilities, loadRoamingCatalogChannel } from '../roaming/storage';
 import { ROAMING_CAPABILITY_VERSION, ROAMING_PROTOCOL_VERSION, type RoamingCapability } from '../roaming/types';
 import {
   accountTag, b64url, KEYRING, KIND_SEALED, keyringSummary, makeEntry, mergeKeyrings, openSealedEvent, presenceSkew,
@@ -120,6 +123,7 @@ async function currentItems() {
 
 /** Install boards (and their spaces) other members put in the keyring. */
 async function installFromKeyring(merged: KeyringItem[], state: RingState) {
+  await refreshInstalled(merged,state);
   const installed = await listRoamingCapabilities();
   const epochs = new Map(installed.map(c => [c.boardId, c.capabilityEpoch]));
   const plan = boardsToInstall(merged, epochs);
@@ -385,4 +389,46 @@ export async function sponsorAwaitAck(meeting: Meeting, joiner: string): Promise
 
 export async function declineMeeting(meeting: Meeting) {
   return refuse(meeting, { reason: 'declined', detail: 'Человек отклонил добавление на телефоне.' });
+}
+
+// Passive refresh. Never publish presence, install a new board or replace a key here.
+let readingRoutes=false;
+export async function refreshRingRoutes(){
+ if(readingRoutes)return;
+ readingRoutes=true;
+ try{
+  const {stored,state,me}=await loadRing();
+  if(!stored||!state?.relays||!state.members.some(m=>m.publicKey===me))return;
+  const key=await secret();
+  const opened:Opened[]=[];
+  if(onLocalNetwork()&&isPrivateNodeOrigin(getApiNodeOrigin())){
+   try{
+    const event=await apiRequest<Event>('/sync/direct-ring',{},{timeoutMs:3000});
+    const message=openSealedEvent(key,event,stored.accountId);
+    if(message.type==='ring-log')opened.push({...message,createdAt:event.created_at});
+   }catch{}
+  }
+  try{
+   const hints=absorb(stored,opened,me).state;
+   const urls=hints.readerOutdated.length?state.relays.urls:hints.relays?.urls??state.relays.urls;
+   const response=await fetchTagged(urls,{kinds:Object.values(KIND_SEALED),'#d':[accountTag(stored.accountId)]});
+   for(const event of response.events){
+    try{opened.push({...openSealedEvent(key,event,stored.accountId),createdAt:event.created_at})}catch{}
+   }
+  }catch{}
+  const fresh=await loadRing();
+  if(fresh.stored?.accountId!==stored.accountId||fresh.me!==me)return;
+  const taken=absorb(fresh.stored,opened,me);
+  if(taken.newEntries||taken.keyringCopies)await save(taken.stored,taken.state);
+  if(taken.state.members.some(m=>m.publicKey===me))await refreshInstalled(mergedItems(taken.stored),taken.state);
+ }finally{readingRoutes=false}
+}
+async function refreshInstalled(items:KeyringItem[],state:RingState){
+ if(!state.relays||state.readerOutdated.length)return;
+ for(const cap of await listRoamingCapabilities()){
+  const item=items.find(i=>i.kind==='board'&&i.id===cap.boardId&&i.spaceId===cap.workspaceId&&!i.deleted);
+  if(item?.roaming?.epoch!==cap.capabilityEpoch||item.roaming.boardKey!==cap.boardKey)continue;
+  const next=extendRoutes(cap,state.relays.urls,state.relays.minAcks);
+  if(next!==cap)await updateRoutes(next);
+ }
 }

@@ -88,7 +88,7 @@ async fn run_nostr_worker(settings: Arc<Settings>, db: PgPool) -> anyhow::Result
     loop {
         let batch = match super::repo::claim_nostr_batch(
             &db,
-            settings.transports.batch_size,
+            settings.transports.batch_size.min(5),
             settings.transports.max_attempts,
         )
         .await
@@ -107,11 +107,10 @@ async fn run_nostr_worker(settings: Arc<Settings>, db: PgPool) -> anyhow::Result
         }
 
         for item in batch {
-            match transport.publish(item.envelope).await {
+            match publish_shadow(&db, &transport, &item).await {
                 Ok(receipt) => {
                     if let Err(error) =
-                        super::repo::mark_delivered(&db, item.outbox_id, &receipt.nostr_event_id)
-                            .await
+                        super::repo::mark_delivered(&db, item.outbox_id, &receipt).await
                     {
                         tracing::warn!(
                             outbox_id = %item.outbox_id,
@@ -144,4 +143,55 @@ async fn run_nostr_worker(settings: Arc<Settings>, db: PgPool) -> anyhow::Result
             }
         }
     }
+}
+
+#[cfg(feature = "nostr-shadow")]
+async fn publish_shadow(
+    db: &PgPool,
+    t: &p2p_kanban_nostr_transport::NostrTransport,
+    item: &super::repo::ClaimedMirrorEvent,
+) -> anyhow::Result<String> {
+    use serde_json::Value;
+    let id = item.outbox_id;
+    let mut tx = db.begin().await?;
+    let (frame, mut accepted) = sqlx::query_as::<_, (Option<Value>, Vec<String>)>(
+        "select signed_frame,accepted_urls from sync_transport_outbox where id=$1 for update",
+    )
+    .bind(id)
+    .fetch_one(&mut *tx)
+    .await?;
+    let signed = match frame {
+        Some(f) if f["pubkey"] == t.author_public_key() => f,
+        _ => {
+            let f = t.freeze_shadow(item.envelope.clone())?;
+            accepted.clear();
+            sqlx::query(
+                "update sync_transport_outbox set signed_frame=$2,accepted_urls='{}' where id=$1",
+            )
+            .bind(id)
+            .bind(&f)
+            .execute(&mut *tx)
+            .await?;
+            f
+        }
+    };
+    tx.commit().await?;
+    let urls = t.urls();
+    accepted.retain(|url| urls.contains(url));
+    let missing: Vec<_> = urls
+        .into_iter()
+        .filter(|url| !accepted.contains(url))
+        .collect();
+    if accepted.len() < t.required() {
+        let (new, _) = t.transmit(&missing, &signed).await?;
+        accepted.extend(new);
+        sqlx::query("update sync_transport_outbox set accepted_urls=$2 where id=$1 and signed_frame->>'id'=$3").bind(id).bind(&accepted).bind(signed["id"].as_str()).execute(db).await?;
+    }
+    anyhow::ensure!(
+        accepted.len() >= t.required(),
+        "shadow confirmations {}/{}",
+        accepted.len(),
+        t.required()
+    );
+    Ok(signed["id"].as_str().unwrap_or_default().into())
 }

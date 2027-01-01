@@ -98,9 +98,12 @@ pub async fn recovery_status(
         "select jsonb_build_object('enabled',$2::boolean,
           'pending',q.confirmed<q.generation or q.published_epoch is distinct from w.access_epoch,
           'head',q.head,'seq',q.seq,'at',q.published_at,'error',q.last_error,
+          'owner', w.owner_user_id=$4, 'early',coalesce(p.early,false),'discovery',coalesce(p.discovery,false),
+          'reserves',coalesce(cardinality(p.extras),0),'copies',coalesce(r.copies,0),'required',r.required,
           'attempts',q.attempts) from recovery_publications q
           join boards b on b.id=q.board_id join workspaces w on w.id=b.workspace_id
+          left join roaming_policy p on p.user_id=w.owner_user_id left join roaming_wire r on r.board_id=q.board_id and r.slot='recovery' and r.generation=q.generation and r.epoch=w.access_epoch
           where q.board_id=$1 and b.workspace_id=$3 and b.deleted_at is null")
-        .bind(board).bind(enabled).bind(workspace).fetch_optional(&state.db).await?;
+        .bind(board).bind(enabled).bind(workspace).bind(auth.user_id).fetch_optional(&state.db).await?;
     Ok(ok(status))
 }

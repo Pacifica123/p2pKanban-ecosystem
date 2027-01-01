@@ -1,3 +1,5 @@
+#[cfg(feature = "nostr-shadow")]
+mod direct;
 pub mod dto;
 pub mod handler;
 pub mod repo;
@@ -11,7 +13,16 @@ use axum::{
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
-    Router::new()
+    let router = Router::new();
+    #[cfg(feature = "nostr-shadow")]
+    let router = router
+        .route("/sync/direct-ring", get(direct::ring_log))
+        .route(
+            "/sync/direct/{board}",
+            get(direct::read).post(direct::write),
+        )
+        .route("/sync/recovery/{board}", post(direct::policy));
+    router
         .route("/sync/recovery/{board}", get(handler::recovery_status))
         .route("/sync/status", get(handler::get_status))
         .route(

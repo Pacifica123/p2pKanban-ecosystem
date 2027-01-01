@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import {getOrCreateRoamingDeviceSecret, saveRoamingCapability} from './storage';
+import {updateRoutes,loadRoamingCapability,getOrCreateRoamingDeviceSecret, saveRoamingCapability} from './storage';
 import type {RoamingCapability} from './types';
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('../../shared/storage/storage', () => ({sessionStorageKey:(key:string)=>key}));
@@ -30,4 +30,13 @@ test('stale relay metadata cannot replace a newer epoch or rotate its key',async
   await expect(saveRoamingCapability({...capability,capabilityEpoch:1,boardKey:'old-key'})).rejects.toThrow('устаревшее');
   await expect(saveRoamingCapability({...capability,boardKey:'other-key'})).rejects.toThrow('без нового');
   expect(mockSecure.get('p2pkanban.mobile.roaming-capability.v1.a')).toBe('new-key');
+});
+test('a late route refresh cannot restore write permission or roll back an epoch',async()=>{
+ const old={boardId:'a',workspaceId:'w',boardKey:'secret',boardTag:'tag',capabilityEpoch:2,canWrite:true,relays:['a','b'],minimumRelayAcks:2,eventKind:1979,writerPublicKeys:[]} as unknown as RoamingCapability;
+ await saveRoamingCapability({...old,canWrite:false});
+ await updateRoutes({...old,relays:['c','d'],minimumRelayAcks:1});
+ expect(await loadRoamingCapability('a')).toMatchObject({canWrite:false,minimumRelayAcks:2,relays:['a','b','c','d']});
+ await saveRoamingCapability({...old,capabilityEpoch:3,boardKey:'new'});
+ await updateRoutes({...old,relays:['late']});
+ expect(await loadRoamingCapability('a')).toMatchObject({capabilityEpoch:3,relays:['a','b']});
 });

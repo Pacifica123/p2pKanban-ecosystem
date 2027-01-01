@@ -141,6 +141,7 @@ pub async fn run(settings: std::sync::Arc<Settings>, db: PgPool) -> anyhow::Resu
     let node_author_public_key = transport.author_public_key();
     ensure_node_authorizations(&db, &node_author_public_key).await?;
     // A slow history queue must not block recovery publication.
+    tokio::spawn(wire::maintain(db.clone(),settings.clone(),transport.clone()));
     tokio::spawn(recovery::run(db.clone(), transport.clone()));
     let poll = Duration::from_millis(settings.transports.worker_poll_interval_ms.max(1_000));
     loop {
@@ -287,7 +288,7 @@ async fn publish_frozen_queue(pool: &PgPool, transport: &NostrTransport, limit: 
                 continue;
             }
             let key: String = row.try_get("board_key_base64")?;
-            match transport.publish_roaming_with_board_key(&event,&key).await {
+            match wire::ordinary(pool,transport,&event,&key).await {
                 Ok(receipt) => {
                     sqlx::query(&format!("update {table} set status='delivered',delivered_at=now(),nostr_event_id=$2,last_error=null where id=$1"))
                         .bind(id).bind(receipt.nostr_event_id).execute(pool).await?;
@@ -323,7 +324,7 @@ async fn publish_device_catalogs(pool:&PgPool,transport:&NostrTransport,settings
         "#).fetch_all(pool).await?;
         for row in rows {
             let recipient:String=row.try_get("author_public_key")?;
-            if recipient.len()!=64 {continue;}
+            if recipient.len()!=64 || recipient==transport.author_public_key() {continue;}
             let board_id:Uuid=row.try_get("board_id")?;let workspace_id:Uuid=row.try_get("workspace_id")?;
             let role:String=row.try_get("role")?;let user:Uuid=row.try_get("user_id")?;let owner:Uuid=row.try_get("owner_user_id")?;
             let mut payload=json!({"protocol":DEVICE_CATALOG_PROTOCOL,"workspaceId":workspace_id,
@@ -353,7 +354,7 @@ async fn publish_device_catalogs(pool:&PgPool,transport:&NostrTransport,settings
             }
             sqlx::query("insert into roaming_device_catalog_receipts(device_public_key,board_id,fingerprint,payload_json) values($1,$2,$3,$4) on conflict(device_public_key,board_id) do update set fingerprint=excluded.fingerprint,payload_json=excluded.payload_json,delivered=false,updated_at=now()")
               .bind(&recipient).bind(board_id).bind(&fingerprint).bind(&payload).execute(pool).await?;
-            match transport.publish_device_catalog(&recipient,&payload).await{
+            match wire::catalog(pool,transport,board_id,&recipient,&payload).await{
               Ok(receipt)=>{sqlx::query("update roaming_device_catalog_receipts set delivered=true,nostr_event_id=$3,last_error=null,updated_at=now() where device_public_key=$1 and board_id=$2 and fingerprint=$4")
                 .bind(&recipient).bind(board_id).bind(receipt.nostr_event_id).bind(&fingerprint).execute(pool).await?;},
               Err(error)=>{sqlx::query("update roaming_device_catalog_receipts set last_error=left($3,1000),updated_at=now() where device_public_key=$1 and board_id=$2")
@@ -561,7 +562,7 @@ async fn publish_baselines(pool: &PgPool, transport: &NostrTransport) {
             .fetch_all(pool).await?;
         for id in boards {
             let Some((event, key, fingerprint)) = freeze_baseline(pool,id).await? else { continue; };
-            match transport.publish_roaming_with_board_key(&event, &key).await {
+            match wire::ordinary(pool,transport,&event, &key).await {
                 Ok(_) => { sqlx::query("update roaming_board_baselines set delivered=true where board_id=$1 and fingerprint=$2 and event_json->>'eventId'=$3").bind(id).bind(&fingerprint).bind(&event.event_id).execute(pool).await?; },
                 Err(error) => tracing::debug!(%id,%error,"baseline remains pending"),
             }
@@ -611,7 +612,7 @@ async fn ingest_remote(pool: &PgPool, transport: &NostrTransport) {
             .try_get::<Option<String>, _>("board_key_base64")
             .ok()
             .flatten();
-        let transport = transport.clone();
+        let transport = wire::routes(pool,transport,board_id).await.map(|p|p.0).unwrap_or_else(|_|transport.clone());
         let concurrency = Arc::clone(&concurrency);
         fetches.spawn(async move {
             let _permit = concurrency.acquire_owned().await.ok();
@@ -2703,3 +2704,4 @@ mod p2_c_tests;
 
 #[path = "recovery.rs"]
 mod recovery;
+#[path="wire.rs"] pub(crate) mod wire;

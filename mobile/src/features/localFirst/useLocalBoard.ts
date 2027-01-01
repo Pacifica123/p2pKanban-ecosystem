@@ -9,7 +9,7 @@ import { loadJournal, projectForScreen, projectionKey, serializeReplica } from '
 import { useNetwork } from '../../app/NetworkProvider';
 import { isPrivateNodeOrigin } from '../../shared/api/nodeReach';
 import { prepareSnapshot } from './prepareSnapshot';
-import { ApiError, getApiNodeOrigin, isNetworkError } from '../../shared/api/client';
+import { apiRequest, ApiError, getApiNodeOrigin, isNetworkError } from '../../shared/api/client';
 import { startPullTrace, type PullTrace, type PullTrigger } from '../../shared/debug/pullTrace';
 import { logLine, trace, isJournalDebugMode } from '../../shared/errorReport/journal';
 import { SyncCanceledError, isSyncCanceled, throwIfCanceled, yieldToUi } from '../../shared/lib/uiBudget';
@@ -387,6 +387,7 @@ export function useLocalBoard(
     const began=Date.now();
     let attempt:number|undefined;
     let persist = 'not_started';
+    let directNote='';
     const finish=(reason:string)=>{
       if (signal.aborted) return;
       const view=snapshotRef.current;
@@ -403,7 +404,23 @@ export function useLocalBoard(
         if (!signal.aborted) setRecoveryNote('нет доступа к сверке');
         return;
       }
+      roamingCapabilityRef.current=cap;
       setRecoveryNote('идёт проверка');
+      if (['wifi','ethernet'].includes(networkRef.current) && isPrivateNodeOrigin(getApiNodeOrigin())) {
+        try {
+          const frames=await apiRequest<import('nostr-tools/pure').Event[]|null>('/sync/direct/'+boardId,{signal},{timeoutMs:3500});
+          if(frames && !signal.aborted){
+            const local=await recoverFromWriters(cap,snapshotRef.current,signal,id=>{attempt=id},frames);
+            persist=await reconcile(cap,signal);
+            if(!signal.aborted){
+              setProof(local);
+              directNote='LAN · '+(local.targets.every(d=>snapshotRef.current&&d===recoveryDigest(snapshotRef.current))?'версия узла совпала':'есть различия');
+              finish(directNote);
+            }
+          }
+        } catch {trace('recovery',()=> 'LAN недоступен или версия не принята');}
+      }
+      if(signal.aborted)return;
       setObservedAttempt(undefined);
       const result = await recoverFromWriters(cap,snapshotRef.current,signal,id=>{attempt=id;});
       persist = 'reconcile_failed';
@@ -422,14 +439,15 @@ export function useLocalBoard(
       }
       const view=snapshotRef.current;
       const digest=view && recoveryDigest(view);
-      finish(result.incomplete || !digest ? view ? 'доступна частичная копия' : 'неполные данные' :
-        result.targets.every(t=>t===digest) ? 'совпало с полученными копиями · свежесть неизвестна' : 'есть различия');
+      finish((directNote?'LAN и реле · ':'')+(result.incomplete || !digest ? view ? 'доступна частичная копия' : 'неполные данные' :
+        result.targets.every(t=>t===digest) ? 'совпало с полученными копиями · свежесть неизвестна' : 'есть различия'));
       if (!signal.aborted) setProof(previous =>
         previous && previous.oldest === result.oldest && previous.incomplete === result.incomplete &&
         previous.targets.length === result.targets.length &&
         previous.targets.every((value,index) => result.targets[index] === value)
           ? previous : result);
     } catch (error) {
+      if(directNote){finish(directNote+' · сверка реле не завершена');return;}
       finish(error instanceof RecoveryNoReply ? 'нет ответа реле' :
         error instanceof NoWriterHead ? 'нет копии автора' : 'сверка не завершена');
       if (!signal.aborted) setProof(previous => previous?.incomplete && !previous.targets.length
@@ -496,7 +514,7 @@ export function useLocalBoard(
     let failure: unknown = null;
     let attempt: PullTrace | undefined;
     try {
-      const installed = roamingCapabilityRef.current || await loadRoamingCapability(boardId);
+      const installed = await loadRoamingCapability(boardId) || roamingCapabilityRef.current;
       if (installed) {
         roamingCapabilityRef.current = installed;
         const mode = request.full || Date.now() - lastFullPullRef.current >= FULL_PULL_INTERVAL_MS
@@ -618,7 +636,7 @@ export function useLocalBoard(
         return null;
       });
       if (!next) return;
-      const capability = roamingCapabilityRef.current || await loadRoamingCapability(boardId);
+      const capability = await loadRoamingCapability(boardId) || roamingCapabilityRef.current;
       if (capability) {
         roamingCapabilityRef.current = capability;
         return; // Enrollment raced this REST pass; next flush uses the journal.
@@ -731,7 +749,7 @@ export function useLocalBoard(
     let failure: unknown = null;
 
     try {
-      const installed = roamingCapabilityRef.current || await loadRoamingCapability(boardId);
+      const installed = await loadRoamingCapability(boardId) || roamingCapabilityRef.current;
       if (!installed) {
         setSendError(null);
         await flushThroughNode(signal);
@@ -941,7 +959,7 @@ export function useLocalBoard(
       const allOperations = await loadOperationQueue();
       const nextOperations = [...allOperations, operation];
       const nextSnapshot = applyOperation(snapshotRef.current || currentSnapshot, operation);
-      const capability = roamingCapabilityRef.current || await loadRoamingCapability(boardId);
+      const capability = await loadRoamingCapability(boardId) || roamingCapabilityRef.current;
       if (capability && canPublishThroughRoaming(operation)) {
         await commitLocalOperation(capability, operation, nextSnapshot, snapshotRef.current || currentSnapshot);
       }

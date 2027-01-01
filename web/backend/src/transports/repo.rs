@@ -193,6 +193,7 @@ pub async fn mark_delivered(
         update sync_transport_outbox
         set
           status = 'delivered',
+          signed_frame = null, accepted_urls = '{}',
           lease_until = null,
           remote_event_id = $2,
           last_error = null,

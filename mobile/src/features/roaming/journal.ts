@@ -19,6 +19,7 @@ export interface ReplicaJournal {
     // Absent on Lab <=38. Counts describe the signed goal, never the UI cache.
     goal?: {ref_id:string; columns:number; cards:number; facts:number};
   }>;
+  receipts?: Record<string,string[]>;
   wire?: Record<string, import("nostr-tools/pure").Event>;
   /** Nostr ids already verified, decrypted and merged: never verified again. */
   wireIds?: string[];

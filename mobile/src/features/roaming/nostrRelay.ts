@@ -1,3 +1,4 @@
+import { relaySocket, penalize } from './relayPool';
 import type { Event as NostrEvent, Filter } from 'nostr-tools';
 import { finalizeEvent, verifyEvent } from 'nostr-tools/pure';
 
@@ -22,6 +23,7 @@ function withRelay<T>(
   run: (socket: WebSocket, finish: (value: T) => void, fail: (reason: unknown, outcome?: PullOutcome) => void, progress: () => void) => void,
   observe?: (outcome: PullOutcome, frames: number, opened: boolean) => void,
   signal?: AbortSignal | null,
+  write=false,
 ) {
   return new Promise<T>((resolve, reject) => {
     throwIfCanceled(signal);
@@ -29,7 +31,7 @@ function withRelay<T>(
     let opened = false;
     let frames = 0;
     let socket: WebSocket;
-    try { socket = new WebSocket(url); } catch (error) {
+    try { socket = relaySocket(url,write); } catch (error) {
       observe?.('socket_error', 0, false);
       reject(error);
       return;
@@ -110,13 +112,13 @@ async function publishOne(url: string, event: NostrEvent) {
         }
         if (frame[0] !== 'OK' || frame[1] !== event.id) return;
         if (frame[2] === true) finish(url);
-        else fail(new Error(`Релей ${url} отклонил событие (OK=false, ${relayReason(frame[3])}).`));
+        else { penalize(url,relayReason(frame[3])); fail(new Error(`Релей ${url} отклонил событие (OK=false, ${relayReason(frame[3])}).`)); }
       } catch (error) {
         fail(new Error('Ошибка обработки сообщения реле.'));
       }
     };
     socket.send(JSON.stringify(['EVENT', event]));
-  });
+  },undefined,undefined,true);
 }
 
 function matchesFilter(event: NostrEvent, filter: Filter) {
@@ -201,7 +203,7 @@ export async function fetchOne(url: string, filter: Filter, attempt?: PullTrace,
 
 // A conventional NIP-01 limit is a request hint, not a server coverage promise.
 export const BOARD_PAGE_LIMIT = 250;
-export const BOARD_MAX_PAGES = 12;
+export const BOARD_MAX_PAGES = 4;
 export const BOARD_PAGE_BUDGET_MS = 60_000;
 // Unverified wire copies may share a claimed id, signature and content while
 // differing in a signed field. Only collapse genuinely identical wire tuples.
@@ -354,19 +356,22 @@ export async function publishToRelays(
   relays: string[],
   event: NostrEvent,
   minimumAcks: number,
+  previous: string[] = [],
+  remember?: (accepted:string[])=>Promise<void>,
 ) {
   // Count distinct relay endpoints, never duplicate URLs or an empty quorum.
-  relays = [...new Set(relays)];
+  relays = [...new Set(relays.map(url=>url.replace(/^(wss?:\/\/[^/]+)\/$/,'$1')))];
   if (!relays.length || !Number.isInteger(minimumAcks) || minimumAcks < 1 || minimumAcks > relays.length) {
     throw new Error('Некорректный набор relay или число обязательных подтверждений.');
   }
-  const settled = await Promise.allSettled(relays.map((relay) => publishOne(relay, event)));
+  const settled = await Promise.allSettled(relays.map((relay) => previous.includes(relay)?Promise.resolve(relay):publishOne(relay, event)));
   const acceptedRelays = settled.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
   const failedRelays = relays.filter((relay) => !acceptedRelays.includes(relay));
   trace('relay', () => `отправка ${event.id.slice(0, 12)}: OK ${acceptedRelays.length} из ${relays.length} настроенных, нужно ${minimumAcks}`
     + settled.flatMap((result, index) => result.status === 'rejected'
       ? [`; ${relays[index]}: ${result.reason instanceof Error ? result.reason.message : 'ошибка WebSocket'}`] : []).join(''));
   if (acceptedRelays.length < minimumAcks) {
+    if (acceptedRelays.some(u=>!previous.includes(u))) await remember?.(acceptedRelays);
     throw new Error(
       `Подтверждения реле · ${acceptedRelays.length} из ${minimumAcks}. Повторим отправку.${acceptedRelays.length ? ' Правка уже может быть видна на других устройствах.' : ''}`,
     );
@@ -446,7 +451,7 @@ export async function fetchTagged(relays: string[], filter: Filter, options: Rel
 
 /** Publish to every relay; the caller decides what quorum means. */
 export async function publishEach(relays: string[], event: NostrEvent) {
-  relays = [...new Set(relays)];
+  relays = [...new Set(relays.map(url=>url.replace(/^(wss?:\/\/[^/]+)\/$/,'$1')))];
   const settled = await Promise.allSettled(relays.map(relay => publishOne(relay, event)));
   const accepted = settled.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
   const errors = settled.flatMap((r, i) => r.status === 'rejected' ? [`${relays[i]}: ${r.reason instanceof Error ? r.reason.message : 'ошибка WebSocket'}`] : []);

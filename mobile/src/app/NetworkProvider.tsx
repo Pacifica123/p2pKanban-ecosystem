@@ -1,3 +1,5 @@
+import { AppState } from 'react-native';
+import { changeNetwork } from '../features/roaming/relayPool';
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import { onlineManager } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
@@ -16,7 +18,10 @@ const NetworkContext = createContext<NetworkContextValue>({
   networkType: 'unknown',
 });
 
-function connected(value: { isConnected: boolean | null; isInternetReachable: boolean | null }) {
+function connected(value: {
+  isConnected: boolean | null;
+  isInternetReachable: boolean | null;
+}) {
   // Internet probes do not determine LAN or relay reachability.
   return value.isConnected !== false;
 }
@@ -30,10 +35,31 @@ function noteNetwork(type: string, online: boolean) {
   const text = `сеть: ${type}, ${online ? 'есть подключение' : 'нет подключения'}`;
   if (text === lastLogged) return;
   lastLogged = text;
+  changeNetwork();
+  if (online)
+    void import('../features/ring/service')
+      .then((m) => m.refreshRingRoutes())
+      .catch(() => {});
   logLine('info', 'net', text);
 }
 
 export function NetworkProvider({ children }: PropsWithChildren) {
+  useEffect(() => {
+    const refresh = () => {
+      if (AppState.currentState === 'active')
+        void import('../features/ring/service')
+          .then((m) => m.refreshRingRoutes())
+          .catch(() => {});
+    };
+    const timer = setInterval(refresh, 300000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, []);
   const [isOnline, setOnline] = useState(true);
   const [networkType, setNetworkType] = useState('unknown');
 
@@ -50,8 +76,13 @@ export function NetworkProvider({ children }: PropsWithChildren) {
     return unsubscribe;
   }, []);
 
-  const value = useMemo(() => ({ isOnline, networkType }), [isOnline, networkType]);
-  return <NetworkContext.Provider value={value}>{children}</NetworkContext.Provider>;
+  const value = useMemo(
+    () => ({ isOnline, networkType }),
+    [isOnline, networkType],
+  );
+  return (
+    <NetworkContext.Provider value={value}>{children}</NetworkContext.Provider>
+  );
 }
 
 export function useNetwork() {

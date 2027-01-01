@@ -208,6 +208,9 @@ function eventForCard(input: {
   };
 }
 
+import { apiRequest as directRequest, getApiNodeOrigin as directOrigin } from '../../shared/api/client';
+import { isPrivateNodeOrigin as privateOrigin, onLocalNetwork } from '../../shared/api/nodeReach';
+const directSent=new Set<string>();
 export async function publishEvent(
   capability: RoamingCapability,
   event: RoamingBoardEvent,
@@ -215,8 +218,10 @@ export async function publishEvent(
   const boardKey = validateCapability(capability);
   const { secretKey } = await identity();
   if(capability.delegationChain?.length)event={...event,payload:{...event.payload,_deviceDelegation:capability.delegationChain}};
+  let previous:string[]=[];
   const nostr = await serializeReplica(async () => {
     const journal = await loadJournal(capability, null);
+    previous=journal.receipts?.[event.eventId]??[];
     if (journal.wire?.[event.eventId]) return journal.wire[event.eventId]!;
     const wire = createSignedNostrEvent({secretKey, kind: capability.eventKind,
       boardTag: capability.boardTag,
@@ -227,10 +232,19 @@ export async function publishEvent(
     }
     return wire;
   });
+  if(onLocalNetwork()&&privateOrigin(directOrigin())&&!directSent.has(nostr.id)){
+    void directRequest<boolean>('/sync/direct/'+capability.boardId,{method:'POST',body:JSON.stringify(nostr)},{timeoutMs:3500})
+      .then(ok=>{if(ok){if(directSent.size>=512)directSent.clear();directSent.add(nostr.id)}}).catch(()=>{});
+  }
   const result = await publishToRelays(
     capability.relays,
     nostr,
-    capability.minimumRelayAcks,
+    capability.minimumRelayAcks,previous,async accepted=>serializeReplica(async()=>{
+      const journal=await loadJournal(capability,null);
+      if(journal.wire?.[event.eventId]?.id!==nostr.id)return;
+      journal.receipts={...journal.receipts,[event.eventId]:accepted};
+      await saveJournal(capability.boardId,journal);
+    }),
   );
   return { eventId: event.eventId, ...result };
 }
@@ -397,6 +411,7 @@ export async function flushReplicaJournal(capability: RoamingCapability, signal?
     await serializeReplica(async () => {
       const journal = await loadJournal(capability, null);
       journal.pending = journal.pending.filter(id => id !== event.eventId);
+      delete journal.receipts?.[event.eventId];
       await saveJournal(capability.boardId, journal);
     });
   }

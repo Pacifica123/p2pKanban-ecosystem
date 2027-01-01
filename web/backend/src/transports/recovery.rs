@@ -85,6 +85,7 @@ async fn publish(
     }
     let key: String = row.try_get("board_key_base64")?;
     let digest: [u8; 32] = Sha256::new()
+        .chain_update(transport.author_public_key())
         .chain_update(key.as_bytes())
         .chain_update(epoch.to_be_bytes())
         .chain_update(serde_json::to_vec(&payload)?)
@@ -102,30 +103,51 @@ async fn publish(
             ref_id=%old.ref_id, columns, cards, reason="unchanged", "board-recovery/1 skipped");
         return Ok(());
     }
-    let seq: i64 = sqlx::query_scalar("select allocate_roaming_replica_seq($1)")
-        .bind(replica)
-        .fetch_one(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    let envelope = RoamingBoardEvent {
-        protocol_version: ROAMING_PROTOCOL_VERSION.into(),
-        event_id: Uuid::now_v7().to_string(),
-        workspace_id: row.try_get::<Uuid, _>("workspace_id")?.to_string(),
-        board_id: id.to_string(),
-        capability_epoch: epoch,
-        replica_id: replica.to_string(),
-        replica_seq: seq,
-        logical_clock: 1,
-        entity_type: "board".into(),
-        entity_id: id.to_string(),
-        operation: "board.recovery/1".into(),
-        field_mask: vec![],
-        payload,
-        occurred_at: chrono_fallback_timestamp(),
+    let signature = format!("{:x}", Sha256::digest(digest));
+    let packet = match wire::load(&mut tx, id, "recovery", &signature).await? {
+        Some(p) => {
+            sqlx::query(
+                "update roaming_wire set generation=$2 where board_id=$1 and slot='recovery'",
+            )
+            .bind(id)
+            .bind(generation)
+            .execute(&mut *tx)
+            .await?;
+            p
+        }
+        None => {
+            let seq: i64 = sqlx::query_scalar("select allocate_roaming_replica_seq($1)")
+                .bind(replica)
+                .fetch_one(&mut *tx)
+                .await?;
+            let envelope = RoamingBoardEvent {
+                protocol_version: ROAMING_PROTOCOL_VERSION.into(),
+                event_id: Uuid::now_v7().to_string(),
+                workspace_id: row.try_get::<Uuid, _>("workspace_id")?.to_string(),
+                board_id: id.to_string(),
+                capability_epoch: epoch,
+                replica_id: replica.to_string(),
+                replica_seq: seq,
+                logical_clock: 1,
+                entity_type: "board".into(),
+                entity_id: id.to_string(),
+                operation: "board.recovery/1".into(),
+                field_mask: vec![],
+                payload,
+                occurred_at: chrono_fallback_timestamp(),
+            };
+
+            wire::store(
+                &mut tx, id, "recovery", signature, generation, &envelope, transport, &key,
+            )
+            .await?
+        }
     };
+    tx.commit().await?;
+    let seq = packet.seq;
     let sending = Instant::now();
-    let ref_id = alias(&envelope.event_id);
-    let report = match transport.publish_recovery_report(&envelope, &key).await {
+    let ref_id = alias(&packet.ref_id);
+    let report = match wire::dispatch(pool, transport, id, "recovery", packet).await {
         Ok(report) => report,
         Err(error) => {
             let detail = error.downcast_ref::<p2p_kanban_nostr_transport::RecoveryFailure>();
@@ -147,9 +169,9 @@ async fn publish(
     // Never acknowledge edits committed while pages were in flight.
     sqlx::query(
         "update recovery_publications set confirmed=$2, head=$3, seq=$4,
-        published_epoch=$5, published_at=clock_timestamp(), attempts=0,
+        published_epoch=$5, published_at=case when seq=$4 and published_at is not null then published_at else clock_timestamp() end, attempts=0,
         last_error=null, due_at=clock_timestamp()+interval '1 second'
-        where board_id=$1 and confirmed <= $2 and (seq is null or seq<$4)",
+        where board_id=$1 and confirmed <= $2 and (seq is null or seq<=$4)",
     )
     .bind(id)
     .bind(generation)

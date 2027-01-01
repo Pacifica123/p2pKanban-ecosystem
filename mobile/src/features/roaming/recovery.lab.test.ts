@@ -75,6 +75,18 @@ lab('cached Android runtime over loopback, original stream absent, writer stoppe
   expect(await loadJournal(cap,null)).toEqual(before);
   setJournalDebugMode(true);
   const begin=Date.now();
+  const direct=JSON.parse(fs.readFileSync(path,'utf8')).direct;
+  const forged=JSON.parse(JSON.stringify(direct));
+  forged[0].content='tampered';
+  const offline={...cap,relays:[]};
+  await expect(recoverFromWriters(offline,old,undefined,undefined,forged)).rejects.toThrow();
+  await expect(recoverFromWriters(offline,old,undefined,undefined,direct.slice(1))).rejects.toThrow();
+  expect(await loadJournal(cap,null)).toEqual(before);
+  const lan=await recoverFromWriters(offline,old,undefined,undefined,direct);
+  expect(lan.targets).toEqual([recoveryDigest(end.payload.snapshot)]);
+  expect((await loadJournal(cap,null)).pending).toEqual([local.eventId]);
+  console.log('Direct signed pages restored with zero relays, pending edit kept');
+  await saveJournal(boardId,before);
   const result=await recoverFromWriters(cap,old);
   const view=(await recoverLocalReplica(cap,null))!;
   const after=await loadJournal(cap,null);
@@ -121,6 +133,7 @@ lab('cached Android runtime over loopback, original stream absent, writer stoppe
   console.log('Tampered page, missing page, outsider, wrong epoch, colliding ID, newer local title and retained pending IDs checked');
   await saveJournal(boardId,after);
   await flushReplicaJournal(cap);
+  fs.writeFileSync(path+'.signed',JSON.stringify((await loadJournal(cap,null)).wire![local.eventId]));
   const replay=(await pullRoamingBoard(cap,null)).snapshot!;
   expect(recoveryDigest(replay)).toBe(recoveryDigest(view));
   expect((await loadJournal(cap,null)).pending).toEqual([]);

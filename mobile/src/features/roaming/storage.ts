@@ -37,6 +37,11 @@ async function writeRoamingCapability(capability: RoamingCapability) {
       && (capability.boardKey !== previous.boardKey || capability.boardTag !== previous.boardTag)) {
     throw new Error('Ключ доски изменился без нового поколения доступа.');
   }
+  if(previous && previous.capabilityEpoch===capability.capabilityEpoch && Array.isArray(previous.relays) && Array.isArray(capability.relays)){
+    const relays=[...new Set([...previous.relays,...capability.relays])].slice(0,16);
+    capability={...capability,relays,minimumRelayAcks:Math.max(previous.minimumRelayAcks??1,capability.minimumRelayAcks??1)};
+    if(capability.minimumRelayAcks>relays.length)throw new Error('Недостаточно адресов для подтверждения.');
+  }
   const previousChannel = await loadRoamingCatalogChannel();
   const channel: RoamingCatalogChannel = {
     relays: [...new Set([...(previousChannel?.relays || []), ...(capability.relays || [])])],
@@ -144,4 +149,15 @@ export async function listRoamingCapabilities() {
   try { ids = raw ? JSON.parse(raw) : []; } catch { ids = []; }
   const values = await Promise.all(ids.map(loadRoamingCapability));
   return values.filter((value): value is RoamingCapability => Boolean(value));
+}
+
+// Re-read under the capability write queue. A concurrent permission change must win.
+export function updateRoutes(candidate:RoamingCapability){
+ const run=capabilityWrites.then(async()=>{
+   const current=await loadRoamingCapability(candidate.boardId);
+   if(!current||current.workspaceId!==candidate.workspaceId||current.capabilityEpoch!==candidate.capabilityEpoch||current.boardKey!==candidate.boardKey)return;
+   await writeRoamingCapability({...current,relays:candidate.relays,minimumRelayAcks:candidate.minimumRelayAcks});
+ });
+ capabilityWrites=run.catch(()=>undefined);
+ return run;
 }

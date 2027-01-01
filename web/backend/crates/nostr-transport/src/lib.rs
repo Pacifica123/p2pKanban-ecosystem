@@ -1,3 +1,4 @@
+mod stable;
 pub mod device_link;
 pub mod rendezvous;
 pub mod ring;
@@ -401,6 +402,7 @@ impl NostrCodec {
 
 #[derive(Clone)]
 pub struct NostrTransport {
+    shared: std::sync::Arc<stable::Shared>,
     client: Client,
     keys: Keys,
     codec: NostrCodec,
@@ -424,6 +426,7 @@ impl NostrTransport {
         Ok(Self {
             client,
             keys,
+            shared: Default::default(),
             codec: NostrCodec::new(config.master_key.clone())?,
             config,
         })

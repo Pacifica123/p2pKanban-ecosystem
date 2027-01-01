@@ -1,7 +1,7 @@
 import {mergeStructure,readStructure} from './structure';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
-import type { Event } from 'nostr-tools/pure';
+import { verifyEvent, type Event } from 'nostr-tools/pure';
 import { throwIfCanceled, UI_SLICE_MS, yieldToUi } from '../../shared/lib/uiBudget';
 import type { LocalBoardSnapshot } from '../localFirst/model';
 import { defaultBoardAppearance } from '../appearance/boardTheme';
@@ -83,7 +83,7 @@ function canonical(x: unknown): string {
   return '{' + Object.keys(fields).sort().map(k => JSON.stringify(k)+':'+canonical(fields[k])).join(',') + '}';
 }
 
-async function unpack(head: Event, cap: RoamingCapability, signal: AbortSignal|undefined, mark: RecoveryMark) {
+async function unpack(head: Event, cap: RoamingCapability, signal: AbortSignal|undefined, mark: RecoveryMark, direct?: Event[]) {
   const {v,ids} = JSON.parse(head.content) as {v:number;ids:string[]};
   if (v !== 1 || !Array.isArray(ids) || !ids.length || ids.length > 128 ||
     new Set(ids).size !== ids.length || !ids.every(id => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id))) throw fail();
@@ -96,7 +96,7 @@ async function unpack(head: Event, cap: RoamingCapability, signal: AbortSignal|u
     // require strict progress on each round.
     while (missing.length) {
       throwIfCanceled(signal);
-      const received = await fetchRecoveryRecords(cap.relays, {
+      const received = direct ? direct.filter(p=>missing.includes(p.id)) : await fetchRecoveryRecords(cap.relays, {
         kinds:[cap.eventKind],authors:[head.pubkey],ids:missing,'#d':[cap.boardTag+'.r1.p'],limit:missing.length,
       },signal,mark);
       for (const page of received) pages.set(page.id,page.content);
@@ -118,7 +118,7 @@ export const recoveryAlias = (value:string) => bytesToHex(sha256(utf8ToBytes(val
 let serial = 0;
 export class NoWriterHead extends Error {}
 
-export async function recoverFromWriters(cap: RoamingCapability, current: LocalBoardSnapshot|null, signal?: AbortSignal, onAttempt?:(id:number)=>void) {
+export async function recoverFromWriters(cap: RoamingCapability, current: LocalBoardSnapshot|null, signal?: AbortSignal, onAttempt?:(id:number)=>void,direct?: Event[]) {
   const attempt = ++serial;
   const start = Date.now();
   onAttempt?.(attempt);
@@ -126,7 +126,7 @@ export async function recoverFromWriters(cap: RoamingCapability, current: LocalB
   const mark: RecoveryMark = (stage,counts) => trace('recovery',()=>JSON.stringify({...scope,stage,...counts}));
   mark('start',{relays:cap.relays.length,columns:current?.columns.length ?? 0});
   try {
-    const result = await collectWriters(cap,current,signal,mark);
+    const result = await collectWriters(cap,current,signal,mark,direct);
     logLine(result.incomplete?'warn':'info','recovery',JSON.stringify({...scope,ms:Date.now()-start,
       outcome:result.incomplete?'partial':'read',writers:result.targets.length}));
     return result;
@@ -163,7 +163,7 @@ async function inspectLegacy(head:Event, cap:RoamingCapability, known:{seq:numbe
   }
 }
 
-async function collectWriters(cap: RoamingCapability, current: LocalBoardSnapshot|null, signal: AbortSignal|undefined, record:RecoveryMark) {
+async function collectWriters(cap: RoamingCapability, current: LocalBoardSnapshot|null, signal: AbortSignal|undefined, record:RecoveryMark,direct?:Event[]) {
   const mark = record;
   if (deriveBoardTag(decodeBoardKey(cap.boardKey),cap.boardId) !== cap.boardTag ||
     cap.protocolVersion !== ROAMING_PROTOCOL_VERSION || cap.formatVersion !== 1 || !positive(cap.capabilityEpoch)) throw fail();
@@ -173,7 +173,19 @@ async function collectWriters(cap: RoamingCapability, current: LocalBoardSnapsho
   const authors=[...writers].filter(k=>/^[a-f0-9]{64}$/.test(k));
   const heads:Event[]=[];
   let unavailable=0;
-  for(let offset=0;offset<authors.length;offset+=3) {
+  if(direct){
+    if(!Array.isArray(direct)||direct.length<2||direct.length>129)throw fail();
+    const head=direct[direct.length-1]!;
+    if(!writers.has(head.pubkey))throw fail();
+    for(const frame of direct){
+      throwIfCanceled(signal);
+      const tag=cap.boardTag+(frame===head?'.r1':'.r1.p');
+      if(frame.kind!==cap.eventKind||frame.pubkey!==head.pubkey||frame.content.length>32768||
+         frame.tags.find(t=>t[0]==='d')?.[1]!==tag||!verifyEvent(frame))throw fail();
+      await yieldToUi();
+    }
+    heads.push(head);
+  } else for(let offset=0;offset<authors.length;offset+=3) {
     throwIfCanceled(signal);
     await Promise.all(authors.slice(offset,offset+3).map(async author=>{
       const scoped:RecoveryMark=(stage,fields)=>mark(stage,{...fields,author:recoveryAlias(author)});
@@ -212,14 +224,14 @@ async function collectWriters(cap: RoamingCapability, current: LocalBoardSnapsho
         targets.push(known.digest);
         // Only a debug export needs the missing dimensions on pre-r107 journals.
         // Never block a current writer, replace a goal or replay facts for this read.
-        if (!known.goal && isJournalDebugMode() && allowInspection(head.id)) {
+        if (!direct && !known.goal && isJournalDebugMode() && allowInspection(head.id)) {
           legacyReads.add(head.id);
           void inspectLegacy(head,cap,known,signal,mark);
         }
         continue;
       }
       stage='manifest-pages-validate';
-      const {bundle,facts,goal,digest} = await unpack(head,cap,signal,mark);
+      const {bundle,facts,goal,digest} = await unpack(head,cap,signal,mark,direct);
       const dimensions = {ref_id:recoveryAlias(bundle.eventId),columns:goal.columns.length,cards:goal.cards.length,facts:facts.length};
       mark('validated',{seq:bundle.replicaSeq,...dimensions});
       stage='merge';

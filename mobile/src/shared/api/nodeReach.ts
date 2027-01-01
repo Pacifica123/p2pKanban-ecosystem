@@ -33,6 +33,7 @@ export function isPrivateNodeOrigin(origin: string | null) {
 }
 
 let networkType = 'unknown';
+export function onLocalNetwork(){return networkType==='wifi'||networkType==='ethernet';}
 let silentSince = 0;
 let silentUntil = 0;
 let silentCount = 0;

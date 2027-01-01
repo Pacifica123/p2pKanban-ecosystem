@@ -13,9 +13,9 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 47,
-        "comments": 264,
-        "checklists": 77,
+        "cards": 48,
+        "comments": 265,
+        "checklists": 78,
         "attachments": 0
       },
       "includesActivityHistory": false,
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2027-01-01T08:30:00Z",
+    "generatedAt": "2027-01-01T13:00:00Z",
     "selfHosted": true,
-    "boardRevision": 108,
-    "lastPatchId": "2027-01-01-ecosystem-v4-publication",
+    "boardRevision": 109,
+    "lastPatchId": "2027-01-01-ecosystem-v4-transport",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -587,6 +587,16 @@
         "description": "Установку и проверку на реальном узле провести без сброса реплики. См. docs/ecosystem/v4/r108.md.",
         "priority": "medium",
         "position": 35840,
+        "archivedAt": null
+      },
+      {
+        "id": "577150a7-6d0e-5bdb-af9f-c5eccf354b2c",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "r109 · доставка, резервные реле и обмен по LAN",
+        "description": "Установку и проверку на реальном узле провести без сброса реплики. См. docs/ecosystem/v4/r109.md.",
+        "priority": "medium",
+        "position": 36864,
         "archivedAt": null
       }
     ],
@@ -1193,6 +1203,10 @@
       {
         "cardId": "e8653973-9cf8-58bf-a6db-1f0729be2a4d",
         "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      },
+      {
+        "cardId": "577150a7-6d0e-5bdb-af9f-c5eccf354b2c",
+        "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
       }
     ],
     "checklists": [
@@ -1656,6 +1670,12 @@
         "id": "2ac2af71-841e-55ee-8f17-307baf5304a4",
         "cardId": "e8653973-9cf8-58bf-a6db-1f0729be2a4d",
         "position": 88000,
+        "title": "Приёмка на хосте"
+      },
+      {
+        "id": "b7803e81-f99e-512a-b02d-8f6f7f909b72",
+        "cardId": "577150a7-6d0e-5bdb-af9f-c5eccf354b2c",
+        "position": 89000,
         "title": "Приёмка на хосте"
       }
     ],
@@ -4179,6 +4199,27 @@
         "isDone": false,
         "checklistId": "2ac2af71-841e-55ee-8f17-307baf5304a4",
         "position": 3072
+      },
+      {
+        "id": "3b5f1a64-c76d-5f11-b5bf-8eb97fe20f83",
+        "title": "Обновить Web, собрать Lab 41 и установить поверх 40",
+        "isDone": false,
+        "checklistId": "b7803e81-f99e-512a-b02d-8f6f7f909b72",
+        "position": 1024
+      },
+      {
+        "id": "d42f0836-a78f-5d0d-ad0d-5f6746e33f3e",
+        "title": "Проверить 1 из 2, восстановление после рестарта и догоняющее резервирование",
+        "isDone": false,
+        "checklistId": "b7803e81-f99e-512a-b02d-8f6f7f909b72",
+        "position": 2048
+      },
+      {
+        "id": "4de677ea-ef37-5f9c-85f7-394901d8eed5",
+        "title": "Без сброса проверить LAN, затем по мобильной сети 4 колонки, 5 карточек и правку v3",
+        "isDone": false,
+        "checklistId": "b7803e81-f99e-512a-b02d-8f6f7f909b72",
+        "position": 3072
       }
     ],
     "comments": [
@@ -5765,6 +5806,12 @@
         "cardId": "e8653973-9cf8-58bf-a6db-1f0729be2a4d",
         "createdAt": "2027-01-01T08:30:00Z",
         "body": "patch 2027-01-01-ecosystem-v4-publication. PostgreSQL хранит поколение и подтверждение. Lab 40 собирается на хосте командой bash build.sh. Полевой пункт «Устаревшее» открыт."
+      },
+      {
+        "id": "8f254262-2188-534c-97ff-a6c393c27e77",
+        "cardId": "577150a7-6d0e-5bdb-af9f-c5eccf354b2c",
+        "createdAt": "2027-01-01T13:00:00Z",
+        "body": "patch 2027-01-01-ecosystem-v4-transport. Подписанные страницы и квитанции сохраняются по адресам. Lab 41 собирается на хосте командой bash build.sh. Полевой пункт «Устаревшее» открыт."
       }
     ],
     "boardAppearanceSettings": [],

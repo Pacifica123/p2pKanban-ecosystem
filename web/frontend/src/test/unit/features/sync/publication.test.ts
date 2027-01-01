@@ -12,6 +12,7 @@ it('does not present a previous receipt as proof of the current publication', ()
     at: '2027-01-01T10:00:00Z',
   };
   expect(describePublication(ok)).toContain('подтвердили');
+  expect(describePublication({ ...ok, pending:true, copies:1, required:2, error:'quorum' })).toContain('1 из 2');
   expect(describePublication({ ...ok, pending: true })).toContain('ожидает');
   expect(describePublication({ ...ok, head: null })).toContain('ожидает');
   expect(describePublication({ ...ok, error: 'quorum' })).toContain('Недостаточно');

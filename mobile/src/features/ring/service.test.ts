@@ -5,7 +5,7 @@
  */
 import { generateSecretKey, getPublicKey, type Event } from 'nostr-tools/pure';
 
-import { b64url, KEYRING, makeEntry, foldRing, type KeyringItem } from './protocol';
+import { b64url, KEYRING, RING, sealedEvent, makeEntry, foldRing, type KeyringItem } from './protocol';
 import { confirmCode, mailboxEvents, newQr, openMailbox, qrEncode, sessionId, sponsorReview, verifyWelcome, type Qr } from './rendezvous';
 
 const MOCK_RELAYS = ['wss://a.example', 'wss://b.example'];
@@ -29,6 +29,11 @@ jest.mock('../../shared/storage/storage', () => ({
 jest.mock('../roaming/storage', () => ({
   getOrCreateRoamingDeviceSecret: async () => mockPhoneKey,
   listRoamingCapabilities: async () => mockCapabilities,
+  updateRoutes: async (candidate:any) => {
+    const cap=mockCapabilities.find(c=>c.boardId===candidate.boardId);
+    cap.relays=candidate.relays;
+    cap.minimumRelayAcks=candidate.minimumRelayAcks;
+  },
   loadRoamingCatalogChannel: async () => ({ relays: MOCK_RELAYS }),
 }));
 jest.mock('../roaming/service', () => ({ installRoamingCapability: async (c: unknown) => { mockCapabilities.push(c); } }));
@@ -116,6 +121,22 @@ describe('invite QR: the phone joins the node ring', () => {
     expect(mockCapabilities[0]).toMatchObject({ boardId: 'board-1', workspaceId: 'space-1', writerPublicKeys: expect.arrayContaining([laptop.pub, phone]) });
     expect((mockMemory.get('workspaces') as { id: string; name: string }[]).map(w => w.name)).toEqual(['Дом']);
     expect(mockMemory.get('ring/writers')).toEqual(expect.arrayContaining([laptop.pub, phone]));
+    // Web changes the signed ring while the phone is away. Only the envelope
+    // remains in the relay when it reconnects. An outsider cannot extend routes.
+    const prior=JSON.parse(JSON.stringify(mockCapabilities[0]));
+    const urls=[...MOCK_RELAYS,'wss://relay.nostr.net'];
+    const send=(key:Uint8Array)=>{
+      const edit=makeEntry(key,{type:'relays',accountId:state.accountId,parents:view.state!.heads,relays:{urls,minAcks:1}},now());
+      mockRelay.push(sealedEvent(key,'ring-log',state.accountId,[phone],{
+        protocol:RING,accountId:state.accountId,entries:[edit]},now(),random));
+    };
+    send(generateSecretKey());
+    await ring.refreshRingRoutes();
+    expect(mockCapabilities).toEqual([prior]);
+    send(laptop.key);
+    await ring.refreshRingRoutes();
+    expect(mockCapabilities).toEqual([{...prior,relays:urls,minimumRelayAcks:2}]);
+    expect((await ring.loadRing()).state!.relays?.urls).toEqual(urls);
     // The phone published its sealed copies under the account tag.
     expect(mockRelay.filter(e => e.pubkey === phone && e.kind >= 31990 && e.kind <= 31992)).toHaveLength(3);
   });

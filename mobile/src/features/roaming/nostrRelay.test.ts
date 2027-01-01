@@ -45,3 +45,17 @@ test('a relay cannot inject a valid signed event belonging to a different board'
   };
   await expect(fetchFromRelays({relays:['r1'],kind:1979,boardTag:'board'})).resolves.toMatchObject({events:[intended],relayCount:1,skipped:0,coverage:'unproven'});
 });
+
+test('partial OK is retained across retries and aliases never form a quorum',async()=>{
+ const e=event();
+ const urls=['wss://a.test','wss://b.test'];
+ let saved:string[]=[];
+ let attempt=0;
+ behavior=(s,f)=>s.receive(['OK',f[1].id,!!attempt||s.url===urls[0],'']);
+ await expect(publishToRelays(urls,e,2,[],async ok=>{saved=ok})).rejects.toThrow();
+ expect(saved).toEqual([urls[0]]);
+ attempt++;
+ expect((await publishToRelays(urls,e,2,saved)).acceptedRelays).toEqual(urls);
+ expect(sockets.map(s=>s.url)).toEqual([...urls,urls[1]]);
+ await expect(publishToRelays(['wss://a.test','wss://a.test/'],e,2)).rejects.toThrow();
+});
