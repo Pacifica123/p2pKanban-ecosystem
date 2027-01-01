@@ -354,6 +354,12 @@ export function BoardScreen({ navigation, route }: Props) {
     () => orderedColumnsById(displayedCards, prioritySort),
     [displayedCards, prioritySort],
   );
+  // Ordinary card deltas can precede their column. Keep these cards
+  // accessible without inserting a synthetic column into the replica.
+  const unmapped = useMemo(() => {
+    const ids = new Set(columns.map((c) => c.id));
+    return displayedCards.filter((c) => !ids.has(c.columnId));
+  }, [columns, displayedCards]);
   const selectedCard = useMemo(
     () => selectedCardId == null ? null : snapshot?.cards.find((card) => card.id === selectedCardId) || null,
     [selectedCardId, snapshot?.cards],
@@ -629,7 +635,7 @@ export function BoardScreen({ navigation, route }: Props) {
     syncTone = 'warning';
   } else if (runtime.syncMode === 'roaming') {
     const status = runtime.recoveryNote === 'идёт проверка' ? 'checking' : runtime.recoveryStatus;
-    syncText = status === 'matched' ? `Название доски, колонки, поля карточек и чек-листы совпали. Комментарии, метки и оформление не сверялись. ${runtime.oldestWriterAt ? 'Самая ранняя отметка автора ' + new Date(runtime.oldestWriterAt * 1000).toLocaleString() : 'Дата копии неизвестна'}. Актуальность не гарантирована.`
+    syncText = status === 'matched' ? `Поля совпали с полученными копиями. Свежесть версии на ПК неизвестна. Комментарии, метки и оформление не сверялись. ${runtime.oldestWriterAt ? 'Самая ранняя отметка автора ' + new Date(runtime.oldestWriterAt * 1000).toLocaleString() : 'Дата копии неизвестна'}.`
       : status === 'checking' ? 'Проверяем содержимое доски'
       : status === 'different' ? 'Есть различия с полученной копией · повторим сверку'
       : 'Недостаточно данных для сверки · повторим автоматически';
@@ -741,6 +747,15 @@ export function BoardScreen({ navigation, route }: Props) {
         </> : <Text style={{color:colors.muted}}>Только чтение · гостевой доступ</Text>}
       </FormModal>
 
+      {unmapped.length ? <View style={{maxHeight:150,paddingHorizontal:12}}>
+        <Text style={{color:boardPalette.text}}>Ждут загрузки колонок · {unmapped.length}</Text>
+        <ScrollView nestedScrollEnabled>
+          {unmapped.map(card=><Pressable key={card.id} accessibilityRole="button"
+            style={{paddingVertical:8}} onPress={()=>setSelectedCardId(card.id)}>
+            <Text style={{color:boardPalette.text}}>{card.title}</Text>
+          </Pressable>)}
+        </ScrollView>
+      </View> : null}
       {!columns.length ? (
         <StateView
           title="На доске нет колонок"

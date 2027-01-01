@@ -13,9 +13,9 @@
         "workspaces": 1,
         "boards": 1,
         "columns": 8,
-        "cards": 46,
-        "comments": 263,
-        "checklists": 76,
+        "cards": 47,
+        "comments": 264,
+        "checklists": 77,
         "attachments": 0
       },
       "includesActivityHistory": false,
@@ -30,10 +30,10 @@
     "boardId": "01a10d38-f902-7665-8612-3e74278ceafa"
   },
   "origin": {
-    "generatedAt": "2026-12-30T13:05:00Z",
+    "generatedAt": "2027-01-01T08:30:00Z",
     "selfHosted": true,
-    "boardRevision": 107,
-    "lastPatchId": "2026-12-30-ecosystem-v4-recovery",
+    "boardRevision": 108,
+    "lastPatchId": "2027-01-01-ecosystem-v4-publication",
     "rules": "docs/ecosystem/development.md"
   },
   "includes": {
@@ -577,6 +577,16 @@
         "description": "На Lab поверх текущего профиля проверить открытие во время подготовки. Сопоставить публикацию Web с выбранным заголовком, записью и экраном Android. Проверка «Устаревшее» остаётся отдельным открытым пунктом. См. docs/ecosystem/v4/r107.md.",
         "priority": "medium",
         "position": 34816,
+        "archivedAt": null
+      },
+      {
+        "id": "e8653973-9cf8-58bf-a6db-1f0729be2a4d",
+        "boardId": "01a10d38-f902-7665-8612-3e74278ceafa",
+        "columnId": "01a10d38-f907-7a40-a58c-1e2a69cbe66c",
+        "title": "r108 · очередь публикаций, структура и локальный выпуск Lab",
+        "description": "Установку и проверку на реальном узле провести без сброса реплики. См. docs/ecosystem/v4/r108.md.",
+        "priority": "medium",
+        "position": 35840,
         "archivedAt": null
       }
     ],
@@ -1179,6 +1189,10 @@
       {
         "cardId": "d4642ffd-4027-5892-a823-bc1a405af41e",
         "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
+      },
+      {
+        "cardId": "e8653973-9cf8-58bf-a6db-1f0729be2a4d",
+        "labelId": "01a10d38-f90e-737d-b098-e3e4f59f29d1"
       }
     ],
     "checklists": [
@@ -1637,6 +1651,12 @@
         "id": "30436f23-22e1-50e9-b541-1f2c53820aab",
         "title": "Проверки r106",
         "position": 86800
+      },
+      {
+        "id": "2ac2af71-841e-55ee-8f17-307baf5304a4",
+        "cardId": "e8653973-9cf8-58bf-a6db-1f0729be2a4d",
+        "position": 88000,
+        "title": "Приёмка на хосте"
       }
     ],
     "checklistItems": [
@@ -4138,6 +4158,27 @@
         "isDone": true,
         "checklistId": "30436f23-22e1-50e9-b541-1f2c53820aab",
         "position": 4096
+      },
+      {
+        "id": "2407c2c8-4c92-53a1-ab57-488d57cf2ec6",
+        "title": "Проверить bash build.sh --check, затем выпуск и обновление Lab 39 → 40",
+        "isDone": false,
+        "checklistId": "2ac2af71-841e-55ee-8f17-307baf5304a4",
+        "position": 1024
+      },
+      {
+        "id": "55013e8a-f782-53dc-96b3-24aa80472482",
+        "title": "Проверить подтверждение публикации после рестарта узла при закрытом Android",
+        "isDone": false,
+        "checklistId": "2ac2af71-841e-55ee-8f17-307baf5304a4",
+        "position": 2048
+      },
+      {
+        "id": "4eb4e3cb-2696-5a64-ab5a-f18e2e12f285",
+        "title": "Сверить колонки, порядок, обе v1 и локальную правку на прежней копии Android",
+        "isDone": false,
+        "checklistId": "2ac2af71-841e-55ee-8f17-307baf5304a4",
+        "position": 3072
       }
     ],
     "comments": [
@@ -5718,6 +5759,12 @@
         "cardId": "56e1b1d8-f3cd-5810-a019-322aeda0e946",
         "createdAt": "2026-12-30T13:05:00Z",
         "body": "patch 2026-12-30-ecosystem-v4-recovery. 252c7360-a5a4-5760-b08f-141c2ba17f01 · Добавлена трассировка от публикации Web до проекции Android. Статус не менялся. Сохранить очередь и кэш при проверке."
+      },
+      {
+        "id": "90daab50-7f2c-5e06-adc2-bbc0cceaf4ba",
+        "cardId": "e8653973-9cf8-58bf-a6db-1f0729be2a4d",
+        "createdAt": "2027-01-01T08:30:00Z",
+        "body": "patch 2027-01-01-ecosystem-v4-publication. PostgreSQL хранит поколение и подтверждение. Lab 40 собирается на хосте командой bash build.sh. Полевой пункт «Устаревшее» открыт."
       }
     ],
     "boardAppearanceSettings": [],

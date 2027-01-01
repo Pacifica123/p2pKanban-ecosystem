@@ -1,5 +1,6 @@
 """Offline devctl guard, no npm, Gradle, key access or writes to project."""
 import json
+import subprocess
 from pathlib import Path
 import tempfile
 import tomllib
@@ -31,8 +32,48 @@ class TestLab(unittest.TestCase):
             self.assertIn(meta['patchId'], (dst/'.env.production').read_text())
             self.assertIn('a'*40, (dst/'.env.production').read_text())
             self.assertEqual(lab.read(ROOT/'mobile/app.json')['expo']['android']['package'],'dev.p2pkanban.mobile')
+            self.assertIn('EXPO_NO_TELEMETRY', (dst/'lab-env.cjs').read_text())
+            self.assertIn(meta['patchId'], (dst/'lab-env.cjs').read_text())
+            self.assertIn('lab-env.cjs', (dst/'android/app/build.gradle').read_text())
             self.assertFalse((dst/'node_modules').exists())
             self.assertFalse(list(dst.rglob('*.p12')))
+
+    def test_shell_syntax(self):
+        # bash -n alone would not parse the Python heredoc.
+        source = (ROOT/'build.sh').read_text()
+        compile(source.split("<<'PY'\n", 1)[1].rsplit('\nPY', 1)[0], 'build.sh', 'exec')
+
+    def test_separate_import_archives(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            archive = directory/'fixture.zip'
+            with ZipFile(archive, 'w') as stream:
+                stream.writestr('../outside.p12', b'test')
+                stream.writestr('ignored.json', b'{}')
+            output = lab.credential(archive, directory, '.p12')
+            self.assertEqual(output, directory/'import.p12')
+            self.assertEqual(output.read_bytes(), b'test')
+            with ZipFile(archive, 'w') as stream:
+                for name in ['a.txt','b.txt']:
+                    stream.writestr(name, 'fixture')
+            with self.assertRaises(ValueError):
+                lab.credential(archive, directory, '.txt')
+
+    def test_release_modes(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(lab, 'progress') as progress:
+            base = Path(tmp)
+            out = base/'dist'
+            args = ('rn-apk', base, base, base/'src', out, lab.profile(ROOT))
+            lab.release(*args, probe=True)
+            cmd = progress.call_args.args[0]
+            self.assertEqual(cmd[cmd.index('--stop-after')+1], 'probe')
+            self.assertEqual(cmd[cmd.index('--identity')+1], lab.IDENTITY)
+            self.assertEqual(cmd[cmd.index('--expect-cert-sha256')+1], lab.CERT)
+            progress.side_effect = subprocess.CalledProcessError(13, ['rn-apk'])
+            with self.assertRaises(subprocess.CalledProcessError):
+                lab.release(*args)
+            self.assertNotIn('--stop-after', progress.call_args.args[0])
+            self.assertFalse(list(out.iterdir()))
 
     def test_receipt(self):
         ok = dict(status='applied', ok=True, commitSha='1'*40, utsProjectDir='UserTestSpace/current/project')

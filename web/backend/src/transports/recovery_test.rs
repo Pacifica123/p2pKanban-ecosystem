@@ -219,3 +219,201 @@ async fn recovery_return() -> anyhow::Result<()> {
     println!("PostgreSQL accepted the mobile edit without losing Web edits");
     Ok(())
 }
+
+// Dot test-only (not a product change): real scheduled publication, no reader
+// during either publisher process. Exact synthetic 3/4 -> 4/5 phenotype.
+async fn receipt_state(pool: &PgPool, board: Uuid) -> anyhow::Result<(i64, i64, Option<String>)> {
+    Ok(sqlx::query_as(
+        "select generation,confirmed,last_error from recovery_publications where board_id=$1",
+    )
+    .bind(board)
+    .fetch_one(pool)
+    .await?)
+}
+async fn wait_receipt(pool: &PgPool, board: Uuid, blocked: bool) -> anyhow::Result<()> {
+    tokio::time::timeout(Duration::from_secs(12), async {
+        loop {
+            let (g, c, reason) = receipt_state(pool, board).await?;
+            if (blocked && g > c && reason.as_deref() == Some("quorum"))
+                || (!blocked && g == c && reason.is_none())
+            {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        Ok::<(), anyhow::Error>(())
+    })
+    .await??;
+    Ok(())
+}
+#[tokio::test]
+#[ignore = "Dot disposable exact-phenotype scheduled test"]
+async fn dot_short_publish() -> anyhow::Result<()> {
+    let (pool, t) = lab().await?;
+    fresh().await?;
+    sqlx::migrate!().run(&pool).await?;
+    let f = fixture(&pool).await?;
+    sqlx::query("update roaming_board_authorizations set author_public_key=$1 where board_id=$2")
+        .bind(t.author_public_key())
+        .bind(f.board)
+        .execute(&pool)
+        .await?;
+    let mut cols = vec![f.column];
+    for name in ["doing", "done"] {
+        let c = Uuid::now_v7();
+        sqlx::query("insert into board_columns(id,board_id,name,position) values($1,$2,$3,$4)")
+            .bind(c)
+            .bind(f.board)
+            .bind(name)
+            .bind((cols.len() as f64 + 1.) * 1000.)
+            .execute(&pool)
+            .await?;
+        cols.push(c);
+    }
+    let add_card = |id: Uuid, title: String, col: Uuid| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query(
+                "insert into cards(id,board_id,column_id,title,position) values($1,$2,$3,$4,100)",
+            )
+            .bind(id)
+            .bind(f.board)
+            .bind(col)
+            .bind(title)
+            .execute(&pool)
+            .await?;
+            sqlx::query("insert into activity_entries(id,workspace_id,board_id,card_id,actor_user_id,kind,entity_type,entity_id,field_mask) values(gen_random_uuid(),$1,$2,$3,$4,'card.created','card',$3,ARRAY['title'])").bind(f.workspace).bind(f.board).bind(id).bind(f.user).execute(&pool).await?;
+            Ok::<(), anyhow::Error>(())
+        }
+    };
+    let mut cards = Vec::new();
+    for i in 0..4 {
+        let card = Uuid::now_v7();
+        add_card(card, format!("initial-{i}"), cols[i % 3]).await?;
+        cards.push(card);
+    }
+    let seed = freeze_baseline(&pool, f.board).await?.unwrap().0;
+    let worker = tokio::spawn(super::run(pool.clone(), t.clone()));
+    wait_receipt(&pool, f.board, false).await?;
+    let old = receipt_state(&pool, f.board).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("update boards set name='rolled back' where id=$1")
+        .bind(f.board)
+        .execute(&mut *tx)
+        .await?;
+    tx.rollback().await?;
+    assert_eq!(receipt_state(&pool, f.board).await?, old);
+    let scenario = std::env::var("LAB_SCENARIO")?;
+    let block_new = scenario == "quorum";
+    let mut worker = Some(worker);
+
+    let start = std::time::Instant::now();
+
+    let reject = format!("{}.reject", std::env::var("LAB_CASE")?);
+    if block_new {
+        std::fs::write(&reject, b"")?;
+    }
+
+    let dest = Uuid::now_v7();
+    sqlx::query("insert into board_columns(id,board_id,name,position) values($1,$2,'Stale',4000)")
+        .bind(dest)
+        .bind(f.board)
+        .execute(&pool)
+        .await?;
+    for (i, c) in cards.iter().take(2).enumerate() {
+        sqlx::query("update cards set column_id=$1,position=$2 where id=$3")
+            .bind(dest)
+            .bind(200. + i as f64 * 100.)
+            .bind(c)
+            .execute(&pool)
+            .await?;
+        sqlx::query("insert into activity_entries(id,workspace_id,board_id,card_id,actor_user_id,kind,entity_type,entity_id,field_mask) values(gen_random_uuid(),$1,$2,$3,$4,'card.moved','card',$3,ARRAY['columnId','position'])").bind(f.workspace).bind(f.board).bind(c).bind(f.user).execute(&pool).await?;
+    }
+    let new_card = Uuid::now_v7();
+    add_card(new_card, "brand-new".into(), cols[2]).await?;
+    if !block_new {
+        let w = worker.take().unwrap();
+        w.abort();
+        let _ = w.await;
+    }
+    let end = freeze_baseline(&pool, f.board).await?.unwrap().0;
+    if block_new {
+        wait_receipt(&pool, f.board, true).await?;
+        let w = worker.take().unwrap();
+        w.abort();
+        let _ = w.await;
+        assert!(start.elapsed() < Duration::from_secs(12));
+    }
+    let pending = receipt_state(&pool, f.board).await?;
+    assert_eq!(pending.1, old.1);
+    assert!(pending.0 > pending.1);
+    if scenario == "mixed" {
+        tokio::join!(
+            publish_pending(&pool, &t, 100),
+            publish_baselines(&pool, &t)
+        );
+    }
+    println!(
+        "Pending after {scenario}: {pending:?} in {:?}",
+        start.elapsed()
+    );
+    std::fs::write(
+        std::env::var("LAB_CASE")?,
+        serde_json::to_vec(
+            &json!({"seed":seed,"end":end,"author":t.author_public_key(),"key":KEY,"dest":dest,"moved":&cards[..2],"new_card":new_card}),
+        )?,
+    )?;
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "Dot disposable exact-phenotype scheduled test"]
+async fn dot_short_republish() -> anyhow::Result<()> {
+    let (pool, t) = lab().await?;
+    let reject = format!("{}.reject", std::env::var("LAB_CASE")?);
+    if std::path::Path::new(&reject).exists() {
+        std::fs::remove_file(reject)?;
+    }
+
+    let worker = tokio::spawn(super::run(pool.clone(), t.clone()));
+    let case: Value = serde_json::from_slice(&std::fs::read(std::env::var("LAB_CASE")?)?)?;
+    let board = Uuid::parse_str(case["seed"]["boardId"].as_str().unwrap())?;
+    wait_receipt(&pool, board, false).await?;
+    // A write racing an ACK must stay pending. Force a real network barrier.
+    let marker = std::env::var("LAB_CASE")?;
+    let hold = format!("{marker}.hold");
+    std::fs::write(&hold, b"")?;
+    sqlx::query("update boards set name='temporary' where id=$1")
+        .bind(board)
+        .execute(&pool)
+        .await?;
+    let before = receipt_state(&pool, board).await?;
+    tokio::time::timeout(Duration::from_secs(8), async {
+        while !std::path::Path::new(&format!("{marker}.waiting")).exists() {
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    })
+    .await?;
+    sqlx::query("update boards set name='test' where id=$1")
+        .bind(board)
+        .execute(&pool)
+        .await?;
+    std::fs::remove_file(hold)?;
+    tokio::time::timeout(Duration::from_secs(6), async {
+        loop {
+            let (g, c, _) = receipt_state(&pool, board).await.unwrap();
+            if c == before.0 {
+                assert!(g > c);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(30)).await;
+        }
+    })
+    .await?;
+    wait_receipt(&pool, board, false).await?;
+    println!("In-flight edit stayed pending until its own publication");
+    worker.abort();
+    let _ = worker.await;
+    println!("REPUBLISH current head stored, writer stopped before Android");
+    Ok(())
+}

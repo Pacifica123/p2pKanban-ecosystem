@@ -1,3 +1,4 @@
+import {filterRemoved,type StructureClock} from './structure';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { sessionStorageKey } from '../../shared/storage/storage';
 import type { LocalBoardSnapshot } from '../localFirst/model';
@@ -13,6 +14,7 @@ export interface ReplicaJournal {
   events: RoamingBoardEvent[];
   pending: string[];
   clock: number;
+  structure?: StructureClock;
   recovery?: Record<string, {head: string; seq: number; digest: string;
     // Absent on Lab <=38. Counts describe the signed goal, never the UI cache.
     goal?: {ref_id:string; columns:number; cards:number; facts:number};
@@ -73,7 +75,7 @@ export function mergeJournal(journal: ReplicaJournal, incoming: RoamingBoardEven
 }
 
 export function projectJournal(journal: ReplicaJournal) {
-  return applyRoamingEvents(journal.seed, EMPTY_ROAMING_APPLY_STATE, journal.events);
+  return filterRemoved(applyRoamingEvents(journal.seed, EMPTY_ROAMING_APPLY_STATE, journal.events),journal.structure);
 }
 
 export async function saveJournal(boardId: string, journal: ReplicaJournal) {
@@ -106,7 +108,7 @@ export async function saveScanHints(boardId:string,epoch:number,
 // add columns to the seed even without introducing any new events.
 export function projectionKey(journal: ReplicaJournal) {
   return JSON.stringify([journal.epoch, journal.events.map(event => event.eventId),
-    journal.recovery, journal.seed?.columns?.map(column => column.id)]);
+    journal.structure, journal.recovery, journal.seed?.columns?.map(column => column.id)]);
 }
 
 export async function projectForScreen(journal:ReplicaJournal, signal?:AbortSignal) {
@@ -115,7 +117,7 @@ export async function projectForScreen(journal:ReplicaJournal, signal?:AbortSign
   let start = Date.now();
   for (;;) {
     const step = steps.next();
-    if (step.done) return step.value;
+    if (step.done) return filterRemoved(step.value,journal.structure);
     if (Date.now() - start >= UI_SLICE_MS) {
       await yieldToUi();
       throwIfCanceled(signal);

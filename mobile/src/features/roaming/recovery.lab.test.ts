@@ -189,3 +189,140 @@ lab('compare returned PostgreSQL projection against Android',async ()=>{
   expect(recoveryDigest((await loadBoardSnapshot(cap.boardId))!)).toBe(web);
   console.log('Remote board list repaired cached replica without opening it');
 },15000);
+
+// Dot test-only: genuine Web bundle reads across separate JS processes.
+// State is persisted to a synthetic file between processes (native AsyncStorage mock).
+lab(
+  'dot-short-old target phenotype',
+  async () => {
+    (globalThis as any).WebSocket = require('ws');
+    await AsyncStorage.clear();
+    const { seed, end, author, key, dest } = JSON.parse(fs.readFileSync(path, 'utf8'));
+    const { boardId, workspaceId } = seed;
+    await saveRingWriters([author]);
+    resetRingWritersForTests();
+    mockCap = {
+      formatVersion: 1,
+      protocolVersion: ROAMING_PROTOCOL_VERSION,
+      boardId,
+      workspaceId,
+      boardKey: key,
+      boardTag: deriveBoardTag(decodeBoardKey(key), boardId),
+      capabilityEpoch: 2,
+      canWrite: true,
+      writerPublicKeys: [getPublicKey(new Uint8Array(32).fill(2))],
+      relays: ['ws://127.0.0.1:17391', 'ws://127.0.0.1:17392'],
+      eventKind: 1979,
+      minimumRelayAcks: 2,
+      provisionedAt: seed.occurredAt,
+    };
+    const cap = mockCap;
+    const old = seed.payload.snapshot;
+    await persistBoardAndQueue(old, []);
+    await saveJournal(boardId, mergeJournal(await loadJournal(cap, old), [seed]));
+    const r = await recoverFromWriters(cap, old);
+    const v = (await recoverLocalReplica(cap, null))!;
+    expect(v.columns).toHaveLength(3);
+    expect(v.cards).toHaveLength(4);
+    expect(v.columns.some((c) => c.id === dest)).toBe(false);
+    expect(r.incomplete).toBe(false);
+    expect(r.targets).toEqual([recoveryDigest(v)]);
+    expect(end.payload.snapshot.columns).toHaveLength(4);
+    expect(end.payload.snapshot.cards).toHaveLength(5);
+    expect(recoveryDigest(v)).not.toBe(recoveryDigest(end.payload.snapshot));
+    // Confirm the actual runtime status on the existing UI, not merely a computed digest.
+    const { AppState } = require('react-native');
+    const prev = AppState.currentState;
+    AppState.currentState = 'active';
+    let state!: LocalBoardRuntime;
+    function Probe() {
+      state = useLocalBoard(cap.boardId, cap.workspaceId, 2);
+      return null;
+    }
+    const { act, create } = require('react-test-renderer');
+    let screen: any;
+    try {
+      await act(async () => {
+        screen = create(React.createElement(Probe));
+      });
+      const mixed = process.env.LAB_SCENARIO === 'mixed';
+      for (
+        let i = 0;
+        i < 200 && (state.recoveryStatus !== (mixed ? 'different' : 'matched') || state.refreshing);
+        i++
+      )
+        await act(async () => {
+          await new Promise((r) => setTimeout(r, 25));
+        });
+      expect(state.snapshot?.columns).toHaveLength(3);
+      if (mixed) {
+        expect(state.recoveryStatus).toBe('different');
+        expect(state.snapshot?.cards).toHaveLength(5);
+        expect(state.snapshot?.cards.filter((c) => c.columnId === dest)).toHaveLength(2);
+        console.log('Mixed delivery: five cards including two awaiting the new column');
+      } else {
+        expect(state.recoveryStatus).toBe('matched');
+        expect(state.snapshot?.cards).toHaveLength(4);
+        expect(recoveryDigest((await loadBoardSnapshot(cap.boardId))!)).toBe(recoveryDigest(v));
+        console.log('Old head matched 3/4 while Web had 4/5');
+      }
+    } finally {
+      AppState.currentState = prev;
+      await act(async () => screen?.unmount());
+    }
+    fs.writeFileSync(
+      path + '.short-restart',
+      JSON.stringify({ cap, journal: await loadJournal(cap, null), v: await loadBoardSnapshot(boardId) }),
+    );
+    console.log('EXACT old-vs-new 3/4 vs 4/5; verified old head only, not current Web goal');
+  },
+  20000,
+);
+lab(
+  'dot-short-new newest head catch-up after process restart',
+  async () => {
+    (globalThis as any).WebSocket = require('ws');
+    const { seed, end, author, dest, moved, new_card } = JSON.parse(fs.readFileSync(path, 'utf8'));
+    const { cap, journal, v } = JSON.parse(fs.readFileSync(path + '.short-restart', 'utf8'));
+    mockCap = cap;
+    await saveRingWriters([author]);
+    resetRingWritersForTests();
+    await persistBoardAndQueue(v, []);
+    await saveJournal(cap.boardId, journal);
+    const { AppState } = require('react-native');
+    const prev = AppState.currentState;
+    AppState.currentState = 'active';
+    let state!: LocalBoardRuntime;
+    function Probe() {
+      state = useLocalBoard(cap.boardId, cap.workspaceId, 2);
+      return null;
+    }
+    const { act, create } = require('react-test-renderer');
+    let screen: any;
+    setJournalDebugMode(true);
+    try {
+      await act(async () => {
+        screen = create(React.createElement(Probe));
+      });
+      for (let i = 0; i < 200 && (state.recoveryStatus !== 'matched' || state.refreshing); i++)
+        await act(async () => {
+          await new Promise((r) => setTimeout(r, 25));
+        });
+      const after = state.snapshot!;
+      expect(state.recoveryStatus).toBe('matched');
+      expect(after.columns).toHaveLength(4);
+      expect(after.cards).toHaveLength(5);
+      for (const id of moved) expect(after.cards.find((c) => c.id === id)?.columnId).toBe(dest);
+      expect(after.cards.some((c) => c.id === new_card)).toBe(true);
+      expect(recoveryDigest(after)).toBe(recoveryDigest(end.payload.snapshot));
+      expect(recoveryDigest((await loadBoardSnapshot(cap.boardId))!)).toBe(recoveryDigest(after));
+      console.log(
+        'EXACT newest head: React state and persisted UI 4/5, both moves applied, digest matches Web',
+      );
+    } finally {
+      AppState.currentState = prev;
+      await act(async () => screen?.unmount());
+    }
+  },
+  20000,
+);

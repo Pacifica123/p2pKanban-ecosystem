@@ -82,3 +82,25 @@ pub async fn create_roaming_capability(
     let capability = service::create_roaming_capability(&state, auth, payload).await?;
     Ok(ok(capability))
 }
+
+/// A receipt for this node only. Never return relay URLs, keys or the board contents.
+pub async fn recovery_status(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    axum::extract::Path(board): axum::extract::Path<uuid::Uuid>,
+) -> AppResult<impl IntoResponse> {
+    use crate::modules::common::{board_workspace_id, require_workspace_access};
+    let auth = auth_context(&state, &headers).await?;
+    let workspace = board_workspace_id(&state.db, board).await?;
+    require_workspace_access(&state.db, workspace, auth.user_id).await?;
+    let enabled = cfg!(feature = "nostr-shadow") && state.settings.transports.nostr.enabled;
+    let status = sqlx::query_scalar::<_, serde_json::Value>(
+        "select jsonb_build_object('enabled',$2::boolean,
+          'pending',q.confirmed<q.generation or q.published_epoch is distinct from w.access_epoch,
+          'head',q.head,'seq',q.seq,'at',q.published_at,'error',q.last_error,
+          'attempts',q.attempts) from recovery_publications q
+          join boards b on b.id=q.board_id join workspaces w on w.id=b.workspace_id
+          where q.board_id=$1 and b.workspace_id=$3 and b.deleted_at is null")
+        .bind(board).bind(enabled).bind(workspace).fetch_optional(&state.db).await?;
+    Ok(ok(status))
+}

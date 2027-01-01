@@ -423,7 +423,7 @@ export function useLocalBoard(
       const view=snapshotRef.current;
       const digest=view && recoveryDigest(view);
       finish(result.incomplete || !digest ? view ? 'доступна частичная копия' : 'неполные данные' :
-        result.targets.every(t=>t===digest) ? 'проверенные поля совпали' : 'есть различия');
+        result.targets.every(t=>t===digest) ? 'совпало с полученными копиями · свежесть неизвестна' : 'есть различия');
       if (!signal.aborted) setProof(previous =>
         previous && previous.oldest === result.oldest && previous.incomplete === result.incomplete &&
         previous.targets.length === result.targets.length &&

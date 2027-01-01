@@ -29,6 +29,16 @@ run_web() {
 run_mobile() {
   (cd mobile; node_modules/.bin/jest --runInBand recovery.lab -t "$1")
 }
+case "${LAB_SCENARIO:-normal}" in
+  shutdown|quorum|mixed)
+    run_web dot_short_publish
+    run_mobile dot-short-old
+    run_web dot_short_republish
+    run_mobile dot-short-new
+    exit 0 ;;
+  normal) ;;
+  *) echo "Unknown LAB_SCENARIO"; exit 2 ;;
+esac
 run_web recovery_send
 test -s "$LAB_CASE"
 run_mobile cached

@@ -12,6 +12,7 @@ use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/sync/recovery/{board}", get(handler::recovery_status))
         .route("/sync/status", get(handler::get_status))
         .route(
             "/sync/transports/status",

@@ -126,6 +126,13 @@ def stage(root, dst, commit=None):
         info['commit'] = commit
         stamp.append(f'EXPO_PUBLIC_SOURCE_REVISION={commit}')
     (dst / '.env.production').write_text('\n'.join(stamp) + '\n')
+    # P16 starts Gradle with a clean environment. Set flags inside the
+    # Node process that actually invokes Expo, in this disposable copy only.
+    env = dict(item.split('=', 1) for item in stamp)
+    env.update(EXPO_OFFLINE='1', EXPO_NO_TELEMETRY='1')
+    (dst/'lab-env.cjs').write_text('Object.assign(process.env, ' + json.dumps(env) + ');\n')
+    edit('android/app/build.gradle', 'react {\n',
+         'react {\n    nodeExecutableAndArgs = ["node", "--require", new File(projectRoot, "lab-env.cjs").absolutePath]\n')
     return info
 
 
@@ -140,8 +147,27 @@ def binary():
     return str(Path(tool).resolve())
 
 
-def android_tools(tool):
-    subprocess.run([tool, 'bootstrap', '--json'], stdout=subprocess.DEVNULL, check=True)
+def progress(argv, log=None, cwd=None):
+    if log is None:
+        return capture(argv, cwd=cwd)
+    # Bootstrap and Gradle only. Never log the signing key import.
+    with tempfile.TemporaryFile(mode='w+') as output, subprocess.Popen(
+            argv, stdout=output, stderr=subprocess.PIPE, cwd=cwd, text=True, errors='replace') as proc:
+        for line in proc.stderr:
+            sys.stderr.write(line)
+            log.write(re.sub(r'(https?://)[^/\s]+@|[?][^\s]+', r'\1[redacted]', line))
+            log.flush()
+        if proc.wait():
+            raise subprocess.CalledProcessError(proc.returncode, argv)
+        output.seek(0)
+        return output.read().strip()
+
+
+def android_tools(tool, artifacts=None, log=None):
+    argv = [tool, 'bootstrap', '--json']
+    if artifacts:
+        argv.extend(['--artifact-dir', artifacts])
+    progress(argv, log)
     cache = Path(os.environ.get('XDG_CACHE_HOME') or Path.home()/'.cache')
     objects = cache / 'rn-apk/v1/objects/sha256'
 
@@ -172,6 +198,8 @@ def verify(tool, jdk, bt, apk, info):
     with zipfile.ZipFile(apk) as z:
         abis = {name.split('/')[1] for name in z.namelist() if name.startswith('lib/')}
         require(abis == {ABI} and z.getinfo('assets/index.android.bundle').file_size > 0, 'Нет ARM64 или JS bundle')
+        require(info['patchId'].encode() in z.read('assets/index.android.bundle'),
+                'В JS bundle нет идентификатора патча Lab')
     return result
 
 
@@ -188,28 +216,37 @@ def build(root, out, commit=None):
         info = stage(root, src, commit)
         jdk, bt = android_tools(tool)
         check_key(tool, jdk)
-        out.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=out, prefix='.pending-') as pending:
-            events = capture([tool, 'build', src, '--engine', 'compat', '--variant', 'release',
-                '--abi', ABI, '--network', 'build', '--sandbox', 'standard', '--signing', 'release',
-                '--identity', IDENTITY, '--expect-cert-sha256', CERT, '--output', pending,
-                '--json-events'], cwd=temp)
-            event = json.loads(events.splitlines()[-1])
-            apk = Path(event['path']).resolve()
-            require(event['kind'] == 'artifact' and apk.is_relative_to(Path(pending))
-                    and apk.parent != Path(pending) and apk.suffix == '.apk', 'Нет опубликованного APK')
-            proof = verify(tool, jdk, bt, apk, info)
-            require(proof['apkSha256'] == event['sha256'], 'APK изменился после выпуска')
-            tag = f"p2pKanban-Lab-{info['versionCode']}-r{info['boardRevision']}-arm64"
-            target = out / (tag + '-' + proof['apkSha256'][:12])
-            require(not target.exists(), f'Уже выпущено: {target}')
-            name = tag + '.apk'
-            report = dict(info, apk=name, verification=proof, rnApk=P16, bytes=apk.stat().st_size)
-            (apk.parent/'lab.json').write_text(json.dumps(report,indent=2)+'\n')
-            (apk.parent/'SHA256SUMS').write_text(proof['apkSha256']+'  '+name+'\n')
-            apk.rename(apk.with_name(name))
-            apk.parent.rename(target)
-            print(target / name)
+        release(tool, jdk, bt, src, out, info)
+
+
+def release(tool, jdk, bt, src, out, info, probe=False, log=None):
+    out.mkdir(parents=True, exist_ok=True)
+    argv = [tool, 'build', src, '--engine', 'compat', '--variant', 'release',
+            '--abi', ABI, '--network', 'build', '--sandbox', 'standard', '--signing', 'release',
+            '--identity', IDENTITY, '--expect-cert-sha256', CERT, '--json-events']
+    with tempfile.TemporaryDirectory(dir=out, prefix='.pending-') as pending:
+        if probe:
+            progress([*argv, '--stop-after', 'probe', '--output', Path(pending)/'probe'], log, src.parent)
+            print('Модель Gradle построена. Выпуск APK пропущен.')
+            return
+        events = progress([*argv, '--output', pending], log, src.parent)
+        require(events, 'P16 не вернул событие выпуска')
+        event = json.loads(events.splitlines()[-1])
+        apk = Path(event['path']).resolve()
+        require(event['kind'] == 'artifact' and apk.is_relative_to(Path(pending))
+                and apk.parent != Path(pending) and apk.suffix == '.apk', 'Нет опубликованного APK')
+        proof = verify(tool, jdk, bt, apk, info)
+        require(proof['apkSha256'] == event['sha256'], 'APK изменился после выпуска')
+        tag = f"p2pKanban-Lab-{info['versionCode']}-r{info['boardRevision']}-arm64"
+        target = out / (tag + '-' + proof['apkSha256'][:12])
+        require(not target.exists(), f'Уже выпущено: {target}')
+        name = tag + '.apk'
+        report = dict(info, apk=name, verification=proof, rnApk=P16, bytes=apk.stat().st_size)
+        (apk.parent/'lab.json').write_text(json.dumps(report,indent=2)+'\n')
+        (apk.parent/'SHA256SUMS').write_text(proof['apkSha256']+'  '+name+'\n')
+        apk.rename(apk.with_name(name))
+        apk.parent.rename(target)
+        print(target / name)
 
 
 def receipt(result, root):
@@ -244,12 +281,15 @@ def install(archive, directory):
     print(target)
 
 
-def import_key(keystore, password_file):
+def import_key(keystore, password_file, prepared=None):
     for path in (keystore, password_file):
         require(path.is_file() and not path.resolve().is_relative_to(ROOT),
                 'Ключ и пароль храните вне репозитория')
-    tool = binary()
-    jdk, _ = android_tools(tool)
+    if prepared:
+        tool, jdk = prepared
+    else:
+        tool = binary()
+        jdk, _ = android_tools(tool)
     cert = subprocess.run([jdk/'keytool', '-exportcert', '-storetype', 'PKCS12',
         '-keystore', keystore, '-alias', IDENTITY, '-storepass:file', password_file],
         check=True, stdout=subprocess.PIPE).stdout
@@ -259,6 +299,38 @@ def import_key(keystore, password_file):
         '--store-type', 'pkcs12', '--alias', IDENTITY, '--password-env', 'RN_APK_IMPORT_PASSWORD'],
         env=env, check=True)
     check_key(tool, jdk)
+
+
+def source_copy(root, tmp):
+    if not (root/'.git').exists():
+        require(not (root/'.devctl/state.json').exists(), 'Нужен Git или отдельная копия UTS')
+        return root, None
+    commit = capture(['git','rev-parse','HEAD'], cwd=root)
+    dst = tmp / 'inputs'
+    names = capture(['git','ls-files','-z','--','mobile','board/board.json','ecosystem.json'], cwd=root)
+    for name in names.rstrip('\0').split('\0'):
+        path = root / name
+        require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root),
+                'Проверьте файл Git: ' + name)
+        (dst/name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, dst/name)
+    confirm_source(root, dst, commit)
+    return dst, commit
+
+
+def credential(path, tmp, suffix):
+    require(path.is_file() and not path.is_relative_to(ROOT) and 'archives' not in path.parts,
+            'Нужен отдельный файл вне workspace и archives')
+    if path.suffix.lower() != '.zip':
+        return path
+    with zipfile.ZipFile(path) as z:
+        entries = [e for e in z.infolist() if e.filename.lower().endswith(suffix)]
+        require(len(entries) == 1 and 0 < entries[0].file_size <= 1024**2,
+                'В ZIP ожидается один небольшой файл ' + suffix)
+        dest = tmp / ('import' + suffix)
+        with dest.open('xb') as f:
+            f.write(z.read(entries[0]))
+        return dest
 
 
 def confirm_source(root, uts, commit):

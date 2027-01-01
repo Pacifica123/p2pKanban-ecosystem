@@ -1,3 +1,4 @@
+import {mergeStructure,readStructure} from './structure';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import type { Event } from 'nostr-tools/pure';
@@ -167,9 +168,27 @@ async function collectWriters(cap: RoamingCapability, current: LocalBoardSnapsho
   if (deriveBoardTag(decodeBoardKey(cap.boardKey),cap.boardId) !== cap.boardTag ||
     cap.protocolVersion !== ROAMING_PROTOCOL_VERSION || cap.formatVersion !== 1 || !positive(cap.capabilityEpoch)) throw fail();
   const writers = await permitted(cap);
-  const heads = await fetchRecoveryRecords(cap.relays, {
-    kinds:[cap.eventKind], '#d':[cap.boardTag+'.r1'], limit:16,
-  },signal,mark);
+  // A shared limit lets a noisy writer evict every other writer. Scope the
+  // request itself, then enforce author and signature locally as before.
+  const authors=[...writers].filter(k=>/^[a-f0-9]{64}$/.test(k));
+  const heads:Event[]=[];
+  let unavailable=0;
+  for(let offset=0;offset<authors.length;offset+=3) {
+    throwIfCanceled(signal);
+    await Promise.all(authors.slice(offset,offset+3).map(async author=>{
+      const scoped:RecoveryMark=(stage,fields)=>mark(stage,{...fields,author:recoveryAlias(author)});
+      try {
+        heads.push(...await fetchRecoveryRecords(cap.relays,{
+          kinds:[cap.eventKind], authors:[author], '#d':[cap.boardTag+'.r1'], limit:16,
+        },signal,scoped));
+      } catch(error) {
+        throwIfCanceled(signal);
+        if (!(error instanceof RecoveryNoReply)) throw error;
+        unavailable++;
+      }
+    }));
+  }
+  if (!heads.length && unavailable) throw new RecoveryNoReply('Нет ответа реле для сверки.');
   const latest = new Map<string,Event>();
   for (const head of heads.sort((a,b) => b.created_at-a.created_at || b.id.localeCompare(a.id))) {
     const reason = !writers.has(head.pubkey) ? 'not_allowed' : latest.has(head.pubkey) ? 'older' : 'selected';
@@ -179,7 +198,7 @@ async function collectWriters(cap: RoamingCapability, current: LocalBoardSnapsho
   mark('authors',{allowed:writers.size,selected:latest.size});
   if (!latest.size) throw new NoWriterHead('Нет доступной копии автора.');
   const targets: string[] = [];
-  let incomplete = false;
+  let incomplete = unavailable > 0;
   let failure:unknown;
   for (const head of latest.values()) {
     const context = {author:recoveryAlias(head.pubkey),head:recoveryAlias(head.id)};
@@ -234,14 +253,18 @@ async function collectWriters(cap: RoamingCapability, current: LocalBoardSnapsho
           checklistsHydratedAt:null,appearance:defaultBoardAppearance(cap.boardId),
         };
         if (seed.board.id !== cap.boardId || seed.workspaceId !== cap.workspaceId) throw fail();
-        const columns = [...seed.columns,...goal.columns.filter(c => !seed.columns.some(old => old.id === c.id))];
-        const next = mergeJournal({...journal,seed:{...seed,columns}},facts);
+        const change=readStructure(bundle.payload.structure,goal,head.pubkey,bundle.replicaId);
+        const structured=mergeStructure(journal,seed,goal,change);
+        const next = mergeJournal(structured,facts);
+        const columns=structured.seed!.columns;
+        mark('structure',{revision:change?.revision ?? 0,removed:change?.removed.length ?? 0,
+          policy:!change?'legacy':structured.structure===change?'advanced':'retained'});
         next.recovery = {...journal.recovery,[head.pubkey]:{head:head.id,seq:bundle.replicaSeq,digest,goal:dimensions}};
         stage='projection';
         const view = (await projectForScreen(next,signal)).snapshot;
         mark(stage,{seed:seed.columns.length,merged:columns.length,visible:view?.columns.length ?? 0,cards:view?.cards.length ?? 0});
         if (!view || view.cards.some(c => c.boardId !== cap.boardId ||
-          !columns.some(col => col.id === c.columnId) ||
+          !view.columns.some(col => col.id === c.columnId) ||
           (c.parentCardId && !view.cards.some(p => p.id === c.parentCardId)))) throw fail();
         const identities = new Set<string>();
         const parents = new Map(view.cards.map(c => [c.id,c.parentCardId]));

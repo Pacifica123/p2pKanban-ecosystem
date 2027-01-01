@@ -1,3 +1,4 @@
+import { RecoveryPublication } from "@/features/sync/components/RecoveryPublication";
 import { savedRules } from "@/shared/appearance/boardCss";
 import {DevctlPanel} from '@/features/integrations/components/DevctlPanel';
 import {orderCards} from '@/shared/lib/cardOrder';
@@ -427,6 +428,7 @@ export function BoardPage() {
         <section className="page-header">
           <div>
             <h2 data-testid="board-title">{localFirst.board?.name || 'Доска'}</h2>
+            {boardId && boardQuery.isSuccess ? <RecoveryPublication boardId={boardId} /> : null}
             {localFirst.board?.description ? <p className="muted">{localFirst.board.description}</p> : null}
           </div>
           <div className="page-header__actions">
