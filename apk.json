@@ -1,0 +1,22 @@
+{
+  "schema": "p2p-kanban-launcher-apk-feed/1",
+  "generatedAt": "2027-01-02T07:22:04Z",
+  "repository": "Pacifica123/p2pKanban-ecosystem",
+  "project": {
+    "owner": "pacifica123program",
+    "slug": "p2pkanban-mobile",
+    "projectId": "19e01039-73f2-4df3-ac5b-ebe8a587b807",
+    "profile": "preview"
+  },
+  "buildsPage": "https://expo.dev/accounts/pacifica123program/projects/p2pkanban-mobile/builds",
+  "mobileHead": {
+    "sha": "61cf6275ca76c521dd985620db06a3eab7822942",
+    "date": "2027-01-01T19:32:26+07:00",
+    "subject": "ecosystem: retain signed retries and per-relay receipts, extend ring routes and exchange signed board data directly"
+  },
+  "latest": null,
+  "building": null,
+  "lastFailed": null,
+  "fresh": null,
+  "error": "нет токена Expo (секрет репозитория EXPO_TOKEN)"
+}
